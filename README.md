@@ -110,6 +110,8 @@ Other scripts:
 
 ## Project structure
 
+For the camera-based squat, curl and plank trial, see [iPhone form-tracking setup and test checklist](docs/form-tracking-iphone.md) and the [verification record](docs/form-tracking-validation.md). It requires a new development build with the local pose module; Apple signing access is separate from Expo login.
+
 - `src/app/` holds routes only (Expo Router). Each file is a one-line re-export of a feature screen.
 - `src/features/<area>/` holds the code for each feature (`today`, `workouts`, `form-check`, `nutrition`, `progress`).
 - `src/components/ui/` holds shared UI (`Button`, `Card`). Colours, fonts, spacing and radii live in `src/constants/theme.ts`.

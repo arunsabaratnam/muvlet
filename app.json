@@ -8,6 +8,9 @@
     "scheme": "muvlet",
     "userInterfaceStyle": "light",
     "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "Muvlet uses your camera for on-device exercise tracking. Video is not recorded or uploaded."
+      },
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.muvlet.app"
     },

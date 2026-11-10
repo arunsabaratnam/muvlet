@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Personal Expo project identifiers (included in EAS source uploads).
+/muvlet.personal.json

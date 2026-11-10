@@ -3,6 +3,14 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal"
+    },
+    "development-personal": {
+      "extends": "development",
+      "env": { "MUVLET_PERSONAL_BUILD": "1" }
+    },
+    "simulator-personal": {
+      "extends": "development-personal",
+      "ios": { "simulator": true }
     }
   }
 }
