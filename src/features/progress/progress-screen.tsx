@@ -6,23 +6,24 @@ import Svg, { Path } from 'react-native-svg';
 import {
   colors,
   fonts,
-  levelColors,
   plateColors,
   prColors,
   workoutChipColors,
   workoutColors,
 } from '@/constants/theme';
-import { withCommas } from '@/features/onboarding/plan';
 import { MOCK_POINTS } from '@/features/today/day';
 
-import { Barbell } from './barbell';
+import { card } from './card-style';
 import { weeksGrid } from './heatmap';
 import { KINDS, mockHistory } from './history';
-import { levelFor, WORKOUT_POINTS, type Level } from './levels';
+import { LevelPanel } from './level-panel';
 import { BADGE_COUNT, MOCK_BADGES, MOCK_PRS, type Badge, type PR } from './records';
 import { WeeksGrid } from './weeks-grid';
 
 const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', stretch: 'Stretch' } as const;
+
+/** Sample data: nothing counts kept weeks until weeks are saved on the phone. */
+const KEPT_WEEKS = 0;
 
 /**
  * Your level and barbell, the last 16 weeks coloured by what you trained, your PRs and your
@@ -30,7 +31,6 @@ const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', stretch: 'Stretch
  */
 export default function ProgressScreen() {
   const points = MOCK_POINTS;
-  const level = levelFor(points);
   const grid = useMemo(() => {
     const now = new Date();
     return weeksGrid(mockHistory(now), now);
@@ -42,10 +42,10 @@ export default function ProgressScreen() {
         <Text accessibilityRole="header" style={styles.title}>
           Progress
         </Text>
-        <LevelPanel level={level} points={points} />
+        <LevelPanel points={points} keptWeeks={KEPT_WEEKS} />
 
-        <View style={styles.panel}>
-          <Text accessibilityRole="header" style={styles.heading}>
+        <View style={card.panel}>
+          <Text accessibilityRole="header" style={card.heading}>
             Last 16 weeks
           </Text>
           <WeeksGrid grid={grid} />
@@ -63,8 +63,8 @@ export default function ProgressScreen() {
           </View>
         </View>
 
-        <View style={[styles.panel, styles.prPanel]}>
-          <Text accessibilityRole="header" style={styles.heading}>
+        <View style={[card.panel, styles.prPanel]}>
+          <Text accessibilityRole="header" style={card.heading}>
             PRs
           </Text>
           {MOCK_PRS.map((pr, index) => (
@@ -72,12 +72,12 @@ export default function ProgressScreen() {
           ))}
         </View>
 
-        <View style={styles.panel}>
+        <View style={card.panel}>
           <View style={styles.headRow}>
-            <Text accessibilityRole="header" style={styles.heading}>
+            <Text accessibilityRole="header" style={card.heading}>
               Badges
             </Text>
-            <Text style={styles.muted}>
+            <Text style={card.muted}>
               {`${MOCK_BADGES.filter((badge) => badge.earned).length} of ${BADGE_COUNT}`}
             </Text>
           </View>
@@ -89,46 +89,6 @@ export default function ProgressScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-/** Your level, your barbell and how far it is to the next level. */
-function LevelPanel({ level, points }: { level: Level; points: number }) {
-  const share = level.to ? Math.min(1, (points - level.from) / (level.to - level.from)) : 1;
-  const workouts = level.to ? Math.max(1, Math.ceil((level.to - points) / WORKOUT_POINTS)) : 0;
-  const toNext = !level.next
-    ? 'Top level. PRs keep counting.'
-    : level.weeksToGo && points >= (level.to ?? 0)
-      ? `${level.weeksToGo} more kept ${level.weeksToGo === 1 ? 'week' : 'weeks'} to ${level.next}`
-      : `About ${workouts} ${workouts === 1 ? 'workout' : 'workouts'} to ${level.next}`;
-  // Past the next level's points while kept weeks hold it back, the total is just the points.
-  const total =
-    level.to && points < level.to
-      ? `${withCommas(points)} / ${withCommas(level.to)}`
-      : withCommas(points);
-
-  return (
-    <View
-      style={styles.panel}
-      accessible
-      accessibilityLabel={`Level ${level.number}, ${level.name}. ${toNext}. ${total} points.`}>
-      <View style={styles.levelTop}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeNumber}>{level.number}</Text>
-        </View>
-        <Text style={styles.levelName}>{level.name}</Text>
-      </View>
-      <Barbell level={level.number} />
-      <View style={styles.progress}>
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${share * 100}%` }]} />
-        </View>
-        <View style={styles.progressRow}>
-          <Text style={styles.toNext}>{toNext}</Text>
-          <Text style={styles.muted}>{total}</Text>
-        </View>
-      </View>
-    </View>
   );
 }
 
@@ -210,83 +170,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: colors.text,
   },
-  // A 2px border with a 6px ledge underneath, like the level card on Today.
-  panel: {
-    gap: 14,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 2,
-    borderBottomWidth: 6,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  heading: {
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 19,
-    color: colors.text,
-  },
   headRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-  },
-  muted: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  levelTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: levelColors.fill,
-  },
-  badgeNumber: {
-    fontFamily: fonts.headingHeavy,
-    fontSize: 21,
-    color: colors.onPrimary,
-  },
-  levelName: {
-    flex: 1,
-    fontFamily: fonts.headingHeavy,
-    fontSize: 26,
-    lineHeight: 30,
-    letterSpacing: -0.3,
-    color: colors.text,
-  },
-  progress: {
-    gap: 8,
-  },
-  track: {
-    height: 8,
-    borderRadius: 99,
-    overflow: 'hidden',
-    backgroundColor: levelColors.track,
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 99,
-    backgroundColor: levelColors.fill,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    gap: 12,
-  },
-  toNext: {
-    flex: 1,
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: colors.text,
   },
   chips: {
     flexDirection: 'row',

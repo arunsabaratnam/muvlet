@@ -16,12 +16,13 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('shows the level, the bar and how far to the next level', async () => {
+test('shows the level, the bar and your XP', async () => {
   await render(<ProgressScreen />);
 
   expect(screen.getByText('Gym Rookie')).toBeOnTheScreen();
-  expect(screen.getByText('About 1 workout to Gym Regular')).toBeOnTheScreen();
-  expect(screen.getByText('2,080 / 2,200')).toBeOnTheScreen();
+  expect(screen.getByText('2,080')).toBeOnTheScreen();
+  expect(screen.getByText('XP')).toBeOnTheScreen();
+  expect(screen.getByText('of 2,200')).toBeOnTheScreen();
   expect(screen.getByLabelText('A barbell with 3 plates a side')).toBeOnTheScreen();
 });
 
