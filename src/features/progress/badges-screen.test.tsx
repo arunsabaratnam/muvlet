@@ -50,3 +50,10 @@ test('goes back to Progress', async () => {
   await fireEvent.press(screen.getByText('Progress'));
   expect(router.back).toHaveBeenCalledTimes(1);
 });
+
+test('badge names stop growing before they break mid-word at large text sizes', async () => {
+  await render(<BadgesScreen />);
+
+  expect(screen.getByText('25 workouts')).toHaveProp('maxFontSizeMultiplier', 1.4);
+  expect(screen.getByText('18 of 25')).toHaveProp('maxFontSizeMultiplier', 1.4);
+});
