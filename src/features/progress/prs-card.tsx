@@ -26,9 +26,11 @@ export function PRsCard({ prs, onOpen }: PRsCardProps) {
         <Chevron />
       </View>
       {prs.length ? (
-        prs.slice(0, 3).map((pr, index) => (
-          <PRRow key={`${pr.exercise}-${pr.day}`} pr={pr} first={index === 0} />
-        ))
+        prs
+          .slice(0, 3)
+          .map((pr, index) => (
+            <PRRow key={`${pr.exercise}-${pr.day}`} pr={pr} first={index === 0} />
+          ))
       ) : (
         <Text style={[page.empty, styles.empty]}>{NO_PRS}</Text>
       )}

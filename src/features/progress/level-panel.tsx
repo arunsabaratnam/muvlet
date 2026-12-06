@@ -30,7 +30,9 @@ export function LevelPanel({ points, keptWeeks }: LevelPanelProps) {
 
   const label =
     `Level ${level.number}, ${level.name}, ${xp} XP${goal ? ` of ${goal}` : ''}.` +
-    (waiting ? ` Level ${waiting.next} needs ${waiting.needs} kept weeks, ${keptWeeks} so far.` : '');
+    (waiting
+      ? ` Level ${waiting.next} needs ${waiting.needs} kept weeks, ${keptWeeks} so far.`
+      : '');
 
   return (
     <View style={card.panel} accessible accessibilityLabel={label}>

@@ -37,28 +37,36 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     paddingVertical: 13,
-  },  rowTight: {
+  },
+  rowTight: {
     paddingVertical: 10,
-  },  rule: {
+  },
+  rule: {
     borderTopWidth: 2,
     borderTopColor: colors.surfaceMuted,
-  },  name: {
+  },
+  name: {
     flex: 1,
-  },  exercise: {
+  },
+  exercise: {
     fontFamily: fonts.bodyExtraBold,
     fontSize: 15.5,
     lineHeight: 20,
     color: colors.text,
-  },  day: {
+  },
+  day: {
     fontFamily: fonts.bodySemiBold,
     fontSize: 13,
     lineHeight: 17,
     color: colors.textMuted,
-  },  value: {
+  },
+  value: {
     fontFamily: fonts.bodyBold,
     fontSize: 14.5,
     color: colors.textMuted,
     fontVariant: ['tabular-nums'],
-  },  valueStrong: {
+  },
+  valueStrong: {
     color: colors.text,
-  },});
+  },
+});

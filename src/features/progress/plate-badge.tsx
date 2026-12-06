@@ -26,7 +26,14 @@ const GRID = 84;
  * real text over the drawing, since SVG text ignores the app's font weights on Android. The
  * cell around it says what the badge is, so the plate itself is hidden from screen readers.
  */
-export function PlateBadge({ mark, unit, metal, earned, size = GRID, ledge = true }: PlateBadgeProps) {
+export function PlateBadge({
+  mark,
+  unit,
+  metal,
+  earned,
+  size = GRID,
+  ledge = true,
+}: PlateBadgeProps) {
   const look = earned ? badgeColors[metal] : badgeColors.locked;
   const hole = earned ? badgeColors.hole : badgeColors.locked.hole;
   const holeEdge = earned ? badgeColors.holeEdge : badgeColors.locked.edge;
