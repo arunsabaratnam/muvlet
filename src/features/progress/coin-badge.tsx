@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
-  Keyframe,
+  interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -85,38 +85,67 @@ const BURST = [
   { dx: -100, dy: 30, color: levelColors.fill },
 ];
 
-function burst(dx: number, dy: number, delay: number) {
-  return new Keyframe({
-    0: {
-      opacity: 0,
-      transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.2 }, { rotate: '0deg' }],
-    },
-    15: { opacity: 1 },
-    70: {
-      opacity: 1,
-      transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 }, { rotate: '80deg' }],
-    },
-    100: {
-      opacity: 0,
-      transform: [
-        { translateX: dx },
-        { translateY: dy + 10 },
-        { scale: 0.6 },
-        { rotate: '120deg' },
-      ],
-    },
-  })
-    .delay(delay)
-    .duration(640);
-}
+const BURST_EASE = bezier(0.22, 1, 0.36, 1);
 
-const PING = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0 }, { rotate: '0deg' }] },
-  40: { opacity: 1, transform: [{ scale: 1.2 }, { rotate: '45deg' }] },
-  100: { opacity: 0, transform: [{ scale: 0 }, { rotate: '90deg' }] },
-})
-  .delay(START + HOP.pingAt)
-  .duration(380);
+type SparkProps = {
+  /** When it starts, in ms after the screen opens. */
+  delay: number;
+  duration: number;
+  /** Opacity, scale, rotation and offset over the spark's life, at `at`. */
+  at: number[];
+  opacity: number[];
+  scale: number[];
+  rotate: number[];
+  dx?: number[];
+  dy?: number[];
+  size: number;
+  color: string;
+  style: { left: number; top: number };
+  testID: string;
+};
+
+/**
+ * A star that pops in and fades away. It runs on a shared value rather than an entering
+ * animation, so it stays hidden once it's done instead of jumping back into view.
+ */
+function Spark({
+  delay,
+  duration,
+  at,
+  opacity,
+  scale,
+  rotate,
+  dx,
+  dy,
+  size,
+  color,
+  style,
+  testID,
+}: SparkProps) {
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.set(withDelay(delay, withTiming(1, { duration, easing: BURST_EASE })));
+  }, [progress, delay, duration]);
+
+  const sparkStyle = useAnimatedStyle(() => {
+    const t = progress.value;
+    return {
+      opacity: interpolate(t, at, opacity),
+      transform: [
+        { translateX: dx ? interpolate(t, at, dx) : 0 },
+        { translateY: dy ? interpolate(t, at, dy) : 0 },
+        { scale: interpolate(t, at, scale) },
+        { rotate: `${interpolate(t, at, rotate)}deg` },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View testID={testID} style={[styles.star, style, sparkStyle]}>
+      <Star size={size} color={color} />
+    </Animated.View>
+  );
+}
 
 function Star({ size, color }: { size: number; color: string }) {
   return (
@@ -243,20 +272,34 @@ export function CoinBadge({ badge, size = 168 }: CoinBadgeProps) {
       </Animated.View>
       {reduceMotion ? null : (
         <>
-          <Animated.View
+          <Spark
             testID="coin-ping"
-            entering={PING}
-            style={[styles.star, { left: size - 20, top: -112 }]}>
-            <Star size={22} color={badgeColors.gold.face} />
-          </Animated.View>
+            delay={START + HOP.pingAt}
+            duration={380}
+            at={[0, 0.4, 1]}
+            opacity={[0, 1, 0]}
+            scale={[0, 1.2, 0]}
+            rotate={[0, 45, 90]}
+            size={22}
+            color={badgeColors.gold.face}
+            style={{ left: size - 20, top: -112 }}
+          />
           {BURST.map((star, index) => (
-            <Animated.View
+            <Spark
               key={index}
               testID="coin-star"
-              entering={burst(star.dx, star.dy, START + HOP.landAt + index * 18)}
-              style={[styles.star, { left: size / 2 - 8, top: size / 2 - 8 }]}>
-              <Star size={16} color={star.color} />
-            </Animated.View>
+              delay={START + HOP.landAt + index * 18}
+              duration={640}
+              at={[0, 0.15, 0.7, 1]}
+              opacity={[0, 1, 1, 0]}
+              scale={[0.2, 0.5, 1, 0.6]}
+              rotate={[0, 15, 80, 120]}
+              dx={[0, star.dx * 0.2, star.dx, star.dx]}
+              dy={[0, star.dy * 0.2, star.dy, star.dy + 10]}
+              size={16}
+              color={star.color}
+              style={{ left: size / 2 - 8, top: size / 2 - 8 }}
+            />
           ))}
         </>
       )}
@@ -290,6 +333,5 @@ const styles = StyleSheet.create({
   },
   star: {
     position: 'absolute',
-    opacity: 0,
   },
 });
