@@ -249,7 +249,7 @@ test('the plan built in onboarding has no undo', async () => {
 
   await fireEvent.press(screen.getByText('Plan built · +50'));
   await fireEvent.press(screen.getByText('Plan built'));
-  expect(screen.getByText('Built with the crew · +50 pts')).toBeOnTheScreen();
+  expect(screen.getByText('Built with the crew · +50 XP')).toBeOnTheScreen();
   expect(screen.queryByText('Undo')).not.toBeOnTheScreen();
 });
 
