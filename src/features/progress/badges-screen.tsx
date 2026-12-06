@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +30,12 @@ export default function BadgesScreen() {
             </Text>
             <View style={styles.grid}>
               {BADGES.filter((badge) => badge.group === group).map((badge) => (
-                <BadgeCell key={badge.id} badge={badge} now={now} />
+                <BadgeCell
+                  key={badge.id}
+                  badge={badge}
+                  now={now}
+                  onOpen={({ id }) => router.push({ pathname: '/badge/[id]', params: { id } })}
+                />
               ))}
             </View>
           </View>

@@ -1,0 +1,269 @@
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  Keyframe,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+  type EasingFunction,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+
+import { badgeColors, colors, levelColors } from '@/constants/theme';
+
+import type { Badge } from './badges';
+import { coinFrame } from './coin';
+import { PlateBadge } from './plate-badge';
+
+/*
+ * The coin pop: the grey plate crouches, hops, spins two and a half turns so you see its edge,
+ * comes round in its metal, and lands with a squash and a little bounce. A sparkle pings at the
+ * top of the hop and stars burst out as it lands. Every timing lives in HOP below.
+ */
+
+const bezier = Easing.bezier;
+
+/** Everything starts this long after the screen opens. */
+const START = 300;
+
+const HOP = {
+  // Keyframes in ms after START, and the value at each.
+  times: [0, 104, 520, 936, 1014, 1118, 1209, 1300],
+  rise: [0, 5, -120, 0, 3, -14, 0, 0],
+  scaleX: [1, 1.08, 0.97, 1, 1.1, 0.98, 1.03, 1],
+  scaleY: [1, 0.9, 1.03, 1, 0.88, 1.02, 0.97, 1],
+  // How each step between keyframes moves: crouch, up, down, land, squash, bounce, settle.
+  easings: [
+    bezier(0.4, 0, 0.6, 1),
+    bezier(0.2, 0.75, 0.35, 1),
+    bezier(0.6, 0, 0.85, 0.4),
+    bezier(0.3, 0, 0.6, 1),
+    bezier(0.2, 0.7, 0.4, 1),
+    bezier(0.6, 0, 0.8, 0.5),
+    Easing.inOut(Easing.quad),
+  ] as EasingFunction[],
+  shadow: {
+    times: [0, 104, 520, 936, 1118, 1300],
+    scale: [1, 1, 0.45, 1.12, 0.85, 1],
+    opacity: [1, 1, 0.35, 1, 1, 1],
+  },
+  // Two and a half turns, so it lands showing its earned back.
+  spin: { from: 104, to: 936, turns: 900, easing: bezier(0.25, 0.6, 0.45, 1) },
+  pingAt: 740 - START,
+  landAt: 1236 - START,
+};
+
+/** One value stepping through its keyframes, after START. */
+function track(values: number[], times: number[], easings?: EasingFunction[]) {
+  const steps = values
+    .slice(1)
+    .map((value, index) =>
+      withTiming(value, { duration: times[index + 1] - times[index], easing: easings?.[index] }),
+    );
+  return withDelay(START, withSequence(...steps));
+}
+
+// Stars fly out from the centre on landing.
+const BURST = [
+  { dx: -92, dy: -70, color: '#F0C24E' },
+  { dx: -30, dy: -112, color: levelColors.fill },
+  { dx: 48, dy: -104, color: '#F0C24E' },
+  { dx: 100, dy: -46, color: colors.primary },
+  { dx: 96, dy: 40, color: '#F0C24E' },
+  { dx: -100, dy: 30, color: levelColors.fill },
+];
+
+function burst(dx: number, dy: number, delay: number) {
+  return new Keyframe({
+    0: { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.2 }, { rotate: '0deg' }] },
+    15: { opacity: 1 },
+    70: { opacity: 1, transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 }, { rotate: '80deg' }] },
+    100: { opacity: 0, transform: [{ translateX: dx }, { translateY: dy + 10 }, { scale: 0.6 }, { rotate: '120deg' }] },
+  })
+    .delay(delay)
+    .duration(640);
+}
+
+const PING = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0 }, { rotate: '0deg' }] },
+  40: { opacity: 1, transform: [{ scale: 1.2 }, { rotate: '45deg' }] },
+  100: { opacity: 0, transform: [{ scale: 0 }, { rotate: '90deg' }] },
+})
+  .delay(START + HOP.pingAt)
+  .duration(380);
+
+function Star({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 0L14.6 9.4 24 12 14.6 14.6 12 24 9.4 14.6 0 12 9.4 9.4Z" fill={color} />
+    </Svg>
+  );
+}
+
+type CoinBadgeProps = {
+  badge: Badge;
+  /** The plate's box; the plate itself is 76/84 of it. */
+  size?: number;
+};
+
+/** The badge as a thick coin that hops, spins from grey to its metal, and lands. */
+export function CoinBadge({ badge, size = 168 }: CoinBadgeProps) {
+  const reduceMotion = useReducedMotion();
+  const diameter = (size * 76) / 84;
+  const plateTop = (size * 3.5) / 84;
+  // 12 thick at the full 168 size.
+  const thickness = (12 * size) / 168;
+  const edge = badgeColors[badge.metal].shade;
+
+  const rise = useSharedValue(0);
+  const scaleX = useSharedValue(1);
+  const scaleY = useSharedValue(1);
+  const angle = useSharedValue(reduceMotion ? HOP.spin.turns : 0);
+  const shadowScale = useSharedValue(1);
+  const shadowOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    rise.set(track(HOP.rise, HOP.times, HOP.easings));
+    scaleX.set(track(HOP.scaleX, HOP.times, HOP.easings));
+    scaleY.set(track(HOP.scaleY, HOP.times, HOP.easings));
+    shadowScale.set(track(HOP.shadow.scale, HOP.shadow.times));
+    shadowOpacity.set(track(HOP.shadow.opacity, HOP.shadow.times));
+    angle.set(
+      withDelay(
+        START + HOP.spin.from,
+        withTiming(HOP.spin.turns, {
+          duration: HOP.spin.to - HOP.spin.from,
+          easing: HOP.spin.easing,
+        }),
+      ),
+    );
+  }, [reduceMotion, rise, scaleX, scaleY, shadowScale, shadowOpacity, angle]);
+
+  const hopStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: rise.value }, { scaleX: scaleX.value }, { scaleY: scaleY.value }],
+  }));
+  const shadowStyle = useAnimatedStyle(() => ({
+    opacity: shadowOpacity.value,
+    transform: [{ scale: shadowScale.value }],
+  }));
+  // The far side of the coin and the band between the two faces make its edge.
+  const backDiscStyle = useAnimatedStyle(() => {
+    const frame = coinFrame(angle.value, thickness);
+    return {
+      transform: [
+        { translateX: (frame.side * frame.depth) / 2 },
+        { scaleX: Math.max(frame.faceScale, 0.001) },
+      ],
+    };
+  });
+  const bandStyle = useAnimatedStyle(() => {
+    const frame = coinFrame(angle.value, thickness);
+    return { transform: [{ scaleX: Math.max(frame.depth / thickness, 0.001) }] };
+  });
+  const lockedStyle = useAnimatedStyle(() => {
+    const frame = coinFrame(angle.value, thickness);
+    return {
+      opacity: frame.back ? 0 : 1,
+      transform: [
+        { translateX: (-frame.side * frame.depth) / 2 },
+        { scaleX: Math.max(frame.faceScale, 0.001) },
+      ],
+    };
+  });
+  const earnedStyle = useAnimatedStyle(() => {
+    const frame = coinFrame(angle.value, thickness);
+    return {
+      opacity: frame.back ? 1 : 0,
+      transform: [
+        { translateX: (-frame.side * frame.depth) / 2 },
+        { scaleX: Math.max(frame.faceScale, 0.001) },
+      ],
+    };
+  });
+
+  const disc = {
+    left: (size - diameter) / 2,
+    top: plateTop,
+    width: diameter,
+    height: diameter,
+    borderRadius: diameter / 2,
+  };
+
+  return (
+    <View style={{ width: size, height: size + 24 }}>
+      <Animated.View style={[styles.shadow, { left: size / 2 - 50, top: size + 4 }, shadowStyle]} />
+      <Animated.View style={[styles.box, { width: size, height: size }, hopStyle]}>
+        <Animated.View style={[styles.layer, disc, { backgroundColor: edge }, backDiscStyle]} />
+        <Animated.View
+          style={[
+            styles.layer,
+            {
+              left: size / 2 - thickness / 2,
+              top: plateTop,
+              width: thickness,
+              height: diameter,
+              backgroundColor: edge,
+            },
+            bandStyle,
+          ]}
+        />
+        <Animated.View style={[styles.layer, lockedStyle]}>
+          <PlateBadge {...plateOf(badge)} earned={false} size={size} ledge={false} />
+        </Animated.View>
+        <Animated.View style={[styles.layer, earnedStyle]}>
+          <PlateBadge {...plateOf(badge)} earned size={size} ledge={false} />
+        </Animated.View>
+      </Animated.View>
+      {reduceMotion ? null : (
+        <>
+          <Animated.View entering={PING} style={[styles.star, { left: size - 20, top: -112 }]}>
+            <Star size={22} color="#F0C24E" />
+          </Animated.View>
+          {BURST.map((star, index) => (
+            <Animated.View
+              key={index}
+              entering={burst(star.dx, star.dy, START + HOP.landAt + index * 18)}
+              style={[styles.star, { left: size / 2 - 8, top: size / 2 - 8 }]}>
+              <Star size={16} color={star.color} />
+            </Animated.View>
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+
+function plateOf(badge: Badge) {
+  return { mark: badge.mark, unit: badge.unit, metal: badge.metal };
+}
+
+const styles = StyleSheet.create({
+  shadow: {
+    position: 'absolute',
+    width: 100,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: 'rgba(30, 42, 58, 0.14)',
+  },
+  box: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    // Squash and stretch from where the coin meets the floor.
+    transformOrigin: '50% 95%',
+  },
+  layer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  star: {
+    position: 'absolute',
+    opacity: 0,
+  },
+});

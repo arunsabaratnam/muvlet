@@ -57,3 +57,13 @@ test('badge names stop growing before they break mid-word at large text sizes', 
   expect(screen.getByText('25 workouts')).toHaveProp('maxFontSizeMultiplier', 1.4);
   expect(screen.getByText('18 of 25')).toHaveProp('maxFontSizeMultiplier', 1.4);
 });
+
+test('tapping an earned badge plays its moment; a locked one does nothing', async () => {
+  await render(<BadgesScreen />);
+
+  await fireEvent.press(screen.getByLabelText('4 weeks running, earned Nov 23'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/badge/[id]', params: { id: '4-weeks' } });
+
+  await fireEvent.press(screen.getByLabelText('25 workouts, 18 of 25, not earned yet'));
+  expect(router.push).toHaveBeenCalledTimes(1);
+});

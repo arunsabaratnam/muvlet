@@ -1,0 +1,138 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { Easing, Keyframe } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button } from '@/components/ui';
+import { badgeColors, colors, fonts, levelColors } from '@/constants/theme';
+
+import { BADGES, isEarned, type Badge } from './badges';
+import { CoinBadge } from './coin-badge';
+
+/*
+ * The moment a badge is earned: the plate pops like a coin, then its name rises in. For now it
+ * opens when you tap an earned badge; once progress is saved it will follow the workout that
+ * earned it. A badge that doesn't exist or isn't earned never gets a moment.
+ */
+
+const EASE = Easing.bezier(0.22, 1, 0.36, 1);
+
+const HALO = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.6 }] },
+  60: { opacity: 1, transform: [{ scale: 1.06 }], easing: EASE },
+  100: { opacity: 1, transform: [{ scale: 1 }] },
+})
+  .delay(80)
+  .duration(420);
+
+/** Fades in while rising 16pt, starting `delay` ms after the screen opens. */
+function rise(delay: number, duration = 380) {
+  return new Keyframe({
+    0: { opacity: 0, transform: [{ translateY: 16 }] },
+    100: { opacity: 1, transform: [{ translateY: 0 }], easing: EASE },
+  })
+    .delay(delay)
+    .duration(duration);
+}
+
+export default function BadgeMomentScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const badge = BADGES.find((candidate) => candidate.id === id);
+  const earned = badge !== undefined && isEarned(badge);
+
+  useEffect(() => {
+    if (!earned) router.back();
+  }, [earned]);
+
+  return earned ? <Moment badge={badge} /> : null;
+}
+
+function Moment({ badge }: { badge: Badge }) {
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`The ${badge.name} badge, in ${badge.metal}`}
+        style={styles.stage}>
+        <Animated.View
+          entering={HALO}
+          style={[styles.halo, { backgroundColor: badgeColors.halo[badge.metal] }]}
+        />
+        <View style={styles.coin}>
+          <CoinBadge badge={badge} />
+        </View>
+      </View>
+
+      <Animated.Text entering={rise(1450, 360)} style={styles.eyebrow}>
+        NEW BADGE
+      </Animated.Text>
+      <Animated.Text entering={rise(1530)} accessibilityRole="header" style={styles.name}>
+        {badge.name}
+      </Animated.Text>
+      <Animated.Text entering={rise(1630)} style={styles.line}>
+        {badge.line}
+      </Animated.Text>
+
+      <Animated.View entering={rise(2050, 320)} style={styles.actions}>
+        <Button title="Continue" onPress={() => router.back()} />
+      </Animated.View>
+    </SafeAreaView>
+  );
+}
+
+const STAGE = 240;
+const COIN = 168;
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    backgroundColor: colors.surface,
+  },
+  stage: {
+    width: STAGE,
+    height: STAGE,
+    marginTop: 110,
+  },
+  halo: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: STAGE / 2,
+  },
+  coin: {
+    position: 'absolute',
+    left: (STAGE - COIN) / 2,
+    top: (STAGE - COIN) / 2,
+  },
+  eyebrow: {
+    marginTop: 36,
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 13,
+    letterSpacing: 1,
+    color: levelColors.shade,
+  },
+  name: {
+    marginTop: 6,
+    fontFamily: fonts.headingHeavy,
+    fontSize: 31,
+    lineHeight: 36,
+    letterSpacing: -0.5,
+    textAlign: 'center',
+    color: colors.text,
+  },
+  line: {
+    marginTop: 8,
+    fontFamily: fonts.bodyBold,
+    fontSize: 16,
+    lineHeight: 22,
+    textAlign: 'center',
+    color: colors.textMuted,
+  },
+  actions: {
+    alignSelf: 'stretch',
+    marginTop: 'auto',
+    paddingBottom: 12,
+  },
+});
