@@ -1,4 +1,4 @@
-import { coinFrame } from './coin';
+import { coinFrame, timingSteps } from './coin';
 
 test('face on, the coin is all face and no edge', () => {
   const frame = coinFrame(0, 12);
@@ -31,4 +31,18 @@ test('two and a half turns lands on the back, face on', () => {
   const frame = coinFrame(900, 12);
   expect(frame.back).toBe(true);
   expect(frame.faceScale).toBeCloseTo(1, 3);
+});
+
+test('a step with no easing leaves the key out, so the default easing stays', () => {
+  expect(timingSteps([1, 0.45, 1], [0, 104, 520])).toStrictEqual([
+    { value: 0.45, config: { duration: 104 } },
+    { value: 1, config: { duration: 416 } },
+  ]);
+});
+
+test('a step with an easing keeps it', () => {
+  const ease = (t: number) => t;
+  expect(timingSteps([0, 5], [0, 104], [ease])).toStrictEqual([
+    { value: 5, config: { duration: 104, easing: ease } },
+  ]);
 });

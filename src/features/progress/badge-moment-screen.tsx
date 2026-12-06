@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -36,13 +36,19 @@ function rise(delay: number, duration = 380) {
     .duration(duration);
 }
 
+/** Back where you came from; opened straight from a link, to all badges instead of nowhere. */
+function leave() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/progress/badges');
+}
+
 export default function BadgeMomentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const badge = BADGES.find((candidate) => candidate.id === id);
   const earned = badge !== undefined && isEarned(badge);
 
   useEffect(() => {
-    if (!earned) router.back();
+    if (!earned) leave();
   }, [earned]);
 
   return earned ? <Moment badge={badge} /> : null;
@@ -51,32 +57,38 @@ export default function BadgeMomentScreen() {
 function Moment({ badge }: { badge: Badge }) {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={`The ${badge.name} badge, in ${badge.metal}`}
-        style={styles.stage}>
-        <Animated.View
-          entering={HALO}
-          style={[styles.halo, { backgroundColor: badgeColors.halo[badge.metal] }]}
-        />
-        <View style={styles.coin}>
-          <CoinBadge badge={badge} />
+      {/* Scrolls only when large text makes the words too tall; Continue stays on screen. */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}>
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={`The ${badge.name} badge, in ${badge.metal}`}
+          style={styles.stage}>
+          <Animated.View
+            entering={HALO}
+            style={[styles.halo, { backgroundColor: badgeColors.halo[badge.metal] }]}
+          />
+          <View style={styles.coin}>
+            <CoinBadge badge={badge} />
+          </View>
         </View>
-      </View>
 
-      <Animated.Text entering={rise(1450, 360)} style={styles.eyebrow}>
-        NEW BADGE
-      </Animated.Text>
-      <Animated.Text entering={rise(1530)} accessibilityRole="header" style={styles.name}>
-        {badge.name}
-      </Animated.Text>
-      <Animated.Text entering={rise(1630)} style={styles.line}>
-        {badge.line}
-      </Animated.Text>
+        <Animated.Text entering={rise(1450, 360)} style={styles.eyebrow}>
+          NEW BADGE
+        </Animated.Text>
+        <Animated.Text entering={rise(1530)} accessibilityRole="header" style={styles.name}>
+          {badge.name}
+        </Animated.Text>
+        <Animated.Text entering={rise(1630)} style={styles.line}>
+          {badge.line}
+        </Animated.Text>
+      </ScrollView>
 
       <Animated.View entering={rise(2050, 320)} style={styles.actions}>
-        <Button title="Continue" onPress={() => router.back()} />
+        <Button title="Continue" onPress={leave} />
       </Animated.View>
     </SafeAreaView>
   );
@@ -88,9 +100,16 @@ const COIN = 168;
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    alignItems: 'center',
     paddingHorizontal: 24,
     backgroundColor: colors.surface,
+  },
+  // The jump rises above the stage, so nothing here clips.
+  scroll: {
+    overflow: 'visible',
+  },
+  body: {
+    alignItems: 'center',
+    paddingBottom: 24,
   },
   stage: {
     width: STAGE,
@@ -131,8 +150,8 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   actions: {
-    alignSelf: 'stretch',
     marginTop: 'auto',
+    paddingTop: 12,
     paddingBottom: 12,
   },
 });

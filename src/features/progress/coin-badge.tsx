@@ -10,13 +10,14 @@ import Animated, {
   withSequence,
   withTiming,
   type EasingFunction,
+  type EasingFunctionFactory,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { badgeColors, colors, levelColors } from '@/constants/theme';
 
 import type { Badge } from './badges';
-import { coinFrame } from './coin';
+import { coinFrame, timingSteps } from './coin';
 import { PlateBadge } from './plate-badge';
 
 /*
@@ -25,7 +26,14 @@ import { PlateBadge } from './plate-badge';
  * top of the hop and stars burst out as it lands. Every timing lives in HOP below.
  */
 
+type Ease = EasingFunction | EasingFunctionFactory;
+
 const bezier = Easing.bezier;
+const CROUCH = bezier(0.4, 0, 0.6, 1);
+const UP = bezier(0.2, 0.75, 0.35, 1);
+const DOWN = bezier(0.6, 0, 0.85, 0.4);
+const SQUASH = bezier(0.2, 0.7, 0.4, 1);
+const SETTLE = Easing.inOut(Easing.quad);
 
 /** Everything starts this long after the screen opens. */
 const START = 300;
@@ -38,18 +46,20 @@ const HOP = {
   scaleY: [1, 0.9, 1.03, 1, 0.88, 1.02, 0.97, 1],
   // How each step between keyframes moves: crouch, up, down, land, squash, bounce, settle.
   easings: [
-    bezier(0.4, 0, 0.6, 1),
-    bezier(0.2, 0.75, 0.35, 1),
-    bezier(0.6, 0, 0.85, 0.4),
+    CROUCH,
+    UP,
+    DOWN,
     bezier(0.3, 0, 0.6, 1),
-    bezier(0.2, 0.7, 0.4, 1),
+    SQUASH,
     bezier(0.6, 0, 0.8, 0.5),
-    Easing.inOut(Easing.quad),
-  ] as EasingFunction[],
+    SETTLE,
+  ] as Ease[],
+  // The shadow shrinks as the coin rises and spreads as it lands, on the same curves.
   shadow: {
     times: [0, 104, 520, 936, 1118, 1300],
     scale: [1, 1, 0.45, 1.12, 0.85, 1],
     opacity: [1, 1, 0.35, 1, 1, 1],
+    easings: [CROUCH, UP, DOWN, SQUASH, SETTLE] as Ease[],
   },
   // Two and a half turns, so it lands showing its earned back.
   spin: { from: 104, to: 936, turns: 900, easing: bezier(0.25, 0.6, 0.45, 1) },
@@ -58,31 +68,43 @@ const HOP = {
 };
 
 /** One value stepping through its keyframes, after START. */
-function track(values: number[], times: number[], easings?: EasingFunction[]) {
-  const steps = values
-    .slice(1)
-    .map((value, index) =>
-      withTiming(value, { duration: times[index + 1] - times[index], easing: easings?.[index] }),
-    );
+function track(values: number[], times: number[], easings?: Ease[]) {
+  const steps = timingSteps(values, times, easings).map(({ value, config }) =>
+    withTiming(value, config),
+  );
   return withDelay(START, withSequence(...steps));
 }
 
 // Stars fly out from the centre on landing.
 const BURST = [
-  { dx: -92, dy: -70, color: '#F0C24E' },
+  { dx: -92, dy: -70, color: badgeColors.gold.face },
   { dx: -30, dy: -112, color: levelColors.fill },
-  { dx: 48, dy: -104, color: '#F0C24E' },
+  { dx: 48, dy: -104, color: badgeColors.gold.face },
   { dx: 100, dy: -46, color: colors.primary },
-  { dx: 96, dy: 40, color: '#F0C24E' },
+  { dx: 96, dy: 40, color: badgeColors.gold.face },
   { dx: -100, dy: 30, color: levelColors.fill },
 ];
 
 function burst(dx: number, dy: number, delay: number) {
   return new Keyframe({
-    0: { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.2 }, { rotate: '0deg' }] },
+    0: {
+      opacity: 0,
+      transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 0.2 }, { rotate: '0deg' }],
+    },
     15: { opacity: 1 },
-    70: { opacity: 1, transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 }, { rotate: '80deg' }] },
-    100: { opacity: 0, transform: [{ translateX: dx }, { translateY: dy + 10 }, { scale: 0.6 }, { rotate: '120deg' }] },
+    70: {
+      opacity: 1,
+      transform: [{ translateX: dx }, { translateY: dy }, { scale: 1 }, { rotate: '80deg' }],
+    },
+    100: {
+      opacity: 0,
+      transform: [
+        { translateX: dx },
+        { translateY: dy + 10 },
+        { scale: 0.6 },
+        { rotate: '120deg' },
+      ],
+    },
   })
     .delay(delay)
     .duration(640);
@@ -131,8 +153,8 @@ export function CoinBadge({ badge, size = 168 }: CoinBadgeProps) {
     rise.set(track(HOP.rise, HOP.times, HOP.easings));
     scaleX.set(track(HOP.scaleX, HOP.times, HOP.easings));
     scaleY.set(track(HOP.scaleY, HOP.times, HOP.easings));
-    shadowScale.set(track(HOP.shadow.scale, HOP.shadow.times));
-    shadowOpacity.set(track(HOP.shadow.opacity, HOP.shadow.times));
+    shadowScale.set(track(HOP.shadow.scale, HOP.shadow.times, HOP.shadow.easings));
+    shadowOpacity.set(track(HOP.shadow.opacity, HOP.shadow.times, HOP.shadow.easings));
     angle.set(
       withDelay(
         START + HOP.spin.from,
@@ -221,12 +243,16 @@ export function CoinBadge({ badge, size = 168 }: CoinBadgeProps) {
       </Animated.View>
       {reduceMotion ? null : (
         <>
-          <Animated.View entering={PING} style={[styles.star, { left: size - 20, top: -112 }]}>
-            <Star size={22} color="#F0C24E" />
+          <Animated.View
+            testID="coin-ping"
+            entering={PING}
+            style={[styles.star, { left: size - 20, top: -112 }]}>
+            <Star size={22} color={badgeColors.gold.face} />
           </Animated.View>
           {BURST.map((star, index) => (
             <Animated.View
               key={index}
+              testID="coin-star"
               entering={burst(star.dx, star.dy, START + HOP.landAt + index * 18)}
               style={[styles.star, { left: size / 2 - 8, top: size / 2 - 8 }]}>
               <Star size={16} color={star.color} />

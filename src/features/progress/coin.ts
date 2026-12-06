@@ -28,3 +28,16 @@ export function coinFrame(angle: number, thickness: number): CoinFrame {
     side: sin * cos >= 0 ? 1 : -1,
   };
 }
+
+/**
+ * The timing steps through a set of keyframes: each step's target and how long it takes. A step
+ * with no easing leaves the key out entirely, because Reanimated copies every key over its
+ * defaults and an `easing: undefined` would throw on the UI thread.
+ */
+export function timingSteps<E>(values: number[], times: number[], easings?: E[]) {
+  return values.slice(1).map((value, index) => {
+    const easing = easings?.[index];
+    const duration = times[index + 1] - times[index];
+    return { value, config: easing === undefined ? { duration } : { duration, easing } };
+  });
+}
