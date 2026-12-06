@@ -1,6 +1,14 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import ProgressScreen from './progress-screen';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
 
 jest.mock(
   'react-native-safe-area-context',
@@ -9,11 +17,12 @@ jest.mock(
 
 beforeEach(() => {
   jest.useFakeTimers();
-  jest.setSystemTime(new Date(2026, 10, 22, 18, 30));
+  jest.setSystemTime(new Date(2026, 11, 6, 18, 30));
 });
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.clearAllMocks();
 });
 
 test('shows the level, the bar and your XP', async () => {
@@ -39,11 +48,20 @@ test('shows 16 weeks coloured by what you trained, with a key and no counts', as
   expect(screen.queryByText(/weeks in a row/)).not.toBeOnTheScreen();
 });
 
-test('lists PRs and badges', async () => {
+test('lists your newest PRs plainly and opens your workouts', async () => {
   await render(<ProgressScreen />);
 
-  expect(screen.getByText('Dumbbell bench press')).toBeOnTheScreen();
-  expect(screen.getByText('+2 reps')).toBeOnTheScreen();
+  expect(screen.getByText('Goblet squat')).toBeOnTheScreen();
+  expect(screen.getByText('30 lb × 12')).toBeOnTheScreen();
+  expect(screen.queryByText('+2 reps')).not.toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByLabelText('PRs. Open all your workouts and PRs'));
+  expect(router.push).toHaveBeenCalledWith('/progress/history');
+});
+
+test('lists badges', async () => {
+  await render(<ProgressScreen />);
+
   expect(screen.getByText('6 of 18')).toBeOnTheScreen();
   expect(screen.getByLabelText('First comeback, not earned yet')).toBeOnTheScreen();
 });

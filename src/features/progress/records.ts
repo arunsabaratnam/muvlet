@@ -1,17 +1,9 @@
 import type { Metal } from './plates';
 
 /*
- * PRs and badges as the Progress tab shows them. Neither is worked out yet: PRs need set
- * logging and badges need saved history, so both are sample data for now.
+ * Badges as the Progress tab shows them. They aren't worked out yet: badges need saved
+ * history, so they are sample data for now.
  */
-
-export type PR = { name: string; value: string; up: string };
-
-export const MOCK_PRS: PR[] = [
-  { name: 'Dumbbell bench press', value: '35 lb for 8', up: '+5 lb' },
-  { name: 'Lat pulldown', value: '70 lb for 10', up: '+2 reps' },
-  { name: 'Goblet squat', value: '30 lb for 12', up: '+5 lb' },
-];
 
 /** A badge is drawn as a plate: `mark` is written on it, `metal` its colour once earned. */
 export type Badge = { mark: string; name: string; metal: Metal; earned: boolean };

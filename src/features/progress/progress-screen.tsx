@@ -1,24 +1,19 @@
+import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
-import {
-  colors,
-  fonts,
-  plateColors,
-  prColors,
-  workoutChipColors,
-  workoutColors,
-} from '@/constants/theme';
+import { colors, fonts, plateColors, workoutChipColors, workoutColors } from '@/constants/theme';
 import { MOCK_POINTS } from '@/features/today/day';
 
-import { card } from './card-style';
+import { card, page } from './card-style';
 import { weeksGrid } from './heatmap';
 import { KINDS, mockHistory } from './history';
 import { LevelPanel } from './level-panel';
-import { BADGE_COUNT, MOCK_BADGES, MOCK_PRS, type Badge, type PR } from './records';
+import { PRsCard } from './prs-card';
+import { BADGE_COUNT, MOCK_BADGES, type Badge } from './records';
 import { WeeksGrid } from './weeks-grid';
+import { mockWorkouts, prsFrom } from './workouts';
 
 const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', stretch: 'Stretch' } as const;
 
@@ -31,15 +26,15 @@ const KEPT_WEEKS = 0;
  */
 export default function ProgressScreen() {
   const points = MOCK_POINTS;
-  const grid = useMemo(() => {
+  const { grid, prs } = useMemo(() => {
     const now = new Date();
-    return weeksGrid(mockHistory(now), now);
+    return { grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) };
   }, []);
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
+    <SafeAreaView edges={['top']} style={page.screen}>
+      <ScrollView contentContainerStyle={page.content}>
+        <Text accessibilityRole="header" style={page.title}>
           Progress
         </Text>
         <LevelPanel points={points} keptWeeks={KEPT_WEEKS} />
@@ -63,14 +58,7 @@ export default function ProgressScreen() {
           </View>
         </View>
 
-        <View style={[card.panel, styles.prPanel]}>
-          <Text accessibilityRole="header" style={card.heading}>
-            PRs
-          </Text>
-          {MOCK_PRS.map((pr, index) => (
-            <PRRow key={pr.name} pr={pr} first={index === 0} />
-          ))}
-        </View>
+        <PRsCard prs={prs} onOpen={() => router.push('/progress/history')} />
 
         <View style={card.panel}>
           <View style={styles.headRow}>
@@ -89,33 +77,6 @@ export default function ProgressScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-function PRRow({ pr, first }: { pr: PR; first: boolean }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${pr.name}, ${pr.value}, ${pr.up}`}
-      style={[styles.prRow, first ? null : styles.prRule]}>
-      <View style={styles.prIcon}>
-        <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path
-            d="M12 19V5M6 11l6-6 6 6"
-            fill="none"
-            stroke={prColors.ink}
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </Svg>
-      </View>
-      <View style={styles.prText}>
-        <Text style={styles.prName}>{pr.name}</Text>
-        <Text style={styles.prValue}>{pr.value}</Text>
-      </View>
-      <Text style={styles.prUp}>{pr.up}</Text>
-    </View>
   );
 }
 
@@ -152,24 +113,9 @@ function BadgeDisc({ badge }: { badge: Badge }) {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    gap: 18,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 40,
-  },
-  title: {
-    marginHorizontal: 4,
-    fontFamily: fonts.headingHeavy,
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.5,
-    color: colors.text,
-  },
+
+
+
   headRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -198,51 +144,14 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyExtraBold,
     fontSize: 13.5,
   },
-  prPanel: {
-    gap: 0,
-    paddingBottom: 6,
-  },
-  prRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  prRule: {
-    borderTopWidth: 2,
-    borderTopColor: colors.surfaceMuted,
-  },
-  prIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: prColors.wash,
-  },
-  prText: {
-    flex: 1,
-  },
-  prName: {
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 15.5,
-    color: colors.text,
-  },
-  prValue: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 13.5,
-    color: colors.textMuted,
-  },
-  prUp: {
-    overflow: 'hidden',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 99,
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 13,
-    color: prColors.ink,
-    backgroundColor: prColors.wash,
-  },
+
+
+
+
+
+
+
+
   badges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
