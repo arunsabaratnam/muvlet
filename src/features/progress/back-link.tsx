@@ -10,7 +10,8 @@ export function BackLink({ label }: { label: string }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
-      onPress={() => router.back()}
+      // Opened straight from a link there's nothing behind, so go to Progress instead.
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/progress'))}
       hitSlop={8}
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
       <BackIcon color={colors.primary} size={22} />
