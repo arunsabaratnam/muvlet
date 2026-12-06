@@ -160,6 +160,30 @@ export const plateColors = {
   end: '#9AA4B4',
 } as const;
 
+/**
+ * Badges are weight plates seen face on. An earned plate has its metal's `face`, a darker
+ * `shade` ledge, a raised `rim` and the number stamped in `ink`; a locked one is a grey outline.
+ * `halo` is the soft circle behind a badge as it's earned.
+ */
+export const badgeColors = {
+  iron: { face: '#2F3747', shade: '#1A202B', rim: '#232A37', ink: '#FFFFFF' },
+  steel: { face: '#74829B', shade: '#56637A', rim: '#62708A', ink: '#FFFFFF' },
+  bronze: { face: '#D08A4A', shade: '#A86A33', rim: '#B8763C', ink: '#FFFFFF' },
+  gold: { face: '#F0C24E', shade: '#C99A22', rim: '#DDAE36', ink: '#5C4300' },
+  locked: {
+    face: '#FFFFFF',
+    shade: '#E5E8EF',
+    rim: '#EEF1F6',
+    edge: '#D5DAE4',
+    hole: '#F7F9FC',
+    ink: '#AEB5C3',
+  },
+  hole: '#FFFFFF',
+  holeEdge: 'rgba(0, 0, 0, 0.22)',
+  shine: 'rgba(255, 255, 255, 0.35)',
+  halo: { iron: '#E6E9EF', steel: '#E8ECF3', bronze: '#FBEBDD', gold: '#FDF3D0' },
+} as const;
+
 /** PRs: the green arrow and its chip. */
 export const prColors = {
   ink: '#1F8F55',

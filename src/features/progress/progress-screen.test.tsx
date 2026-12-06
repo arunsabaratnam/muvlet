@@ -59,9 +59,15 @@ test('lists your newest PRs plainly and opens your workouts', async () => {
   expect(router.push).toHaveBeenCalledWith('/progress/history');
 });
 
-test('lists badges', async () => {
+test('shows the newest badges and the next one, and opens them all', async () => {
   await render(<ProgressScreen />);
 
   expect(screen.getByText('6 of 18')).toBeOnTheScreen();
-  expect(screen.getByLabelText('First comeback, not earned yet')).toBeOnTheScreen();
+  for (const name of ['4 weeks running', 'Perfect week', '25 workouts']) {
+    expect(screen.getByText(name)).toBeOnTheScreen();
+  }
+  expect(screen.queryByText('First comeback')).not.toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByLabelText('Badges, 6 of 18. Open all badges'));
+  expect(router.push).toHaveBeenCalledWith('/progress/badges');
 });
