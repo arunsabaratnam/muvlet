@@ -31,6 +31,24 @@ export type Settings = {
 
 export const OVERRIDES_KEY = 'food.overrides';
 
+export const DIETS = ['Vegetarian', 'Vegan', 'Pescatarian', 'Halal'] as const;
+export const AVOIDS = ['Dairy', 'Eggs', 'Gluten', 'Nuts', 'Shellfish', 'Soy'] as const;
+export type Diet = (typeof DIETS)[number];
+export type Avoid = (typeof AVOIDS)[number];
+
+/** What people eat and leave out, from Goal & diet. Ideas use it to pick recipes. */
+export type Prefs = { diet: Diet[]; avoid: Avoid[] };
+
+export const PREFS_KEY = 'food.prefs';
+export const NO_PREFS: Prefs = { diet: [], avoid: [] };
+
+/** Saved prefs, keeping only the choices this version knows. */
+export function readPrefs(saved: Partial<Record<keyof Prefs, unknown>> | null): Prefs {
+  const known = <T extends string>(list: unknown, allowed: readonly T[]): T[] =>
+    Array.isArray(list) ? list.filter((value): value is T => allowed.includes(value)) : [];
+  return { diet: known(saved?.diet, DIETS), avoid: known(saved?.avoid, AVOIDS) };
+}
+
 const GOAL_MODE: Record<Goal, Mode> = {
   'Get stronger': 'protein',
   'Lose some fat': 'calories',
@@ -49,7 +67,8 @@ function targetsFor(answers: Answers, edited: Overrides['targets'], isMinor: boo
   if (calories === null || protein === null) return { calories, protein, carbs: null, fat: null };
   // Fat is 30% of calories; carbs make up the rest after protein and fat.
   const fat = edited?.fat ?? toFive((calories * 0.3) / 9);
-  const carbs = edited?.carbs ?? toFive((calories - protein * 4 - fat * 9) / 4);
+  // Never below 0, even when protein and fat take up all the calories.
+  const carbs = edited?.carbs ?? Math.max(0, toFive((calories - protein * 4 - fat * 9) / 4));
   return { calories, protein, carbs, fat };
 }
 

@@ -1,16 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { DEFAULT_ANSWERS } from '@/features/onboarding/answers';
 import { loadAnswers, saveAnswers } from '@/features/onboarding/saved-answers';
 import { DbContext } from '@/lib/db/context';
-import { getJson } from '@/lib/db/kv';
+import { getJson, setJson } from '@/lib/db/kv';
 import { migrate } from '@/lib/db/migrate';
 import { createTestDb } from '@/lib/db/test-db';
 import type { Db } from '@/lib/db/types';
 
-import { OVERRIDES_KEY } from './settings';
+import { OVERRIDES_KEY, PREFS_KEY, type Prefs } from './settings';
 import { NutritionSettingsProvider, useNutritionSettings, useShowCalories } from './settings-store';
+import { failing } from './test-utils';
 
 function Probe() {
   const store = useNutritionSettings();
@@ -69,4 +71,106 @@ test('overrides are saved and switch the mode', async () => {
   expect(await screen.findByText('mode meals')).toBeOnTheScreen();
   expect(screen.getByText('calories hidden')).toBeOnTheScreen();
   expect(await getJson(db, OVERRIDES_KEY)).toEqual({ showFirst: 'meals' });
+});
+
+const VEGAN: Prefs = { diet: ['Vegan'], avoid: ['Nuts', 'Soy'] };
+
+/** Goal & diet's save, and what came of it. */
+function GoalProbe() {
+  const store = useNutritionSettings();
+  const [failed, setFailed] = useState(false);
+  const { settings, prefs } = store;
+  return (
+    <>
+      <Text>{`mode ${settings.mode}`}</Text>
+      <Text>{`goal ${settings.goal}`}</Text>
+      <Text>{`calories ${settings.targets?.calories ?? 'none'}`}</Text>
+      <Text>{`details ${settings.hasDetails}`}</Text>
+      <Text>{`diet ${prefs.diet.join(',') || 'none'} avoid ${prefs.avoid.join(',') || 'none'}`}</Text>
+      {failed ? <Text>save failed</Text> : null}
+      <Pressable
+        onPress={() =>
+          store
+            .saveGoalAndDiet({ goal: 'Lose some fat', overrides: { targets: { calories: 2100 } }, prefs: VEGAN })
+            .catch(() => setFailed(true))
+        }>
+        <Text>save goal and diet</Text>
+      </Pressable>
+      <Pressable
+        onPress={() =>
+          store
+            .saveAnswers({ ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Lose some fat' })
+            .catch(() => setFailed(true))
+        }>
+        <Text>save answers</Text>
+      </Pressable>
+    </>
+  );
+}
+
+async function renderGoal(db: Db) {
+  await render(
+    <DbContext value={db}>
+      <NutritionSettingsProvider>
+        <GoalProbe />
+      </NutritionSettingsProvider>
+    </DbContext>,
+  );
+}
+
+test('saving goal and diet changes the settings and stays after a restart', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger' });
+  await renderGoal(db);
+  expect(await screen.findByText('mode protein')).toBeOnTheScreen();
+  expect(screen.getByText('diet none avoid none')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByText('save goal and diet'));
+  expect(await screen.findByText('mode calories')).toBeOnTheScreen();
+  expect(screen.getByText('calories 2100')).toBeOnTheScreen();
+  expect(screen.getByText('diet Vegan avoid Nuts,Soy')).toBeOnTheScreen();
+
+  await renderGoal(db);
+  expect(await screen.findByText('goal Lose some fat')).toBeOnTheScreen();
+  expect(screen.getByText('calories 2100')).toBeOnTheScreen();
+  expect(screen.getByText('diet Vegan avoid Nuts,Soy')).toBeOnTheScreen();
+  // Saving the goal keeps the rest of the onboarding answers.
+  expect(await loadAnswers(db)).toMatchObject({ sex: 'Male', aboutDone: true, goal: 'Lose some fat' });
+});
+
+test('a goal saved without onboarding answers starts from the defaults', async () => {
+  const db = await freshDb();
+  await renderGoal(db);
+  await fireEvent.press(await screen.findByText('save goal and diet'));
+  expect(await screen.findByText('goal Lose some fat')).toBeOnTheScreen();
+  expect(screen.getByText('details false')).toBeOnTheScreen();
+  expect(await loadAnswers(db)).toEqual({ ...DEFAULT_ANSWERS, goal: 'Lose some fat' });
+});
+
+test('a failed save rejects and changes nothing', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger' });
+  await renderGoal(failing(db, 'writes'));
+  await fireEvent.press(await screen.findByText('save goal and diet'));
+  expect(await screen.findByText('save failed')).toBeOnTheScreen();
+  expect(screen.getByText('mode protein')).toBeOnTheScreen();
+  expect(screen.getByText('goal Get stronger')).toBeOnTheScreen();
+  expect(screen.getByText('diet none avoid none')).toBeOnTheScreen();
+  expect(await getJson(db, OVERRIDES_KEY)).toBeNull();
+});
+
+test('a failed answers save rejects and leaves the settings as they were', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger' });
+  await renderGoal(failing(db, 'writes'));
+  await fireEvent.press(await screen.findByText('save answers'));
+  expect(await screen.findByText('save failed')).toBeOnTheScreen();
+  expect(screen.getByText('goal Get stronger')).toBeOnTheScreen();
+});
+
+test("prefs from a newer version load without values this one doesn't know", async () => {
+  const db = await freshDb();
+  await setJson(db, PREFS_KEY, { diet: ['Vegan', 'Keto'], avoid: ['Nuts', 'Wheat'], extra: true });
+  await renderGoal(db);
+  expect(await screen.findByText('diet Vegan avoid Nuts')).toBeOnTheScreen();
 });
