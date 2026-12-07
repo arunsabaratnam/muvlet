@@ -34,6 +34,26 @@ test('rice puts common white rice before rice milk', async () => {
   expect(await names('rice')).toEqual(['White rice, cooked', 'Rice milk']);
 });
 
+test('bread puts breads before breaded shrimp', async () => {
+  expect(await names('bread')).toEqual(['White bread', 'Bread, rye', 'Shrimp, breaded and fried']);
+});
+
+test("oil puts olive oil first; a food that only mentions oil in USDA's words comes last", async () => {
+  expect(await names('oil')).toEqual(['Olive oil', 'Oil, canola', 'French fries']);
+});
+
+test('milk puts milks before foods that only say milk in their USDA description', async () => {
+  const found = await names('milk');
+  expect(found.slice(0, 2)).toEqual(['Milk, whole', 'Milk']);
+  expect(found.indexOf('Greek yogurt, plain')).toBeGreaterThan(found.indexOf('Rice milk'));
+});
+
+test('a single letter brings up foods whose names start with it before ones that merely contain it', async () => {
+  const found = await names('b');
+  expect(found[0]).toBe('Banana');
+  expect(found.indexOf('Egg, boiled')).toBeGreaterThan(found.indexOf('Bread, rye'));
+});
+
 test('chicken breast puts cooked before raw, and chicken breast raw puts raw first', async () => {
   expect((await names('chicken breast'))[0]).toBe('Chicken breast, roasted');
   expect((await names('chicken breast raw'))[0]).toBe('Chicken breast, raw');

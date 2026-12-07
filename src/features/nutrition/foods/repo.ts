@@ -30,9 +30,14 @@ type FoodRow = {
 
 const RAW_WORDS = ['raw', 'dry', 'uncooked'];
 
+/** A food's name as " word word ", so whole words can be matched with LIKE '% word %'. */
+const NAME_WORDS = `' ' || lower(replace(replace(replace(replace(replace(replace(replace(
+  f.name, ',', ' '), '(', ' '), ')', ' '), '/', ' '), '-', ' '), '&', ' '), '.', ' ')) || ' '`;
+
 /**
- * Foods matching `query`, best first: everyday foods that start with it, other everyday foods,
- * other foods that start with it, then the rest. Foods as eaten come before raw ingredients,
+ * Foods matching `query`, best first: everyday foods that start with it, everyday foods whose
+ * names hold its words, other foods that start with it, foods whose names have words starting
+ * with it, then foods that matched only on USDA's wording. Foods as eaten come before raw ingredients,
  * unless the query asks for raw, dry or uncooked.
  */
 export async function searchFoods(db: Db, query: string, limit = 30): Promise<FoodHit[]> {
@@ -41,6 +46,12 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
   const list = words(query);
   const startsWith = `${list.join(' ')}%`;
   const raw = list.some((w) => RAW_WORDS.includes(w)) ? 1 : 0;
+  // An everyday food ranks up only when its own name has every word typed, whole: "bread"
+  // lifts "White bread" but not "Shrimp, breaded", nor foods matching only USDA's wording.
+  const hasWords = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
+  // Any food whose own name has words starting with what's typed beats one that matched only
+  // on USDA's wording (or a stem of it).
+  const nameStarts = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
   const rows = await db.getAllAsync<FoodRow>(
     `SELECT f.id, f.name, f.calories, f.protein, f.carbs, f.fat, f.fruit_veg, p.label, p.grams
       FROM food_fts
@@ -51,10 +62,12 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
         CASE WHEN ? = 1 THEN f.source <> 'sr' ELSE 0 END,
         CASE
           WHEN f.rank IS NOT NULL AND lower(f.name) LIKE ? THEN 0
-          WHEN f.rank IS NOT NULL THEN 1
+          WHEN f.rank IS NOT NULL AND ${hasWords} THEN 1
           WHEN lower(f.name) LIKE ? THEN 2
-          ELSE 3
+          WHEN ${nameStarts} THEN 3
+          ELSE 4
         END,
+        f.rank IS NULL,
         f.rank,
         f.source = 'sr',
         bm25(food_fts, 10.0, 1.0),
@@ -63,7 +76,9 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
     match,
     raw,
     startsWith,
+    ...list.map((w) => `% ${w} %`),
     startsWith,
+    ...list.map((w) => `% ${w}%`),
     limit,
   );
   return rows.map((row) => ({
