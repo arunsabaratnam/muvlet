@@ -10,13 +10,13 @@ import type { CoachName } from '@/features/welcome/coach';
 import { readHref } from './links';
 import { ReadRow } from './read-row';
 import { COACH_NAMES, READ_IDS, READS, readingMinutes, type Read } from './reads';
-import { useSavedReads } from './saved';
+import { useForYou } from './store';
 
 const COACHES: CoachName[] = ['rex', 'axel', 'luna', 'sage'];
 
 /** Every read: the saved ones first, then each coach's. Opened from For you. */
 export default function AllReadsScreen() {
-  const { saved } = useSavedReads();
+  const { saved } = useForYou();
   const groups = [
     ...(saved.length ? [{ name: 'Saved', reads: saved.map((id) => READS[id]) }] : []),
     ...COACHES.map((coach) => ({

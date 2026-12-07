@@ -8,7 +8,7 @@ import { contrastRatio } from '@/test/contrast';
 import { askHref } from './links';
 import ReadScreen from './read-screen';
 import { READS, readingMinutes } from './reads';
-import { SavedReadsProvider, useSavedReads } from './saved';
+import { ForYouProvider, useForYou } from './store';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
@@ -31,17 +31,17 @@ afterEach(() => {
 
 /** Shows what's saved, to check the bookmark against. */
 function SavedList() {
-  const { saved } = useSavedReads();
+  const { saved } = useForYou();
   return <Text>{`Saved: ${saved.join(',') || 'none'}`}</Text>;
 }
 
 async function renderRead(params: Record<string, string>) {
   jest.mocked(useLocalSearchParams).mockReturnValue(params);
   await render(
-    <SavedReadsProvider>
+    <ForYouProvider>
       <ReadScreen />
       <SavedList />
-    </SavedReadsProvider>,
+    </ForYouProvider>,
   );
 }
 

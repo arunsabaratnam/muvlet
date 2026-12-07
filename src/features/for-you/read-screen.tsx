@@ -12,7 +12,7 @@ import { Press } from '@/features/today/press';
 import { askHref, type ReadFrom } from './links';
 import { MissingRead } from './missing-read';
 import { COACH_NAMES, isReadId, READS, readingMinutes } from './reads';
-import { useSavedReads } from './saved';
+import { useForYou } from './store';
 
 const BACK_LABELS: Record<ReadFrom, string> = {
   today: 'Today',
@@ -23,7 +23,7 @@ const BACK_LABELS: Record<ReadFrom, string> = {
 /** One read, start to finish, ending with one button to ask its coach about it. */
 export default function ReadScreen() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
-  const { isSaved, toggle } = useSavedReads();
+  const { isSaved, toggleSaved } = useForYou();
   const [showSources, setShowSources] = useState(false);
 
   if (!isReadId(id)) return <MissingRead />;
@@ -42,7 +42,7 @@ export default function ReadScreen() {
             accessibilityRole="button"
             accessibilityLabel="Save this read"
             accessibilityState={{ selected: saved }}
-            onPress={() => toggle(id)}
+            onPress={() => toggleSaved(id)}
             style={({ pressed }) => [styles.save, pressed && styles.pressed]}>
             <Svg width={22} height={22} viewBox="0 0 24 24">
               <Path

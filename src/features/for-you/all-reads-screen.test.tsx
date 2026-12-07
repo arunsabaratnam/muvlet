@@ -5,7 +5,7 @@ import { Pressable, Text } from 'react-native';
 import AllReadsScreen from './all-reads-screen';
 import { readHref } from './links';
 import { READ_IDS, READS } from './reads';
-import { SavedReadsProvider, useSavedReads } from './saved';
+import { ForYouProvider, useForYou } from './store';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
@@ -26,9 +26,9 @@ afterEach(() => {
 
 /** A stand-in for the bookmark on a read. */
 function SaveProtein() {
-  const { toggle } = useSavedReads();
+  const { toggleSaved } = useForYou();
   return (
-    <Pressable onPress={() => toggle('protein')}>
+    <Pressable onPress={() => toggleSaved('protein')}>
       <Text>Save protein</Text>
     </Pressable>
   );
@@ -36,10 +36,10 @@ function SaveProtein() {
 
 async function renderAllReads() {
   await render(
-    <SavedReadsProvider>
+    <ForYouProvider>
       <SaveProtein />
       <AllReadsScreen />
-    </SavedReadsProvider>,
+    </ForYouProvider>,
   );
 }
 
