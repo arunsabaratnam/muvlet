@@ -23,7 +23,7 @@ type NumberSheetProps = {
   onClose: () => void;
 };
 
-/** A sheet for typing one number, with Done off until it's between `min` and `max`. */
+/** A sheet for typing one number, with Done off until one between `min` and `max` is typed. */
 export function NumberSheet({ visible, title, onClose, ...form }: NumberSheetProps) {
   return (
     <Sheet
@@ -48,7 +48,9 @@ function NumberForm({
   whole,
   onDone,
 }: Omit<NumberSheetProps, 'visible' | 'title' | 'onClose'>) {
-  const [text, setText] = useState(String(start));
+  // Starts empty with the current number shown faintly, so typing replaces it rather than adding
+  // to it (iOS doesn't reliably select a field's text when a sheet opens).
+  const [text, setText] = useState('');
   const typed = parseNumber(text);
   const value = typed !== null && whole ? Math.round(typed) : typed;
   const valid = value !== null && value >= min && value <= max;
@@ -59,10 +61,11 @@ function NumberForm({
           maxFontSizeMultiplier={TEXT_GROWTH}
           accessibilityLabel={label}
           value={text}
+          placeholder={String(start)}
+          placeholderTextColor={colors.textMuted}
           onChangeText={setText}
           keyboardType={whole ? 'number-pad' : 'decimal-pad'}
           autoFocus
-          selectTextOnFocus
           style={styles.input}
         />
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.unit}>

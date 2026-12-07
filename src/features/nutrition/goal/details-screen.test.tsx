@@ -35,11 +35,21 @@ async function savedSettings(db: Awaited<ReturnType<typeof foodDb>>) {
 
 beforeEach(() => jest.clearAllMocks());
 
-test('Save stays off until Male or Female is picked', async () => {
+/** Opens the age wheel and closes it on the age shown: that counts as choosing it. */
+async function chooseAge() {
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, not chosen' }));
+  await fireEvent.press(screen.getByText('Done'));
+}
+
+test('Save stays off until Male or Female and an age are chosen', async () => {
   await renderFood(<DetailsScreen />, { answers: skipped });
   expect(await screen.findByText('Your details')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   await fireEvent.press(screen.getByRole('button', { name: 'Female' }));
+  // A teen who left the starting age would get an adult's calorie target, so it must be chosen.
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await chooseAge();
+  expect(screen.getByRole('button', { name: 'Age, 28' })).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
@@ -47,6 +57,7 @@ test('saving details gives an adult their targets', async () => {
   const { db } = await renderFood(<DetailsScreen />, { answers: skipped });
   expect((await savedSettings(db)).targets).toBeNull();
   await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await chooseAge();
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(router.back).toHaveBeenCalled();
   const settings = await savedSettings(db);
@@ -60,7 +71,7 @@ test('saving details gives an adult their targets', async () => {
 test('details saved at 16 keep Just meals and no calorie target', async () => {
   const { db } = await renderFood(<DetailsScreen />, { answers: skipped });
   await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Age, 28' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, not chosen' }));
   // The wheel's rows run from 13, so the 3rd row is 16.
   await fireEvent(screen.getByTestId('wheel'), 'momentumScrollEnd', {
     nativeEvent: { contentOffset: { y: WHEEL_ROW * 3 } },
@@ -87,6 +98,7 @@ test('a failed save says so and stays', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await renderFood(<DetailsScreen />, { db: failing(await foodDb({ answers: skipped }), 'writes') });
   await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await chooseAge();
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(alert).toHaveBeenCalledWith("Couldn't save that", 'Check your phone has space, then try again.');
   expect(router.back).not.toHaveBeenCalled();

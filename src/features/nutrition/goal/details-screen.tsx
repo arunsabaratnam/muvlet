@@ -41,6 +41,9 @@ export default function DetailsScreen() {
   const { answers, saveAnswers } = useNutritionSettings();
   const base = answers ?? DEFAULT_ANSWERS;
   const [details, setDetails] = useState<Details>(base);
+  // The age shows its starting value until someone has seen it on the wheel: a teen who left
+  // the starting 28 would get an adult's calorie target.
+  const [ageChosen, setAgeChosen] = useState(!!answers?.aboutDone && !answers.skippedAbout);
   // The sheet keeps its last picker while it fades out.
   const [sheet, setSheet] = useState<{ picker: Picker; open: boolean }>({ picker: 'height', open: false });
   const [busy, setBusy] = useState(false);
@@ -91,12 +94,13 @@ export default function DetailsScreen() {
           {(Object.keys(PICKERS) as Picker[]).map((picker, i) => {
             const { labels, index } = rowOf(picker);
             const { label } = PICKERS[picker];
+            const open = picker !== 'age' || ageChosen;
             return (
               <ValueRow
                 key={picker}
                 label={label}
-                value={labels[index]}
-                accessibilityLabel={`${label}, ${labels[index]}`}
+                value={open ? labels[index] : 'Choose'}
+                accessibilityLabel={`${label}, ${open ? labels[index] : 'not chosen'}`}
                 onPress={() => setSheet({ picker, open: true })}
                 last={i === 2}
               />
@@ -106,7 +110,7 @@ export default function DetailsScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button title="Save" disabled={!details.sex || busy} onPress={save} />
+        <Button title="Save" disabled={!details.sex || !ageChosen || busy} onPress={save} />
       </View>
 
       <WheelSheet
@@ -138,7 +142,11 @@ export default function DetailsScreen() {
           )
         }
         onChange={(index) => setDetails({ ...details, [shown.field]: wheel.values[index] })}
-        onClose={() => setSheet({ ...sheet, open: false })}
+        onClose={() => {
+          // Closing the age wheel on the age it shows counts as choosing it.
+          if (sheet.picker === 'age') setAgeChosen(true);
+          setSheet({ ...sheet, open: false });
+        }}
       />
     </SafeAreaView>
   );

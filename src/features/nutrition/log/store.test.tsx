@@ -1,9 +1,11 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { mealOn, quickItem, renderFood } from '../test-utils';
 
-import { useDayLog, useFoodLog } from './store';
+import { addDays } from './dates';
+import { useDayLog, useFoodLog, usePastDays } from './store';
 
 const DAY = '2026-12-07';
 
@@ -70,4 +72,30 @@ test('undo goes away after 5 seconds', async () => {
   });
   expect(screen.getByText('undo: nothing')).toBeOnTheScreen();
   jest.useRealTimers();
+});
+
+test('loading the next page of past days keeps the days already shown', async () => {
+  const counts: number[] = [];
+  function Pages() {
+    const [limit, setLimit] = useState(2);
+    const { days } = usePastDays(DAY, limit);
+    counts.push(days.length);
+    return (
+      <>
+        <Text>{`days: ${days.length}`}</Text>
+        <Pressable onPress={() => setLimit(limit + 2)}>
+          <Text>more</Text>
+        </Pressable>
+      </>
+    );
+  }
+  const month = [1, 2, 3, 4].map((back) =>
+    mealOn(`Meal ${back}`, [quickItem('Food', 100)], { day: addDays(DAY, -back) }),
+  );
+  await renderFood(<Pages />, { seed: month });
+  expect(await screen.findByText('days: 2')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('more'));
+  expect(await screen.findByText('days: 4')).toBeOnTheScreen();
+  // Never back to nothing while the bigger page loads.
+  expect(counts.slice(counts.indexOf(2))).not.toContain(0);
 });

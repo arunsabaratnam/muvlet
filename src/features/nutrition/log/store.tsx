@@ -158,13 +158,16 @@ export function useAverageCalories(from: string, to: string) {
   return average;
 }
 
-/** A read from the log that runs again whenever the log changes, or on `retry`. */
-function useLogRead<T>(key: string, read: () => Promise<T[]>) {
+/**
+ * A read from the log that runs again whenever the log changes, or on `retry`. `key` says what's
+ * read; `size` only how much of it (a bigger page keeps showing the rows already read).
+ */
+function useLogRead<T>(key: string, read: () => Promise<T[]>, size = '') {
   const db = useDb();
   const { version } = useFoodLog();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; rows: T[]; error: boolean } | null>(null);
-  const current = `${key}#${version}#${attempt}`;
+  const current = `${key}#${size}#${version}#${attempt}`;
 
   useEffect(() => {
     let live = true;
@@ -201,7 +204,7 @@ export function useDayNutrients(from: string, to: string) {
 /** Up to `limit` days before `before` that have meals, newest first. */
 export function usePastDays(before: string, limit: number) {
   const db = useDb();
-  return useLogRead<PastDay>(`<${before}:${limit}`, () => pastDays(db, before, limit));
+  return useLogRead<PastDay>(`<${before}`, () => pastDays(db, before, limit), String(limit));
 }
 
 /**

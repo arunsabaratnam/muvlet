@@ -108,6 +108,18 @@ test('1,200 sets calories; 500 keeps Done off', async () => {
   expect(screen.getByLabelText('Calories, 1,200 kcal')).toBeOnTheScreen();
 });
 
+test("a target's sheet starts empty, showing the current number, so typing replaces it", async () => {
+  await renderFood(<GoalScreen />, { overrides: { targets } });
+  await fireEvent.press(await screen.findByLabelText('Calories, 2,300 kcal'));
+  const field = screen.getByLabelText('Calories');
+  expect(field).toHaveDisplayValue('');
+  expect(field).toHaveProp('placeholder', '2300');
+  expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+  await fireEvent.changeText(field, '2400');
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByLabelText('Calories, 2,400 kcal')).toBeOnTheScreen();
+});
+
 test('Just meals shows only the protein target and no kcal', async () => {
   await renderFood(<GoalScreen />, { overrides: { targets, showFirst: 'meals' } });
   expect(await screen.findByLabelText('Protein, 140 grams')).toBeOnTheScreen();

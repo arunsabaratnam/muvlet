@@ -133,6 +133,21 @@ test("day totals in SQL match the day's meals", async () => {
   expect(day).toEqual({ day: '2026-12-07', calories: 470 * 2 + 110 + 290, protein: 42 * 2 + 7 + 22 });
 });
 
+test('a day logged only as photo meals still counts, at 0', async () => {
+  const db = await freshDb();
+  await addEntry(db, meal({ day: '2026-12-05', photoUri: 'lunch.jpg', items: [] }));
+  await addEntry(db, meal({ day: '2026-12-06', photoUri: 'dinner.jpg', items: [] }));
+  await addEntry(db, meal({ day: '2026-12-06', items: [food('Toast', 120)] }));
+  expect(await dayNutrients(db, '2026-12-01', '2026-12-07')).toEqual([
+    { day: '2026-12-05', calories: 0, protein: 0 },
+    { day: '2026-12-06', calories: 120, protein: 0 },
+  ]);
+  expect(await pastDays(db, '2026-12-07', 30)).toEqual([
+    { day: '2026-12-06', calories: 120, protein: 0, photos: ['dinner.jpg', null] },
+    { day: '2026-12-05', calories: 0, protein: 0, photos: ['lunch.jpg'] },
+  ]);
+});
+
 test('past days come newest first with up to three photos, before the given day', async () => {
   const db = await freshDb();
   const on = (day: string, time: string, photoUri: string | null) =>
