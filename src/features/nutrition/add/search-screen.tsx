@@ -4,12 +4,16 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
 import { useDb } from '@/lib/db/context';
 
+import { useFoodSearch } from '../foods/hooks';
+import { foodItem } from '../foods/portions';
+import type { FoodHit } from '../foods/types';
 import { MealThumb } from '../home/meal-row';
 import { Kcal } from '../kcal';
-import { copyToNow } from '../log/copy';
+import { copyToNow, entryOf, whenNow } from '../log/copy';
 import { addDays, today } from '../log/dates';
 import { recentEntries } from '../log/repo';
 import { useFoodLog } from '../log/store';
@@ -19,17 +23,11 @@ import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
 import { CloseButton } from './close-button';
+import { FoodRow, rowStyles } from './food-row';
+import { PlusIcon } from './plus-icon';
 
 /** How far back Recent looks. */
 const RECENT_DAYS = 14;
-
-function PlusIcon({ color = colors.primaryPressed }: { color?: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24">
-      <Path d="M12 5v14M5 12h14" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
-    </Svg>
-  );
-}
 
 function useRecent() {
   const db = useDb();
@@ -48,26 +46,61 @@ function useRecent() {
   return recent;
 }
 
-/** Find something to log: recent meals for now, and Quick add for anything else. */
+/** The database food a recent meal is, if it's just one. */
+function singleFood(entry: LogEntry) {
+  const [item, ...rest] = entry.items;
+  return item?.foodId && item.grams !== null && !rest.length ? item : null;
+}
+
+/**
+ * Find something to log: recent meals, foods from the database, and Quick add for anything
+ * else. With `addTo`, it finds a food to add to that logged meal instead.
+ */
 export default function SearchScreen() {
-  const { day } = useLocalSearchParams<{ day?: string }>();
+  const { day, addTo } = useLocalSearchParams<{ day?: string; addTo?: string }>();
   const log = useFoodLog();
   const recent = useRecent();
   const [query, setQuery] = useState('');
-  const matching = recent.filter((entry) =>
-    entry.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const typed = query.trim();
+  const { hits, status } = useFoodSearch(typed);
+  const matching = addTo
+    ? []
+    : recent.filter((entry) => entry.name.toLowerCase().includes(typed.toLowerCase()));
+  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length;
 
   const { busy, run } = useBusy();
-  const relog = (entry: LogEntry) =>
+  // Saves once however fast it's tapped, says so if it fails, and closes logging if it worked.
+  const save = (action: () => Promise<unknown>) =>
     run(async () => {
       try {
-        await log.add(copyToNow(entry, new Date(), day));
+        await action();
       } catch {
         Alert.alert("Couldn't save that", 'Nothing was logged. Check your phone has space, then try again.');
         return;
       }
       router.back();
+    });
+  const relog = (entry: LogEntry) => save(() => log.add(copyToNow(entry, new Date(), day)));
+  const addFood = (hit: FoodHit) =>
+    save(() => {
+      const item = foodItem(hit, hit.portion.grams, hit.portion.label);
+      return addTo ? log.addItem(addTo, item) : log.add(entryOf(whenNow(day), item));
+    });
+
+  const openFood = (id: string, grams?: number) =>
+    router.push({
+      pathname: '/log/food/[id]',
+      params: {
+        id,
+        ...(day ? { day } : {}),
+        ...(addTo ? { addTo } : {}),
+        ...(grams !== undefined ? { grams: String(grams) } : {}),
+      },
+    });
+  const quickAdd = () =>
+    router.push({
+      pathname: '/log/quick-add',
+      params: day ? { name: typed, day } : { name: typed },
     });
 
   return (
@@ -80,7 +113,8 @@ export default function SearchScreen() {
               <Circle cx={11} cy={11} r={7} fill="none" stroke={colors.textMuted} strokeWidth={2.2} />
               <Path d="M20 20l-4-4" stroke={colors.textMuted} strokeWidth={2.2} strokeLinecap="round" />
             </Svg>
-            <TextInput maxFontSizeMultiplier={TEXT_GROWTH}
+            <TextInput
+              maxFontSizeMultiplier={TEXT_GROWTH}
               accessibilityLabel="Search foods"
               value={query}
               onChangeText={setQuery}
@@ -94,46 +128,53 @@ export default function SearchScreen() {
           </View>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({
-              pathname: '/log/quick-add',
-              params: day ? { name: query.trim(), day } : { name: query.trim() },
-            })
-          }
-          style={styles.quickAdd}>
-          <PlusIcon />
-          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>Quick add calories</Text>
-        </Pressable>
+        {addTo ? null : (
+          <Pressable accessibilityRole="button" onPress={quickAdd} style={styles.quickAdd}>
+            <PlusIcon />
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>
+              Quick add calories
+            </Text>
+          </Pressable>
+        )}
 
         {matching.length ? (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>Recent</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
+              Recent
+            </Text>
             <View style={[food.card, styles.list]}>
               {matching.map((entry, i) => {
                 const totals = entryTotals(entry);
+                const single = singleFood(entry);
                 return (
                   <View
                     key={entry.id}
-                    style={[styles.row, i < matching.length - 1 && styles.divider]}>
-                    <MealThumb uri={entry.photoUri} size={50} />
-                    <View style={styles.middle}>
-                      <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.name} numberOfLines={1}>
-                        {entry.name}
-                      </Text>
-                      <View style={styles.meta}>
-                        <Kcal value={totals.calories} style={styles.metaText} />
-                        <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.metaText}>{`${Math.round(totals.protein)} g protein`}</Text>
+                    style={[rowStyles.row, i < matching.length - 1 && rowStyles.divider]}>
+                    <Pressable
+                      accessibilityRole={single ? 'button' : undefined}
+                      disabled={!single}
+                      onPress={() => single && openFood(single.foodId!, single.grams!)}
+                      style={({ pressed }) => [rowStyles.open, pressed && rowStyles.pressed]}>
+                      <MealThumb uri={entry.photoUri} size={50} />
+                      <View style={rowStyles.middle}>
+                        <Text maxFontSizeMultiplier={TEXT_GROWTH} style={rowStyles.name} numberOfLines={1}>
+                          {entry.name}
+                        </Text>
+                        <View style={styles.meta}>
+                          <Kcal value={totals.calories} style={rowStyles.meta} />
+                          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={rowStyles.meta}>
+                            {`${Math.round(totals.protein)} g protein`}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
+                    </Pressable>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Add ${entry.name}`}
                       accessibilityState={{ disabled: busy }}
                       disabled={busy}
                       onPress={() => relog(entry)}
-                      style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
+                      style={({ pressed }) => [rowStyles.add, pressed && rowStyles.pressed]}>
                       <PlusIcon />
                     </Pressable>
                   </View>
@@ -141,6 +182,41 @@ export default function SearchScreen() {
               })}
             </View>
           </View>
+        ) : null}
+
+        {hits.length ? (
+          <View style={styles.section}>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
+              Foods
+            </Text>
+            <View style={[food.card, styles.list]}>
+              {hits.map((hit, i) => (
+                <FoodRow
+                  key={hit.id}
+                  hit={hit}
+                  last={i === hits.length - 1}
+                  busy={busy}
+                  onOpen={() => openFood(hit.id)}
+                  onAdd={() => addFood(hit)}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {noMatch ? (
+          <View style={[food.card, styles.noMatch]}>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.noMatchText}>
+              {`No match for “${typed}”`}
+            </Text>
+            {addTo ? null : <Button title={`Quick add “${typed}”`} onPress={quickAdd} />}
+          </View>
+        ) : null}
+
+        {typed && status === 'unavailable' ? (
+          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={food.muted}>
+            Food search isn&apos;t available right now
+          </Text>
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -196,45 +272,20 @@ const styles = StyleSheet.create({
   list: {
     overflow: 'hidden',
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    paddingLeft: 14,
-    paddingRight: 12,
-  },
-  divider: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceMuted,
-  },
-  middle: {
-    flex: 1,
-    gap: 3,
-  },
-  name: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    color: colors.text,
-  },
   meta: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
-  metaText: {
-    fontFamily: fonts.body,
-    fontSize: 14,
-    color: colors.textMuted,
+  noMatch: {
+    alignItems: 'stretch',
+    gap: 16,
+    paddingTop: 24,
   },
-  add: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addPressed: {
-    backgroundColor: colors.surfaceMuted,
+  noMatchText: {
+    textAlign: 'center',
+    fontFamily: fonts.bodyBold,
+    fontSize: 17,
+    color: colors.text,
   },
 });
