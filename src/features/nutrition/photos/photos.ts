@@ -45,7 +45,8 @@ export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
         ? await ImagePicker.launchCameraAsync(OPTIONS)
         : await ImagePicker.launchImageLibraryAsync(OPTIONS);
   } catch {
-    return { status: 'unavailable' };
+    // A camera that won't open means there isn't one; the library failing is just a failure.
+    return source === 'camera' ? { status: 'unavailable' } : { status: 'failed' };
   }
   if (result.canceled || !result.assets?.length) return { status: 'cancelled' };
 
@@ -53,7 +54,7 @@ export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
     const folder = photosFolder();
     folder.create({ intermediates: true, idempotent: true });
     const name = `${newId()}.jpg`;
-    new File(result.assets[0].uri).copy(new File(folder, name));
+    await new File(result.assets[0].uri).copy(new File(folder, name));
     return { status: 'picked', name };
   } catch {
     return { status: 'failed' };

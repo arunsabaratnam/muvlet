@@ -38,7 +38,11 @@ export class File {
   create() {
     files.add(this.uri);
   }
-  copy(destination: File) {
+  /** Like the real one, copy() is async and rejects; copySync() throws. */
+  async copy(destination: File) {
+    this.copySync(destination);
+  }
+  copySync(destination: File) {
     if (!files.has(this.uri)) throw new Error(`No such file: ${this.uri}`);
     files.add(destination.uri);
   }

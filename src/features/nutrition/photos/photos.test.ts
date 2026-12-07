@@ -73,3 +73,8 @@ test('deletePhoto removes the file and never throws', () => {
   expect(() => deletePhoto('never-there.jpg')).not.toThrow();
   expect(() => deletePhoto(null)).not.toThrow();
 });
+
+test("a library that fails to open gives failed, not \"no camera\"", async () => {
+  picker.launchImageLibraryAsync.mockRejectedValue(new Error('picker error'));
+  expect(await pickPhoto('library')).toEqual({ status: 'failed' });
+});
