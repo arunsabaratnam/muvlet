@@ -33,6 +33,8 @@ export function PlanCard({ plan, mini = false }: { plan: Plan; mini?: boolean })
               <Tile coach="sage" value={withCommas(plan.calories)} label="calories a day" />
               <Tile coach="sage" value={`${plan.protein} g`} label="protein a day" />
             </>
+          ) : plan.protein ? (
+            <Tile coach="sage" value={`${plan.protein} g`} label="protein a day" wide />
           ) : (
             <Tile
               coach="sage"

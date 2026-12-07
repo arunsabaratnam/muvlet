@@ -46,6 +46,13 @@ test('calories follow the goal, and protein the weight', () => {
   expect(planFor({}).protein).toBe(125);
 });
 
+test('under-18s get protein but no calorie target', () => {
+  const plan = planFor({ age: 16, goal: 'Lose some fat' });
+  expect(plan.calories).toBeUndefined();
+  expect(plan.protein).toBe(125);
+  expect(planFor({ age: 18, goal: 'Lose some fat' }).calories).toBeDefined();
+});
+
 test('skipping About you leaves out the food targets', () => {
   const plan = planFor({ skippedAbout: true });
   expect(plan.calories).toBeUndefined();

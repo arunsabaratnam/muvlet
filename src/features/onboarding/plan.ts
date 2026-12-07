@@ -48,12 +48,12 @@ export function buildPlan(answers: Answers): Plan {
     (10 * kg + 6.25 * answers.heightCm - 5 * answers.age + sexOffset) * (1.35 + days.length * 0.04);
   if (answers.goal === 'Lose some fat') calories -= 400;
   if (answers.goal === 'Get stronger') calories += 150;
+  const protein = Math.round((kg * 1.6) / 5) * 5;
 
-  return {
-    ...plan,
-    calories: Math.round(calories / 50) * 50,
-    protein: Math.round((kg * 1.6) / 5) * 5,
-  };
+  // Teens are still growing: no calorie target (so no deficit), only protein.
+  if (answers.age < 18) return { ...plan, protein };
+
+  return { ...plan, calories: Math.round(calories / 50) * 50, protein };
 }
 
 /** 2400 → "2,400", without relying on the device's locale. */
