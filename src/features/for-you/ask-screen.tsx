@@ -1,4 +1,326 @@
-/** Built in a later step of the For you plan. */
-export default function AskScreen() {
-  return null;
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { coachColors, colors, fonts, stopColors } from '@/constants/theme';
+import { BackIcon } from '@/features/onboarding/icons';
+import { CoachFace } from '@/features/today/coach-face';
+import type { CoachName } from '@/features/welcome/coach';
+
+import { readHref } from './links';
+import { MissingRead } from './missing-read';
+import { COACH_NAMES, isReadId, READS, type Question, type ReadId } from './reads';
+
+// How long the coach "types" before an answer shows.
+const TYPING_MS = 600;
+
+/** Back to the read, or to it fresh when Ask was opened straight from a link. */
+function backToRead(id: ReadId) {
+  if (router.canGoBack()) router.back();
+  else router.replace(readHref(id, 'for-you'));
 }
+
+/** Ask a read's coach one of its three questions. Answers are written ahead of time. */
+export default function AskScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  if (!isReadId(id)) return <MissingRead />;
+  return <Ask id={id} />;
+}
+
+function Ask({ id }: { id: ReadId }) {
+  const read = READS[id];
+  const name = COACH_NAMES[read.coach];
+  const reduceMotion = useReducedMotion();
+  const [asked, setAsked] = useState<number[]>([]);
+  const [choosing, setChoosing] = useState(true);
+  const [typing, setTyping] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const left = read.questions.map((_, index) => index).filter((index) => !asked.includes(index));
+
+  const pick = (index: number) => {
+    setAsked((now) => [...now, index]);
+    setChoosing(false);
+    if (reduceMotion) return;
+    setTyping(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setTyping(false), TYPING_MS);
+  };
+
+  const questions = (
+    <View style={styles.questions}>
+      {left.map((index) => (
+        <Pressable
+          key={index}
+          accessibilityRole="button"
+          onPress={() => pick(index)}
+          style={({ pressed }) => [styles.question, pressed && styles.pressed]}>
+          <Text style={styles.questionText}>{read.questions[index].question}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      <View style={styles.bar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to the read"
+          onPress={() => backToRead(id)}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
+          <BackIcon color={colors.text} size={22} />
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.name}>
+          {name}
+        </Text>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.content, !asked.length && styles.empty]}>
+        {asked.length === 0 ? (
+          <>
+            <View style={styles.hello}>
+              <CoachFace coach={read.coach} size={88} zoom={1.1} />
+              <Text style={styles.helloTitle}>Ask me about this read</Text>
+              <Text style={styles.helloSub}>Pick a question to start.</Text>
+            </View>
+            {questions}
+          </>
+        ) : (
+          <>
+            {asked.map((index, order) => {
+              const question = read.questions[index];
+              const waiting = typing && order === asked.length - 1;
+              return (
+                <View key={index} style={styles.turn}>
+                  <Text testID="asked" style={styles.bubble}>
+                    {question.question}
+                  </Text>
+                  <View style={styles.reply}>
+                    <CoachFace coach={read.coach} size={32} zoom={1.25} />
+                    {waiting ? (
+                      <Typing name={name} />
+                    ) : (
+                      <Reply id={id} coach={read.coach} question={question} />
+                    )}
+                  </View>
+                </View>
+              );
+            })}
+            {typing ? null : choosing ? (
+              questions
+            ) : left.length ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setChoosing(true)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+                <Text style={styles.moreText}>Ask something else</Text>
+              </Pressable>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+type ReplyProps = { id: ReadId; coach: CoachName; question: Question };
+
+function Reply({ id, coach, question }: ReplyProps) {
+  if (question.kind === 'stop') {
+    return (
+      <View style={styles.answer}>
+        <Text style={styles.stopTitle}>Let&apos;s stop for now.</Text>
+        <Text style={styles.answerText}>{question.answer}</Text>
+        <Text style={styles.urgent}>{question.urgent}</Text>
+      </View>
+    );
+  }
+  const tint = coachColors[coach];
+  return (
+    <View style={styles.answer}>
+      <Text style={styles.answerText}>{question.answer}</Text>
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => backToRead(id)}
+        style={({ pressed }) => [styles.from, { backgroundColor: tint.wash }, pressed && styles.pressed]}>
+        <Text style={[styles.fromText, { color: tint.text }]}>From the read: {question.from}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Typing({ name }: { name: string }) {
+  return (
+    <View accessible accessibilityLabel={`${name} is typing`} style={styles.typing}>
+      <View style={styles.dot} />
+      <View style={styles.dot} />
+      <View style={styles.dot} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  back: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  name: {
+    fontFamily: fonts.heading,
+    fontSize: 18,
+    color: colors.text,
+  },
+  content: {
+    flexGrow: 1,
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
+  // Nothing asked yet: the coach and the questions sit low, near your thumb.
+  empty: {
+    justifyContent: 'flex-end',
+    gap: 22,
+  },
+  hello: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  helloTitle: {
+    fontFamily: fonts.headingHeavy,
+    fontSize: 23,
+    lineHeight: 28,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  helloSub: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 16,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  questions: {
+    gap: 8,
+  },
+  question: {
+    minHeight: 52,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  questionText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 16,
+    lineHeight: 21,
+    color: colors.text,
+  },
+  turn: {
+    gap: 16,
+  },
+  bubble: {
+    alignSelf: 'flex-end',
+    maxWidth: '82%',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomRightRadius: 6,
+    borderBottomLeftRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: colors.text,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.onPrimary,
+  },
+  reply: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  answer: {
+    flex: 1,
+    gap: 10,
+  },
+  answerText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 17,
+    lineHeight: 25,
+    color: colors.text,
+  },
+  from: {
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: 999,
+  },
+  fromText: {
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 13,
+  },
+  stopTitle: {
+    fontFamily: fonts.heading,
+    fontSize: 20,
+    lineHeight: 25,
+    color: colors.text,
+  },
+  urgent: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: stopColors.wash,
+    fontFamily: fonts.bodyBold,
+    fontSize: 15.5,
+    lineHeight: 22,
+    color: stopColors.ink,
+  },
+  typing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 32,
+  },
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.textFaint,
+  },
+  more: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    marginLeft: 42,
+  },
+  moreText: {
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 15,
+    color: colors.primaryPressed,
+  },
+});
