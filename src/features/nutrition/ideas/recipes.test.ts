@@ -86,6 +86,31 @@ test('meat and fish are weighed as the steps use them: raw foods, or named cooke
   }
 });
 
+test("every recipe's steps only use what it lists", () => {
+  // Cooking in fat counts its fat; a named seasoning is listed (or the step says "season").
+  const needs: [RegExp, RegExp][] = [
+    [/\b(oil|pan-fry|fry|soften|brown)\b/i, /\b(oil|butter)\b/i],
+    [/chili powder/i, /chili powder/i],
+  ];
+  for (const recipe of RECIPES) {
+    const steps = recipe.steps.join(' ');
+    const listed = recipe.ingredients.map((i) => i.name).join(' ');
+    for (const [word, ingredient] of needs) {
+      if (!word.test(steps)) continue;
+      expect({ recipe: recipe.name, step: word.source, listed: ingredient.test(listed) }).toMatchObject({ listed: true });
+    }
+  }
+});
+
+test('plant recipes reach High protein: a vegan lunch and dinner, and a vegetarian breakfast', async () => {
+  const ready = (await readyAll()).ready.filter((r): r is ReadyRecipe => !!r);
+  const high = (slot: Slot, kinds: ReadyRecipe['kind'][]) =>
+    ready.some((r) => r.slots.includes(slot) && kinds.includes(r.kind) && r.totals.protein >= 30);
+  expect(high('lunch', ['vegan'])).toBe(true);
+  expect(high('dinner', ['vegan'])).toBe(true);
+  expect(high('breakfast', ['vegetarian', 'vegan'])).toBe(true);
+});
+
 test('every drawing parses', () => {
   for (const recipe of RECIPES) {
     expect({ name: recipe.name, parsed: parse(svgOf(recipe.art)) !== null }).toEqual({ name: recipe.name, parsed: true });
