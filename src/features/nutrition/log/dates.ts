@@ -63,6 +63,19 @@ export function dayLabel(day: string, current: string) {
   return `${WEEKDAYS[date.getDay()]}, ${short}`;
 }
 
+/** "Tue": the short weekday a day falls on. */
+export function weekdayOf(day: string) {
+  return WEEKDAYS[noonOf(day).getDay()];
+}
+
+/** An earlier day in a list: "Yesterday", "Sat, Dec 5", or "Fri, Dec 5, 2025" in another year. */
+export function pastDayLabel(day: string, current: string) {
+  if (day === addDays(current, -1)) return 'Yesterday';
+  const date = noonOf(day);
+  const label = `${WEEKDAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
+  return day.slice(0, 4) === current.slice(0, 4) ? label : `${label}, ${day.slice(0, 4)}`;
+}
+
 /** Today's date, kept right when the app comes back from the background or runs past midnight. */
 export function useToday() {
   const [day, setDay] = useState(() => today());
