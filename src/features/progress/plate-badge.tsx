@@ -39,7 +39,9 @@ export function PlateBadge({
   const holeEdge = earned ? badgeColors.holeEdge : badgeColors.locked.edge;
   const k = size / GRID;
   const markSize = (mark.length > 2 ? 14 : 17) * k;
-  const unitSize = 7.5 * k;
+  // Units of eight letters or more ("WORKOUTS") would touch the rim at full size.
+  const longUnit = unit.length >= 8;
+  const unitSize = (longUnit ? 6.8 : 7.5) * k;
 
   return (
     <View
@@ -109,7 +111,7 @@ export function PlateBadge({
             top: 62 * k - unitSize * 0.6,
             fontSize: unitSize,
             lineHeight: unitSize * 1.2,
-            letterSpacing: 0.8 * k,
+            letterSpacing: (longUnit ? 0.5 : 0.8) * k,
             color: look.ink,
           },
         ]}>
