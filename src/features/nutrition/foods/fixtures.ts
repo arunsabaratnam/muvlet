@@ -54,7 +54,14 @@ export const FIXTURE_FOODS: FoodRecord[] = [
   }),
   food({ id: '1007', name: 'White rice, cooked', description: 'Rice, white, cooked, no added fat', rank: 9 }),
   food({ id: '1008', name: 'Rice milk' }),
-  food({ id: '1009', name: 'Greek yogurt, plain', description: 'Yogurt, Greek, whole milk, plain', rank: 5 }),
+  food({
+    id: '1009',
+    name: 'Greek yogurt, plain',
+    description: 'Yogurt, Greek, whole milk, plain',
+    rank: 5,
+    per100g: { calories: 97, protein: 9, carbs: 3.9, fat: 5 },
+    portions: [{ label: '1 cup', grams: 227 }],
+  }),
   food({ id: '1010', name: 'Macaroni and cheese' }),
   food({ id: '1011', name: 'Crème brûlée' }),
   food({
