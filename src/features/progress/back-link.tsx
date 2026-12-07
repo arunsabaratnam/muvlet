@@ -20,7 +20,7 @@ export function BackLink({ label, fallback = '/progress' }: BackLinkProps) {
       onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
       hitSlop={8}
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-      <BackIcon color={colors.primary} size={22} />
+      <BackIcon color={colors.primaryPressed} size={22} />
       <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
@@ -41,6 +41,6 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fonts.bodyExtraBold,
     fontSize: 16,
-    color: colors.primary,
+    color: colors.primaryPressed,
   },
 });

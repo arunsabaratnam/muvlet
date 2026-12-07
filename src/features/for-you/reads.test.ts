@@ -54,6 +54,23 @@ test('reading time comes from the words', () => {
   for (const id of READ_IDS) expect([1, 2]).toContain(readingMinutes(READS[id]));
 });
 
+test('no read claims something was made for the person', () => {
+  for (const id of READ_IDS) {
+    for (const text of strings(READS[id])) {
+      expect(text).not.toMatch(/worked out for you|set for you|made for you|your goal/i);
+    }
+  }
+});
+
+test('a stop says when to get help today, and when to call emergency services', () => {
+  const stops = READ_IDS.flatMap((id) => READS[id].questions).filter((q) => q.kind === 'stop');
+  for (const stop of stops) {
+    expect(stop.urgent).toMatch(/today/i);
+    expect(stop.urgent).toMatch(/emergency/i);
+    expect(stop.urgent).toMatch(/chest pain/i);
+  }
+});
+
 test('pain is never answered with advice', () => {
   for (const id of READ_IDS) {
     for (const question of READS[id].questions) {

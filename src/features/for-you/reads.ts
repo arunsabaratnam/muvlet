@@ -265,7 +265,7 @@ export const READS: Record<ReadId, Read> = {
       },
       {
         heading: "Signs it's more than sore",
-        body: 'Sharp or stabbing pain, pain in a joint, pain on just one side, swelling, numbness or tingling, or pain that gets worse during a set. Any of these means stop that move and get it checked.',
+        body: 'Sharp or stabbing pain, pain in a joint, pain on just one side, swelling, numbness or tingling, or pain that gets worse during a set. Any of these means stop that move and get it checked. So does extreme soreness with a lot of swelling, or dark urine, after a hard session.',
       },
       {
         heading: "Sore isn't a score",
@@ -295,7 +295,8 @@ export const READS: Record<ReadId, Read> = {
           "That isn't normal soreness, and I can't tell what's causing it. Stop that move, and have it checked by a doctor or physiotherapist before you train it again.",
         from: "Signs it's more than sore",
         kind: 'stop',
-        urgent: "Get help today if it's swollen, it locks or gives way, or you can't put weight on it.",
+        urgent:
+          "Get help today if it's very swollen, a joint locks or gives way, you can't move it or put weight on it, or your urine turns dark after a hard session. Call emergency services for chest pain, fainting or trouble breathing.",
       },
     ],
   },
@@ -403,7 +404,7 @@ export const READS: Record<ReadId, Read> = {
     sections: [
       {
         heading: 'How much helps',
-        body: 'For people who lift, research finds the muscle-building benefit levels off at around 1.6 g of protein per kg of body weight a day. Eating more than that adds little. The protein goal on Today is worked out for you, so there are no sums to do.',
+        body: 'For people who lift, research finds the muscle-building benefit levels off at around 1.6 g of protein per kg of body weight a day. Eating more than that adds little.',
       },
       {
         heading: 'Spread it through the day',

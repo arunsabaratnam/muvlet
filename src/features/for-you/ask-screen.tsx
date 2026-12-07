@@ -41,7 +41,8 @@ function Ask({ id }: { id: ReadId }) {
   const left = read.questions.map((_, index) => index).filter((index) => !asked.includes(index));
 
   const pick = (index: number) => {
-    setAsked((now) => [...now, index]);
+    // A quick double tap asks once.
+    setAsked((now) => (now.includes(index) ? now : [...now, index]));
     setChoosing(false);
     if (reduceMotion) return;
     setTyping(true);
@@ -266,7 +267,7 @@ const styles = StyleSheet.create({
   // Quiet, so "Ask something else" stays the one thing to tap next.
   from: {
     alignSelf: 'flex-start',
-    minHeight: 36,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 999,

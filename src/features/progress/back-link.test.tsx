@@ -1,5 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
+
+import { colors } from '@/constants/theme';
+import { contrastRatio } from '@/test/contrast';
 
 import { BackLink } from './back-link';
 
@@ -34,4 +38,11 @@ test('a page elsewhere can name where to go instead', async () => {
 
   await fireEvent.press(screen.getByText('For you'));
   expect(router.replace).toHaveBeenCalledWith('/today/for-you');
+});
+
+test('the label is readable on the page and on white', async () => {
+  await render(<BackLink label="Progress" />);
+  const { color } = StyleSheet.flatten(screen.getByText('Progress').props.style);
+  expect(contrastRatio(color, colors.background)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(color, colors.surface)).toBeGreaterThanOrEqual(4.5);
 });

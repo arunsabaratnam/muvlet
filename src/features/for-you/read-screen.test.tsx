@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+
+import { colors } from '@/constants/theme';
+import { contrastRatio } from '@/test/contrast';
 
 import { askHref } from './links';
 import ReadScreen from './read-screen';
@@ -99,6 +102,9 @@ test('the back link names where the read was opened from', async () => {
 
 test("an unknown read says so instead of breaking", async () => {
   await renderRead({ id: 'nope' });
-  expect(screen.getByText("That read isn't here.")).toBeOnTheScreen();
+  const line = screen.getByText("That read isn't here.");
+  expect(line).toBeOnTheScreen();
+  const { color } = StyleSheet.flatten(line.props.style);
+  expect(contrastRatio(color, colors.background)).toBeGreaterThanOrEqual(4.5);
   expect(screen.getByText('For you')).toBeOnTheScreen();
 });

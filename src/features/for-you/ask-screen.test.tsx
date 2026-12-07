@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import AskScreen from './ask-screen';
 import { READS } from './reads';
@@ -54,7 +55,9 @@ test('a question gets its answer and a link back to the read', async () => {
   expect(screen.getByText(first.answer)).toBeOnTheScreen();
   expect(screen.queryByText(second.question)).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText(`From the read: ${first.from}`));
+  const chip = screen.getByRole('link', { name: `From the read: ${first.from}` });
+  expect(StyleSheet.flatten(chip.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  await fireEvent.press(chip);
   expect(router.back).toHaveBeenCalledTimes(1);
 
   await fireEvent.press(screen.getByText('Ask something else'));
@@ -80,6 +83,18 @@ test('asking all three shows each once, in order, then nothing more to ask', asy
     .map((bubble) => bubble.props.children as string);
   expect(order).toEqual([second.question, first.question, third.question]);
   expect(screen.queryByText('Ask something else')).not.toBeOnTheScreen();
+});
+
+test('a quick double tap asks the question once', async () => {
+  await render(<AskScreen />);
+
+  // Both taps land before the list re-renders.
+  const button = screen.getByText(first.question);
+  await act(async () => {
+    void fireEvent.press(button);
+    void fireEvent.press(button);
+  });
+  expect(screen.getAllByTestId('asked')).toHaveLength(1);
 });
 
 test('a pain question gets a calm stop, never advice', async () => {

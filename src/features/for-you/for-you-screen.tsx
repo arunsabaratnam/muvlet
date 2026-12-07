@@ -37,7 +37,7 @@ export default function ForYouScreen() {
           onPress={() => router.push(readHref(now.id, 'for-you'))}
           style={styles.hero}>
           <View style={[styles.art, { backgroundColor: coachColors[now.coach].wash }]}>
-            <CoachStill coach={now.coach} size={164} zoom={0.85} />
+            <CoachStill coach={now.coach} size={112} zoom={0.85} />
           </View>
           <Text style={styles.when}>
             {now.moment} · {readingMinutes(now)} min
@@ -90,10 +90,10 @@ const styles = StyleSheet.create({
   // Grows to the screen, so All reads sits at the bottom, and scrolls if text is large.
   content: {
     flexGrow: 1,
-    gap: 24,
+    gap: 20,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 32,
+    paddingBottom: 24,
   },
   top: {
     gap: 4,
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   art: {
-    height: 180,
+    height: 120,
     alignItems: 'center',
     justifyContent: 'flex-end',
     borderRadius: 18,
