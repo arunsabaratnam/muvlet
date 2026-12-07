@@ -202,3 +202,23 @@ describe('writeFoodsDb', () => {
     expect(sqlite.prepare("SELECT value FROM meta WHERE key = 'version'").get()).toEqual({ value: 'test' });
   });
 });
+
+describe('names', () => {
+  const twins: Tables = {
+    food: [
+      fnddsFood('31', 'Butter, NFS', '8002'),
+      fnddsFood('32', 'Butter, stick', '8002'),
+      fnddsFood('33', 'Popsicle', '5806'),
+      fnddsFood('34', 'Popsicle, NFS', '5806'),
+    ],
+    food_nutrient: ['31', '32', '33', '34'].flatMap((id) => nutrients(id, FNDDS_IDS, [700, 1, 0, 80])),
+    food_portion: [],
+  };
+
+  test('two foods never share a name: the one that would copy another keeps USDA\'s words', () => {
+    const foods = buildFoods(readFndds(twins), [], [
+      { source: 'fndds', description: 'Butter, stick', name: 'Butter' },
+    ]);
+    expect(foods.map((f) => f.name).sort()).toEqual(['Butter', 'Butter, NFS', 'Popsicle', 'Popsicle, NFS']);
+  });
+});

@@ -182,6 +182,25 @@ export function buildFoods(fndds: RawFood[], sr: RawFood[], common: CommonFood[]
     food.rank = rank;
     if (entry.name) food.name = entry.name;
   });
+
+  // Two rows with the same name look like a mistake. A food whose name copies another's (an
+  // everyday food's friendly name, or a name that lost its ", NFS") keeps USDA's own words.
+  const byName = new Map<string, FoodRecord[]>();
+  for (const food of foods) {
+    const key = food.name.toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), food]);
+  }
+  for (const twins of byName.values()) {
+    if (twins.length < 2) continue;
+    const keep = twins.find((f) => f.rank !== null) ?? twins.find((f) => f.name === f.description) ?? twins[0];
+    for (const twin of twins) if (twin !== keep) twin.name = twin.description;
+  }
+  const names = new Set<string>();
+  for (const food of foods) {
+    const key = food.name.toLowerCase();
+    if (names.has(key)) throw new Error(`Two foods are both named ${food.name}`);
+    names.add(key);
+  }
   return foods;
 }
 
