@@ -447,7 +447,7 @@ export function AboutStep() {
           <Continue
             step="about"
             disabled={!answers.sex}
-            onPress={() => update({ skippedAbout: false })}
+            onPress={() => update({ skippedAbout: false, aboutDone: true })}
           />
         }>
         <Section label="Calculate calories as">

@@ -1,0 +1,77 @@
+import type { Answers, Goal } from '@/features/onboarding/answers';
+import { buildPlan } from '@/features/onboarding/plan';
+
+/** What the top of Food leads with: calories left, protein left, or just the meals (no calories). */
+export type Mode = 'calories' | 'protein' | 'meals';
+
+export type Targets = {
+  calories: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+};
+
+/** What people change on Goal & diet, over what onboarding worked out. */
+export type Overrides = {
+  showFirst?: Mode;
+  targets?: Partial<Record<keyof Targets, number>>;
+};
+
+export type Settings = {
+  mode: Mode;
+  goal: Goal | null;
+  /** Under 18: Just meals always, and never a calorie target. */
+  isMinor: boolean;
+  /** Height, weight and age are known, so there are targets to aim at. */
+  hasDetails: boolean;
+  /** False in Just meals: no calorie number shows anywhere. */
+  showCalories: boolean;
+  targets: Targets | null;
+};
+
+export const OVERRIDES_KEY = 'food.overrides';
+
+const GOAL_MODE: Record<Goal, Mode> = {
+  'Get stronger': 'protein',
+  'Lose some fat': 'calories',
+  'Feel fitter and healthier': 'meals',
+  'Feel confident at the gym': 'meals',
+};
+
+const toFive = (n: number) => Math.round(n / 5) * 5;
+
+function targetsFor(answers: Answers, edited: Overrides['targets'], isMinor: boolean): Targets {
+  const plan = buildPlan(answers);
+  const protein = edited?.protein ?? plan.protein ?? null;
+  if (isMinor) return { calories: null, protein, carbs: null, fat: null };
+
+  const calories = edited?.calories ?? plan.calories ?? null;
+  if (calories === null || protein === null) return { calories, protein, carbs: null, fat: null };
+  // Fat is 30% of calories; carbs make up the rest after protein and fat.
+  const fat = edited?.fat ?? toFive((calories * 0.3) / 9);
+  const carbs = edited?.carbs ?? toFive((calories - protein * 4 - fat * 9) / 4);
+  return { calories, protein, carbs, fat };
+}
+
+/** Decides, in one place, what Food shows and aims at. Screens read this instead of deciding. */
+export function deriveSettings(answers: Answers | null, overrides: Overrides): Settings {
+  const goal = answers?.goal ?? null;
+  // Height, weight and age count only once About you was answered, not its starting values.
+  const hasDetails = !!answers && answers.aboutDone && !answers.skippedAbout;
+  const isMinor = hasDetails && answers.age < 18;
+
+  // With no age known (no answers, or About you skipped), nothing calorie-led until someone
+  // chooses it: they may be under 18. A goal this version doesn't know leads with protein.
+  const suggested: Mode = !hasDetails ? 'meals' : (goal && GOAL_MODE[goal]) || 'protein';
+  let mode: Mode = overrides.showFirst ?? suggested;
+  if (isMinor) mode = 'meals';
+
+  return {
+    mode,
+    goal,
+    isMinor,
+    hasDetails,
+    showCalories: mode !== 'meals',
+    targets: hasDetails ? targetsFor(answers, overrides.targets, isMinor) : null,
+  };
+}

@@ -6,6 +6,11 @@ import 'react-native-gesture-handler/jestSetup';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as Reanimated from 'react-native-reanimated';
 
+import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutrition/settings-store';
+import { DbContext } from '@/lib/db/context';
+import { migrate } from '@/lib/db/migrate';
+import { createTestDb } from '@/lib/db/test-db';
+
 import OnboardingLayout from './onboarding-layout';
 import { BuildStep, PlanStep, SaveStep } from './plan-steps';
 import {
@@ -452,4 +457,35 @@ test('Back returns to the step before', async () => {
 
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Back' })));
   expect(app.pathname()).toBe('/onboarding/goal');
+});
+
+/** Shows whether the saved answers count About you as answered. */
+function DetailsProbe() {
+  const { answers } = useNutritionSettings();
+  return <Text>{answers?.aboutDone ? 'details saved' : 'no details yet'}</Text>;
+}
+
+test('answering About you saves the details as real, so Food can set targets', async () => {
+  const db = await createTestDb();
+  await migrate(db);
+  await renderRouter(
+    {
+      _layout: () => (
+        <DbContext value={db}>
+          <NutritionSettingsProvider>
+            <DetailsProbe />
+            <Stack screenOptions={{ headerShown: false }} />
+          </NutritionSettingsProvider>
+        </DbContext>
+      ),
+      'onboarding/_layout': OnboardingLayout,
+      'onboarding/about': AboutStep,
+      'onboarding/limits': LimitsStep,
+    },
+    { initialUrl: '/onboarding/about' },
+  );
+  await fireEvent.press(await screen.findByText('Female'));
+  expect(screen.getByText('no details yet')).toBeOnTheScreen();
+  await pressContinue();
+  expect(await screen.findByText('details saved')).toBeOnTheScreen();
 });

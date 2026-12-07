@@ -1,4 +1,4 @@
-import { createContext, use, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
 /*
  * What the user tells the coaches during onboarding. Kept in memory only for now:
@@ -36,6 +36,8 @@ export type Answers = {
   age: number;
   /** True when About you was skipped, so the plan leaves out food targets. */
   skippedAbout: boolean;
+  /** True once About you was answered (not just showing its starting values). */
+  aboutDone: boolean;
   /** Body areas to go easy on, or just "Nothing". Empty until answered. */
   limits: string[];
   reminders: Reminders;
@@ -65,6 +67,7 @@ export const DEFAULT_ANSWERS: Answers = {
   weightKg: 170 * KG_PER_LB,
   age: 28,
   skippedAbout: false,
+  aboutDone: false,
   limits: [],
   reminders: 'Gentle',
 };
@@ -131,10 +134,26 @@ type AnswersContext = {
 
 const Context = createContext<AnswersContext | null>(null);
 
-export function AnswersProvider({ children }: { children: ReactNode }) {
-  const [answers, setAnswers] = useState(DEFAULT_ANSWERS);
-  const update = (changes: Partial<Answers>) =>
+type AnswersProviderProps = {
+  children: ReactNode;
+  /** Answers saved before, so coming back to onboarding doesn't start from scratch. */
+  initial?: Answers | null;
+  /** Called with the whole set of answers after each change, so they outlast the app closing. */
+  onSave?: (answers: Answers) => void;
+};
+
+export function AnswersProvider({ children, initial, onSave }: AnswersProviderProps) {
+  const [answers, setAnswers] = useState(initial ?? DEFAULT_ANSWERS);
+  // The starting answers are only defaults, so nothing is saved until someone answers.
+  const [answered, setAnswered] = useState(false);
+  const update = (changes: Partial<Answers>) => {
+    setAnswered(true);
     setAnswers((current) => ({ ...current, ...changes }));
+  };
+  const save = useEffectEvent((latest: Answers) => onSave?.(latest));
+  useEffect(() => {
+    if (answered) save(answers);
+  }, [answered, answers]);
   return <Context value={{ answers, update }}>{children}</Context>;
 }
 
