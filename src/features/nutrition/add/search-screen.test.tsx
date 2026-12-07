@@ -248,3 +248,10 @@ test('a saved food can go into a meal being added to', async () => {
   await fireEvent.press(await screen.findByLabelText('Add Peanut butter protein bar'));
   expect(screen.getByText('draft: Peanut butter protein bar')).toBeOnTheScreen();
 });
+
+test('a recent saved food opens its label to log again, not the food database', async () => {
+  const bar = { ...quickItem('Protein bar', 240, 20), foodId: 'custom:abc', grams: 60, amountLabel: '1 bar (60 g)' };
+  await renderFood(<SearchScreen />, { seed: [mealOn('Protein bar', [bar], { day: yesterday })] });
+  await fireEvent.press(await screen.findByText('Protein bar'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { food: 'abc' } });
+});

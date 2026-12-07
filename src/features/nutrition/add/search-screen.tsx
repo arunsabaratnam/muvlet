@@ -82,10 +82,15 @@ function useCustomFoods(typed: string) {
   return typed ? found : [];
 }
 
-/** The database food a recent meal is, if it's just one. */
+/**
+ * Where a recent meal of a single food opens: a saved label food's label, or a database food's
+ * page at the amount logged. Null for anything else.
+ */
 function singleFood(entry: LogEntry) {
   const [item, ...rest] = entry.items;
-  return item?.foodId && item.grams !== null && !rest.length ? item : null;
+  if (!item?.foodId || rest.length) return null;
+  if (item.foodId.startsWith('custom:')) return { kind: 'label' as const, id: item.foodId.slice(7) };
+  return item.grams !== null ? { kind: 'food' as const, id: item.foodId, grams: item.grams } : null;
 }
 
 /**
@@ -206,7 +211,14 @@ export default function SearchScreen() {
                     <Pressable
                       accessibilityRole={single ? 'button' : undefined}
                       disabled={!single}
-                      onPress={() => single && openFood(single.foodId!, single.grams!)}
+                      onPress={() => {
+                        if (single?.kind === 'label')
+                          router.push({
+                            pathname: '/log/label',
+                            params: day ? { food: single.id, day } : { food: single.id },
+                          });
+                        else if (single) openFood(single.id, single.grams);
+                      }}
                       style={({ pressed }) => [rowStyles.open, pressed && rowStyles.pressed]}>
                       <MealThumb uri={entry.photoUri} size={50} />
                       <View style={rowStyles.middle}>
