@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
 
 import { BackButton } from '../add/back-button';
+import { PlusIcon } from '../add/plus-icon';
 import { Kcal } from '../kcal';
 import { copyToNow } from '../log/copy';
 import { clockLabel, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
@@ -20,6 +21,13 @@ import { useBusy } from '../use-busy';
 import { AmountSheet } from './amount-sheet';
 import { PortionSwitch } from './portion-switch';
 import { WhenSheet } from './when-sheet';
+
+/** The draft, plus any items added to the stored meal since editing began. */
+function withAddedItems(draft: LogEntry, stored: LogEntry): LogEntry {
+  const known = new Set(draft.items.map((item) => item.id));
+  const added = stored.items.filter((item) => !known.has(item.id));
+  return added.length ? { ...draft, items: [...draft.items, ...added] } : draft;
+}
 
 /** "Today · Lunch · 12:40". */
 export function whenLabel(entry: Pick<LogEntry, 'day' | 'slot' | 'time'>, today: string) {
@@ -53,7 +61,8 @@ export default function LoggedMealScreen() {
     );
   }
 
-  const entry = draft ?? stored;
+  // Foods added from Search while editing join the edits rather than being lost on save.
+  const entry = draft ? withAddedItems(draft, stored) : stored;
   const totals = entryTotals(entry);
   const change = (changes: Partial<LogEntry>) => setDraft({ ...entry, ...changes });
   const setGrams = (item: LogItem, grams: number) =>
@@ -142,6 +151,15 @@ export default function LoggedMealScreen() {
               <Kcal value={item.nutrients.calories} style={styles.itemKcal} />
             </View>
           ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/log/search', params: { addTo: entry.id } })}
+            style={styles.addItem}>
+            <PlusIcon />
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.addItemText}>
+              Add item
+            </Text>
+          </Pressable>
         </View>
 
         <View style={styles.actions}>
@@ -189,6 +207,18 @@ export default function LoggedMealScreen() {
 }
 
 const styles = StyleSheet.create({
+  addItem: {
+    alignSelf: 'flex-start',
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  addItemText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 16,
+    color: colors.primaryPressed,
+  },
   pressed: {
     backgroundColor: colors.surfaceMuted,
   },

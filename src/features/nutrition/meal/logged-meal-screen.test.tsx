@@ -1,9 +1,11 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { Pressable, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { today } from '../log/dates';
 import { getDay, getEntry } from '../log/repo';
+import { useFoodLog } from '../log/store';
 import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import LoggedMealScreen from './logged-meal-screen';
@@ -114,4 +116,40 @@ test('the logged meal grows with the text size, but only so far', async () => {
   await openBowl();
   await screen.findByText('In this meal');
   expect(uncappedText(['Log again', 'Save changes'])).toEqual([]);
+});
+
+test('Add item opens Search for this meal', async () => {
+  const { id } = await openBowl();
+  await fireEvent.press(await screen.findByText('Add item'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/search', params: { addTo: id } });
+});
+
+/** Stands in for the food page adding a banana to the meal while this screen is open. */
+function AddBanana({ id }: { id: string }) {
+  const log = useFoodLog();
+  return (
+    <Pressable onPress={() => log.addItem(id, { ...quickItem('Banana', 122, 1), foodId: '1004', grams: 126 })}>
+      <Text>add a banana</Text>
+    </Pressable>
+  );
+}
+
+test('a food added while editing joins the edits instead of wiping them', async () => {
+  const db = await foodDb({ seed: [bowl] });
+  const [entry] = await getDay(db, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(
+    <>
+      <LoggedMealScreen />
+      <AddBanana id={entry.id} />
+    </>,
+    { db },
+  );
+  await fireEvent.press(await screen.findByLabelText('Half'));
+  await fireEvent.press(screen.getByText('add a banana'));
+  expect(await screen.findByText('Banana')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Save changes'));
+  const saved = await getEntry(db, entry.id);
+  expect(saved?.portion).toBe(0.5);
+  expect(saved?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice', 'Banana']);
 });
