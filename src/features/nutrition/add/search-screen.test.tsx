@@ -186,3 +186,11 @@ test('Snap it instead names the meal with the words typed', async () => {
     params: { photo: 'p.jpg', name: 'pad thai' },
   });
 });
+
+test('Scan a label opens the photo sheet, and a picked photo opens the label', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'l.jpg' });
+  await renderFood(<SearchScreen />);
+  await fireEvent.press(await screen.findByLabelText('Scan a label'));
+  await fireEvent.press(screen.getByText('Choose from photos'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { photo: 'l.jpg' } });
+});

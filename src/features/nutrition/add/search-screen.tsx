@@ -28,6 +28,22 @@ import { CloseButton } from './close-button';
 import { FoodRow, rowStyles } from './food-row';
 import { PlusIcon } from './plus-icon';
 
+/** A label-scan mark: corners around lines of text. */
+function LabelIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24">
+      <Path
+        d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"
+        fill="none"
+        stroke={colors.text}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 /** How far back Recent looks. */
 const RECENT_DAYS = 14;
 
@@ -64,7 +80,8 @@ export default function SearchScreen() {
   const log = useFoodLog();
   const draft = useOptionalMealDraft();
   const recent = useRecent();
-  const [snapping, setSnapping] = useState(false);
+  // Which photo the sheet is for: a meal ("Snap it instead") or a nutrition label.
+  const [photoFor, setPhotoFor] = useState<'meal' | 'label' | null>(null);
   const [query, setQuery] = useState('');
   const typed = query.trim();
   const { hits, status } = useFoodSearch(typed);
@@ -131,6 +148,15 @@ export default function SearchScreen() {
               returnKeyType="search"
               style={styles.input}
             />
+            {addTo ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Scan a label"
+                onPress={() => setPhotoFor('label')}
+                style={styles.scan}>
+                <LabelIcon />
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -218,7 +244,7 @@ export default function SearchScreen() {
             {addTo ? null : (
               <>
                 <Button title={`Quick add “${typed}”`} onPress={quickAdd} />
-                <Pressable accessibilityRole="button" onPress={() => setSnapping(true)} style={styles.snap}>
+                <Pressable accessibilityRole="button" onPress={() => setPhotoFor('meal')} style={styles.snap}>
                   <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>
                     Snap it instead
                   </Text>
@@ -235,15 +261,18 @@ export default function SearchScreen() {
         ) : null}
       </ScrollView>
       <PhotoSourceSheet
-        visible={snapping}
-        title="Snap a meal"
-        onClose={() => setSnapping(false)}
+        visible={photoFor !== null}
+        title={photoFor === 'label' ? 'Scan a label' : 'Snap a meal'}
+        onClose={() => setPhotoFor(null)}
         onPicked={(photo) => {
-          setSnapping(false);
-          router.push({
-            pathname: '/log/photo-meal',
-            params: day ? { photo, name: typed, day } : { photo, name: typed },
-          });
+          const forLabel = photoFor === 'label';
+          setPhotoFor(null);
+          if (forLabel) router.push({ pathname: '/log/label', params: day ? { photo, day } : { photo } });
+          else
+            router.push({
+              pathname: '/log/photo-meal',
+              params: day ? { photo, name: typed, day } : { photo, name: typed },
+            });
         }}
       />
     </SafeAreaView>
@@ -267,6 +296,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.primary,
     backgroundColor: colors.surface,
+  },
+  scan: {
+    width: 44,
+    height: 44,
+    marginRight: -8,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
   },
   input: {
     flex: 1,
