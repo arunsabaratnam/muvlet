@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, fonts } from '@/constants/theme';
+import { pickReads } from '@/features/for-you/pick';
 
 import { AskPill } from './ask-pill';
 import { CoachCard } from './coach-card';
@@ -23,7 +24,6 @@ import { CoachFace } from './coach-face';
 import {
   daySections,
   FIRST_DAY_PROTEIN,
-  forYou,
   formatDay,
   greeting,
   MOCK_NAME,
@@ -188,7 +188,9 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
           {/* A first day keeps to the plan; reads come later. */}
           {start.first ? null : (
             <Animated.View entering={riseIn(3)} layout={MOVE}>
-              <ForYou reads={forYou(day.steps, day.paused)} />
+              <ForYou
+                picks={pickReads({ steps: day.steps, week: day.week, paused: day.paused })}
+              />
             </Animated.View>
           )}
         </View>

@@ -73,19 +73,26 @@ test('finishing the workout earns its points and folds it into the chip', async 
   expect(screen.getByText("Level up! You're a Gym Regular now.")).toBeOnTheScreen();
   // The week and the reads move on too.
   expect(screen.getByText('1 of 3 workouts this week')).toBeOnTheScreen();
-  expect(screen.getByText('Why sore muscles are normal')).toBeOnTheScreen();
+  expect(screen.getByText('Sore or hurt? How to tell')).toBeOnTheScreen();
 });
 
 test('logging dinner counts its protein', async () => {
   await render(<TodayScreen />);
   expect(screen.getByText('58 g')).toBeOnTheScreen();
-  expect(screen.getByText('High-protein dinners in 15 minutes')).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByText('Snap your dinner'));
   await fireEvent.press(screen.getByText('Snap a photo'));
 
   expect(screen.getByText('20 g')).toBeOnTheScreen();
-  expect(screen.getByText('3 quick high-protein breakfasts')).toBeOnTheScreen();
+});
+
+test('before the workout, For you is about the workout', async () => {
+  await render(<TodayScreen />);
+
+  expect(screen.getByText('Add a little each week')).toBeOnTheScreen();
+  expect(screen.getByText('Set up the bench the right way')).toBeOnTheScreen();
+  // Reading time only, never cooking or stretching time.
+  expect(screen.getAllByText('Before your workout · 1 min read')).toHaveLength(2);
 });
 
 test('a done step can be opened from its chip and undone', async () => {

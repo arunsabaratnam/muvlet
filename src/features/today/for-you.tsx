@@ -2,12 +2,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { READS, readingMinutes, type ReadId } from '@/features/for-you/reads';
 
 import { CoachStill } from './coach-face';
-import type { Read } from './day';
 
-/** Two short reads from the coaches about today. They don't open anything yet. */
-export function ForYou({ reads }: { reads: Read[] }) {
+/** The first two of today's reads from the coaches. */
+export function ForYou({ picks }: { picks: ReadId[] }) {
+  const reads = picks.slice(0, 2).map((id) => READS[id]);
   return (
     <View style={styles.section}>
       <View style={styles.header}>
@@ -23,7 +24,9 @@ export function ForYou({ reads }: { reads: Read[] }) {
             <View style={[styles.art, { backgroundColor: coachColors[read.coach].wash }]}>
               <CoachStill coach={read.coach} size={78} zoom={0.9} />
             </View>
-            <Text style={styles.kind}>{read.kind}</Text>
+            <Text style={styles.kind}>
+              {read.moment} · {readingMinutes(read)} min read
+            </Text>
             <Text style={styles.cardTitle}>{read.title}</Text>
           </Animated.View>
         ))}

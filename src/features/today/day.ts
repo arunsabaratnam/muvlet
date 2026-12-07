@@ -332,55 +332,6 @@ export function tomorrowText(now: Date, week: Week) {
   return `Rest day · next workout ${nextWorkoutDay(now, week).slice(0, 3)}`;
 }
 
-export type Read = { coach: CoachName; kind: string; title: string };
-
-const READS = {
-  bench: {
-    coach: 'axel',
-    kind: 'Before your workout · 1 min',
-    title: 'Set up the bench the right way',
-  },
-  sore: {
-    coach: 'luna',
-    kind: 'After training · 2 min read',
-    title: 'Why sore muscles are normal',
-  },
-  dinner: {
-    coach: 'sage',
-    kind: 'For tonight · 15 min',
-    title: 'High-protein dinners in 15 minutes',
-  },
-  breakfast: {
-    coach: 'sage',
-    kind: 'For tomorrow · 5 min',
-    title: '3 quick high-protein breakfasts',
-  },
-  rest: {
-    coach: 'luna',
-    kind: 'Rest day · 2 min read',
-    title: 'What rest days do for your muscles',
-  },
-  away: {
-    coach: 'luna',
-    kind: 'On your break · 5 min',
-    title: 'An easy stretch you can do anywhere',
-  },
-} satisfies Record<string, Read>;
-
-/** Two short reads from the coaches, about what's left of today. */
-export function forYou(steps: Step[], paused = false): Read[] {
-  const has = (id: StepId) => steps.some((step) => step.id === id);
-  const done = (id: StepId) => steps.some((step) => step.id === id && step.doneAt !== undefined);
-  const first = done('workout')
-    ? READS.sore
-    : paused
-      ? READS.away
-      : has('walk')
-        ? READS.rest
-        : READS.bench;
-  return [first, done('dinner') ? READS.breakfast : READS.dinner];
-}
-
 /** Once the workout is done, dinner is about recovery. With no workout today, it's just dinner. */
 export function stepText(step: Step, steps: Step[]) {
   const workout = steps.find((s) => s.id === 'workout');
