@@ -80,3 +80,9 @@ test('all of Food home grows with the text size, but only so far, in every mode'
     expect(uncappedText(['Search'])).toEqual([]);
   }
 });
+
+test("a meal's photo shows from the app's photos folder", async () => {
+  await renderFood(<FoodHome />, { seed: [{ ...oats, photoUri: 'abc.jpg' }] });
+  const photo = await screen.findByTestId('meal-photo');
+  expect(JSON.stringify(photo.props.source)).toContain('"uri":"file:///documents/photos/abc.jpg"');
+});

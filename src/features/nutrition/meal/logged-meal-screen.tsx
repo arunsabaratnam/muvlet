@@ -9,6 +9,7 @@ import { colors, fonts } from '@/constants/theme';
 
 import { BackButton } from '../add/back-button';
 import { PlusIcon } from '../add/plus-icon';
+import { photoSource } from '../photos/photos';
 import { Kcal } from '../kcal';
 import { copyToNow } from '../log/copy';
 import { clockLabel, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
@@ -94,7 +95,12 @@ export default function LoggedMealScreen() {
       <ScrollView contentContainerStyle={food.content}>
         <BackButton />
         {entry.photoUri ? (
-          <Image source={{ uri: entry.photoUri }} style={styles.photo} contentFit="cover" />
+          <Image
+            source={{ uri: photoSource(entry.photoUri) ?? undefined }}
+            style={styles.photo}
+            contentFit="cover"
+            accessibilityLabel="Your photo of this meal"
+          />
         ) : null}
 
         <View style={styles.titleBlock}>
