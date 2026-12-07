@@ -63,8 +63,11 @@ export function ForYouProvider({ children, initial = {} }: { children: ReactNode
   const input: PickInput = { ...day, read, history, opened, queued };
   const pick = pickRead(input);
 
+  // Opening today's read keeps it today's for the rest of the day.
   const fix = (id: ReadId) => {
-    if (id === pick) setOpened({ date: day.date, id });
+    if (id === pick && (opened?.date !== day.date || opened.id !== id)) {
+      setOpened({ date: day.date, id });
+    }
   };
 
   const value: ForYou = {

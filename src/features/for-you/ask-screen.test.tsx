@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 
 import AskScreen from './ask-screen';
 import { READS } from './reads';
+import { ForYouProvider } from './store';
 
 let mockReduceMotion = true;
 
@@ -30,12 +31,21 @@ afterEach(() => {
 
 const [first, second, third] = READS['bench-setup'].questions;
 
+const monday = { date: '2026-12-07', state: 'to-come' as const, first: false };
+
+const renderAsk = (initial: Parameters<typeof ForYouProvider>[0]['initial'] = {}) =>
+  render(
+    <ForYouProvider initial={{ day: monday, ...initial }}>
+      <AskScreen />
+    </ForYouProvider>,
+  );
+
 async function ask(question: string) {
   await fireEvent.press(screen.getByText(question));
 }
 
 test('opens with the coach and three questions, and no typing box', async () => {
-  await render(<AskScreen />);
+  await renderAsk();
 
   expect(screen.getByText('Axel')).toBeOnTheScreen();
   expect(screen.getByText('Ask me about this read')).toBeOnTheScreen();
@@ -48,7 +58,7 @@ test('opens with the coach and three questions, and no typing box', async () => 
 });
 
 test('a question gets its answer and a link back to the read', async () => {
-  await render(<AskScreen />);
+  await renderAsk();
 
   await ask(first.question);
   expect(screen.getAllByText(first.question)).toHaveLength(1);
@@ -66,7 +76,7 @@ test('a question gets its answer and a link back to the read', async () => {
 });
 
 test('asking all three shows each once, in order, then nothing more to ask', async () => {
-  await render(<AskScreen />);
+  await renderAsk();
 
   await ask(second.question);
   await fireEvent.press(screen.getByText('Ask something else'));
@@ -86,7 +96,7 @@ test('asking all three shows each once, in order, then nothing more to ask', asy
 });
 
 test('a quick double tap asks the question once', async () => {
-  await render(<AskScreen />);
+  await renderAsk();
 
   // Both taps land before the list re-renders.
   const button = screen.getByText(first.question);
@@ -99,7 +109,7 @@ test('a quick double tap asks the question once', async () => {
 
 test('a pain question gets a calm stop, never advice', async () => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'sore-or-hurt' });
-  await render(<AskScreen />);
+  await renderAsk();
   const stop = READS['sore-or-hurt'].questions.find((question) => question.kind === 'stop')!;
 
   await ask(stop.question);
@@ -113,7 +123,7 @@ test('the coach takes a moment before answering, unless motion is reduced', asyn
   mockReduceMotion = false;
   jest.useFakeTimers();
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'sore-or-hurt' });
-  await render(<AskScreen />);
+  await renderAsk();
   const [question] = READS['sore-or-hurt'].questions;
 
   await ask(question.question);
@@ -129,6 +139,23 @@ test('the coach takes a moment before answering, unless motion is reduced', asyn
 
 test('an unknown read says so instead of breaking', async () => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'nope' });
-  await render(<AskScreen />);
+  await renderAsk();
   expect(screen.getByText("That read isn't here.")).toBeOnTheScreen();
+});
+
+test("a question can pick tomorrow's read", async () => {
+  await renderAsk();
+  const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
+
+  await ask(leads.question);
+  expect(screen.getByText('Tomorrow in For you:')).toBeOnTheScreen();
+  expect(screen.getByText('Your first session, step by step')).toBeOnTheScreen();
+});
+
+test('no pick for tomorrow once that read is read', async () => {
+  await renderAsk({ read: { 'first-session': '2026-12-01' } });
+  const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
+
+  await ask(leads.question);
+  expect(screen.queryByText('Tomorrow in For you:')).not.toBeOnTheScreen();
 });

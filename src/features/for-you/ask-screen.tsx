@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { colors, fonts, stopColors } from '@/constants/theme';
 import { BackIcon } from '@/features/onboarding/icons';
@@ -11,6 +12,7 @@ import { CoachFace } from '@/features/today/coach-face';
 import { readHref } from './links';
 import { MissingRead } from './missing-read';
 import { COACH_NAMES, isReadId, READS, type Question, type ReadId } from './reads';
+import { useForYou } from './store';
 
 // How long the coach "types" before an answer shows.
 const TYPING_MS = 600;
@@ -32,6 +34,7 @@ function Ask({ id }: { id: ReadId }) {
   const read = READS[id];
   const name = COACH_NAMES[read.coach];
   const reduceMotion = useReducedMotion();
+  const { queue, isRead } = useForYou();
   const [asked, setAsked] = useState<number[]>([]);
   const [choosing, setChoosing] = useState(true);
   const [typing, setTyping] = useState(false);
@@ -43,6 +46,9 @@ function Ask({ id }: { id: ReadId }) {
   const pick = (index: number) => {
     // A quick double tap asks once.
     setAsked((now) => (now.includes(index) ? now : [...now, index]));
+    // Some questions pick the next day's read.
+    const next = read.questions[index].leadsTo;
+    if (next && !isRead(next)) queue(next);
     setChoosing(false);
     if (reduceMotion) return;
     setTyping(true);
@@ -103,7 +109,13 @@ function Ask({ id }: { id: ReadId }) {
                     {waiting ? (
                       <Typing name={name} />
                     ) : (
-                      <Reply id={id} question={question} />
+                      <Reply
+                        id={id}
+                        question={question}
+                        tomorrow={
+                          question.leadsTo && !isRead(question.leadsTo) ? question.leadsTo : undefined
+                        }
+                      />
                     )}
                   </View>
                 </View>
@@ -127,9 +139,14 @@ function Ask({ id }: { id: ReadId }) {
   );
 }
 
-type ReplyProps = { id: ReadId; question: Question };
+type ReplyProps = {
+  id: ReadId;
+  question: Question;
+  /** The read this question picked for the next day. */
+  tomorrow?: ReadId;
+};
 
-function Reply({ id, question }: ReplyProps) {
+function Reply({ id, question, tomorrow }: ReplyProps) {
   if (question.kind === 'stop') {
     return (
       <View style={styles.answer}>
@@ -148,6 +165,18 @@ function Reply({ id, question }: ReplyProps) {
         style={({ pressed }) => [styles.from, pressed && styles.pressed]}>
         <Text style={styles.fromText}>From the read: {question.from}</Text>
       </Pressable>
+      {tomorrow ? (
+        <View style={styles.tomorrow}>
+          <Svg width={22} height={22} viewBox="0 0 24 24">
+            <Rect x={4} y={5} width={16} height={15} rx={3} fill="none" stroke={colors.textSoft} strokeWidth={2} />
+            <Path d="M4 10h16M9 3v4M15 3v4" fill="none" stroke={colors.textSoft} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+          <View style={styles.tomorrowText}>
+            <Text style={styles.tomorrowLabel}>Tomorrow in For you:</Text>
+            <Text style={styles.tomorrowTitle}>{READS[tomorrow].title}</Text>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -277,6 +306,30 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 13,
     color: colors.textSoft,
+  },
+  tomorrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  tomorrowText: {
+    flex: 1,
+    gap: 1,
+  },
+  tomorrowLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13.5,
+    color: colors.textMuted,
+  },
+  tomorrowTitle: {
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 15,
+    color: colors.text,
   },
   stopTitle: {
     fontFamily: fonts.heading,

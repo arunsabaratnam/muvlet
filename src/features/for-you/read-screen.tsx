@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -11,7 +11,7 @@ import { Press } from '@/features/today/press';
 
 import { askHref, type ReadFrom } from './links';
 import { MissingRead } from './missing-read';
-import { COACH_NAMES, isReadId, READS, readingMinutes } from './reads';
+import { COACH_NAMES, isReadId, READS, readingMinutes, type ReadId } from './reads';
 import { useForYou } from './store';
 
 const BACK_LABELS: Record<Exclude<ReadFrom, 'coach'>, string> = {
@@ -23,10 +23,24 @@ const BACK_LABELS: Record<Exclude<ReadFrom, 'coach'>, string> = {
 /** One read, start to finish, ending with one button to ask its coach about it. */
 export default function ReadScreen() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
-  const { isSaved, toggleSaved } = useForYou();
+  if (!isReadId(id)) return <MissingRead />;
+  return <Read id={id} from={from} />;
+}
+
+function Read({ id, from }: { id: ReadId; from?: string }) {
+  const { isSaved, toggleSaved, open, markRead, isRead } = useForYou();
   const [showSources, setShowSources] = useState(false);
 
-  if (!isReadId(id)) return <MissingRead />;
+  // A read counts once its "One thing to remember" box is half in view.
+  const view = useRef({ top: 0, height: 0, rememberAt: Infinity });
+  const check = () => {
+    const { top, height, rememberAt } = view.current;
+    if (height && top + height >= rememberAt && !isRead(id)) markRead(id);
+  };
+  useEffect(() => {
+    open(id);
+  }, [open, id]);
+
   const read = READS[id];
   const name = COACH_NAMES[read.coach];
   const tint = coachColors[read.coach];
@@ -41,7 +55,19 @@ export default function ReadScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="read-scroll"
+        contentContainerStyle={styles.content}
+        scrollEventThrottle={100}
+        onLayout={(event) => {
+          view.current.height = event.nativeEvent.layout.height;
+          check();
+        }}
+        onScroll={(event) => {
+          view.current.top = event.nativeEvent.contentOffset.y;
+          view.current.height = event.nativeEvent.layoutMeasurement.height || view.current.height;
+          check();
+        }}>
         <View style={styles.bar}>
           <BackLink label={back} fallback="/today/for-you" />
           <Pressable
@@ -85,7 +111,14 @@ export default function ReadScreen() {
           </View>
         ))}
 
-        <View style={[styles.remember, { backgroundColor: tint.wash }]}>
+        <View
+          testID="remember"
+          onLayout={(event) => {
+            const { y, height } = event.nativeEvent.layout;
+            view.current.rememberAt = y + height / 2;
+            check();
+          }}
+          style={[styles.remember, { backgroundColor: tint.wash }]}>
           <Text style={[styles.rememberLabel, { color: tint.text }]}>One thing to remember</Text>
           <Text style={styles.rememberLine}>{read.remember}</Text>
         </View>
