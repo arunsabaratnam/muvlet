@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
 import { useDb } from '@/lib/db/context';
 
+import { customItem, searchCustomFoods, type CustomFood } from '../custom/custom-foods';
 import { useFoodSearch } from '../foods/hooks';
 import { foodItem } from '../foods/portions';
 import type { FoodHit } from '../foods/types';
@@ -17,7 +18,7 @@ import { copyToNow, entryOf, whenNow } from '../log/copy';
 import { addDays, today } from '../log/dates';
 import { recentEntries } from '../log/repo';
 import { useFoodLog } from '../log/store';
-import { entryTotals } from '../log/totals';
+import { entryTotals, itemNutrients } from '../log/totals';
 import type { LogEntry } from '../log/types';
 import { useOptionalMealDraft } from '../photos/meal-draft';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
@@ -64,6 +65,23 @@ function useRecent() {
   return recent;
 }
 
+/** Saved foods whose names hold what's typed. */
+function useCustomFoods(typed: string) {
+  const db = useDb();
+  const [found, setFound] = useState<CustomFood[]>([]);
+  useEffect(() => {
+    let live = true;
+    searchCustomFoods(db, typed)
+      .then((foods) => live && setFound(foods))
+      // Your foods is a shortcut: the rest of Search works without it.
+      .catch(() => live && setFound([]));
+    return () => {
+      live = false;
+    };
+  }, [db, typed]);
+  return typed ? found : [];
+}
+
 /** The database food a recent meal is, if it's just one. */
 function singleFood(entry: LogEntry) {
   const [item, ...rest] = entry.items;
@@ -85,10 +103,11 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const typed = query.trim();
   const { hits, status } = useFoodSearch(typed);
+  const yours = useCustomFoods(typed);
   const matching = addTo
     ? []
     : recent.filter((entry) => entry.name.toLowerCase().includes(typed.toLowerCase()));
-  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length;
+  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length && !yours.length;
 
   const { busy, run } = useBusy();
   // Saves once however fast it's tapped, says so if it fails, and closes logging if it worked.
@@ -103,12 +122,14 @@ export default function SearchScreen() {
       router.back();
     });
   const relog = (entry: LogEntry) => save(() => log.add(copyToNow(entry, new Date(), day)));
-  const addFood = (hit: FoodHit) =>
+  // Logs an item now, or adds it to the meal being added to (a logged meal, or the photo meal).
+  const addItem = (item: ReturnType<typeof foodItem>) =>
     save(() => {
-      const item = foodItem(hit, hit.portion.grams, hit.portion.label);
       if (addTo === 'draft') return Promise.resolve(draft?.add(item));
       return addTo ? log.addItem(addTo, item) : log.add(entryOf(whenNow(day), item));
     });
+  const addFood = (hit: FoodHit) => addItem(foodItem(hit, hit.portion.grams, hit.portion.label));
+  const addSaved = (food: CustomFood) => addItem(customItem(food, 1, food.id));
 
   const openFood = (id: string, grams?: number) =>
     router.push({
@@ -216,6 +237,36 @@ export default function SearchScreen() {
           </View>
         ) : null}
 
+        {yours.length ? (
+          <View style={styles.section}>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
+              Your foods
+            </Text>
+            <View style={[food.card, styles.list]}>
+              {yours.map((saved, i) => (
+                <FoodRow
+                  key={saved.id}
+                  name={saved.name}
+                  amountLabel={saved.servingLabel}
+                  nutrients={saved.perServing}
+                  last={i === yours.length - 1}
+                  busy={busy}
+                  // Adding to a meal, a tap adds it too; otherwise it opens to log again.
+                  onOpen={() =>
+                    addTo
+                      ? addSaved(saved)
+                      : router.push({
+                          pathname: '/log/label',
+                          params: day ? { food: saved.id, day } : { food: saved.id },
+                        })
+                  }
+                  onAdd={() => addSaved(saved)}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {hits.length ? (
           <View style={styles.section}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
@@ -225,7 +276,9 @@ export default function SearchScreen() {
               {hits.map((hit, i) => (
                 <FoodRow
                   key={hit.id}
-                  hit={hit}
+                  name={hit.name}
+                  amountLabel={hit.portion.label}
+                  nutrients={itemNutrients(hit.per100g, hit.portion.grams)}
                   last={i === hits.length - 1}
                   busy={busy}
                   onOpen={() => openFood(hit.id)}

@@ -3,16 +3,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '@/constants/theme';
 import { withCommas } from '@/features/onboarding/plan';
 
-import type { FoodHit } from '../foods/types';
 import { MealThumb } from '../home/meal-row';
-import { itemNutrients } from '../log/totals';
+import type { Nutrients } from '../log/types';
 import { useShowCalories } from '../settings-store';
 import { TEXT_GROWTH } from '../styles';
 
 import { PlusIcon } from './plus-icon';
 
 type FoodRowProps = {
-  hit: FoodHit;
+  name: string;
+  /** "1 banana", "1 bar". */
+  amountLabel: string;
+  /** The nutrients of that amount. */
+  nutrients: Nutrients;
   last: boolean;
   busy: boolean;
   onOpen: () => void;
@@ -20,12 +23,11 @@ type FoodRowProps = {
 };
 
 /** A food in Search: its usual amount and calories (protein in Just meals), and "+" to log it. */
-export function FoodRow({ hit, last, busy, onOpen, onAdd }: FoodRowProps) {
+export function FoodRow({ name, amountLabel, nutrients, last, busy, onOpen, onAdd }: FoodRowProps) {
   const showCalories = useShowCalories();
-  const usual = itemNutrients(hit.per100g, hit.portion.grams);
   const amount = showCalories
-    ? `${withCommas(Math.round(usual.calories))} kcal`
-    : `${Math.round(usual.protein)} g protein`;
+    ? `${withCommas(Math.round(nutrients.calories))} kcal`
+    : `${Math.round(nutrients.protein)} g protein`;
 
   return (
     <View style={[styles.row, !last && styles.divider]}>
@@ -36,16 +38,16 @@ export function FoodRow({ hit, last, busy, onOpen, onAdd }: FoodRowProps) {
         <MealThumb uri={null} size={50} />
         <View style={styles.middle}>
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.name} numberOfLines={2}>
-            {hit.name}
+            {name}
           </Text>
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.meta}>
-            {`${hit.portion.label} · ${amount}`}
+            {`${amountLabel} · ${amount}`}
           </Text>
         </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Add ${hit.name}`}
+        accessibilityLabel={`Add ${name}`}
         accessibilityState={{ disabled: busy }}
         disabled={busy}
         onPress={onAdd}

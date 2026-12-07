@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 
 import { addDays, today } from '../log/dates';
 import { getDay, getEntry } from '../log/repo';
+import { saveCustomFood } from '../custom/custom-foods';
 import { useMealDraft } from '../photos/meal-draft';
 import { pickPhoto } from '../photos/photos';
 import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
@@ -193,4 +194,57 @@ test('Scan a label opens the photo sheet, and a picked photo opens the label', a
   await fireEvent.press(await screen.findByLabelText('Scan a label'));
   await fireEvent.press(screen.getByText('Choose from photos'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { photo: 'l.jpg' } });
+});
+
+const savedBar = {
+  name: 'Peanut butter protein bar',
+  servingLabel: '1 bar',
+  servingGrams: 60,
+  perServing: { calories: 240, protein: 20, carbs: 22, fat: 8 },
+  photoUri: null,
+};
+
+test('saved foods show first under Your foods', async () => {
+  const db = await foodDb();
+  await saveCustomFood(db, savedBar);
+  await renderFood(<SearchScreen />, { db });
+  await type('bar');
+  expect(await screen.findByText('Your foods')).toBeOnTheScreen();
+  expect(screen.getByText('1 bar · 240 kcal')).toBeOnTheScreen();
+});
+
+test('+ on a saved food logs one serving of it', async () => {
+  const db = await foodDb();
+  const saved = await saveCustomFood(db, savedBar);
+  await renderFood(<SearchScreen />, { db });
+  await type('protein bar');
+  await fireEvent.press(await screen.findByLabelText('Add Peanut butter protein bar'));
+  const [entry] = await getDay(db, today());
+  expect(entry.items[0]).toMatchObject({ foodId: `custom:${saved.id}`, amountLabel: '1 bar (60 g)' });
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('tapping a saved food opens it to log again', async () => {
+  const db = await foodDb();
+  const saved = await saveCustomFood(db, savedBar);
+  await renderFood(<SearchScreen />, { db });
+  await type('bar');
+  await fireEvent.press(await screen.findByText('Peanut butter protein bar'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { food: saved.id } });
+});
+
+test('a saved food can go into a meal being added to', async () => {
+  const db = await foodDb();
+  await saveCustomFood(db, savedBar);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ addTo: 'draft' });
+  await renderFood(
+    <>
+      <SearchScreen />
+      <DraftProbe />
+    </>,
+    { db },
+  );
+  await type('bar');
+  await fireEvent.press(await screen.findByLabelText('Add Peanut butter protein bar'));
+  expect(screen.getByText('draft: Peanut butter protein bar')).toBeOnTheScreen();
 });
