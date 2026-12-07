@@ -50,7 +50,12 @@ function PastDayRow({ day, today, last }: { day: PastDay; today: string; last: b
   const { settings } = useNutritionSettings();
   const label = pastDayLabel(day.day, today);
   const protein = `${round(day.protein)} g protein`;
-  const totals = settings.showCalories ? `${withCommas(round(day.calories))} kcal · ${protein}` : protein;
+  // Photos with no foods added say nothing about amounts, so the day reads by its meals instead.
+  const totals = !day.foods
+    ? `${day.meals} ${day.meals === 1 ? 'meal' : 'meals'}, no foods added`
+    : settings.showCalories
+      ? `${withCommas(round(day.calories))} kcal · ${protein}`
+      : protein;
   return (
     <Pressable
       testID="past-day"

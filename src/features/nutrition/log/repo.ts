@@ -198,21 +198,26 @@ export async function restore(db: Db, id: string) {
 /** A day's calories and protein, worked out as `entryTotals` does: servings × portion, extras once. */
 export type DayNutrients = { day: string; calories: number; protein: number };
 
-/** A past day with meals: its totals and its first three meals' photos (null for no photo). */
-export type PastDay = DayNutrients & { photos: (string | null)[] };
+/**
+ * A past day with meals: its totals, how many meals and foods were logged (a photo meal can have
+ * no foods), and its first three meals' photos (null for no photo).
+ */
+export type PastDay = DayNutrients & { meals: number; foods: number; photos: (string | null)[] };
 
 // What an item counts for on its day: extras once, everything else × servings × portion.
 const EATEN = 'CASE WHEN i.extra = 1 THEN 1 ELSE COALESCE(e.servings, 1) * e.portion END';
-// A meal with no foods (a photo on its own) still makes its day a logged day, at 0.
 const DAY_TOTALS = `e.day AS day, COALESCE(SUM(i.calories * ${EATEN}), 0) AS calories,
       COALESCE(SUM(i.protein * ${EATEN}), 0) AS protein`;
 
-/** Calories and protein eaten on each day from `from` to `to` (inclusive) that has meals, oldest first. */
+/**
+ * Calories and protein eaten on each day from `from` to `to` (inclusive) that has foods logged,
+ * oldest first. A day of photos with no foods says nothing about what was eaten, so it's left out.
+ */
 export async function dayNutrients(db: Db, from: string, to: string): Promise<DayNutrients[]> {
   // Worked out in SQL, so a year of history doesn't mean loading a year of meals.
   return db.getAllAsync<DayNutrients>(
     `SELECT ${DAY_TOTALS}
-      FROM log_entry e LEFT JOIN log_item i ON i.entry_id = e.id
+      FROM log_entry e JOIN log_item i ON i.entry_id = e.id
       WHERE e.day >= ? AND e.day <= ? AND e.deleted_at IS NULL
       GROUP BY e.day ORDER BY e.day`,
     from,
@@ -222,8 +227,9 @@ export async function dayNutrients(db: Db, from: string, to: string): Promise<Da
 
 /** Up to `limit` days before `before` that have meals, newest first. */
 export async function pastDays(db: Db, before: string, limit: number): Promise<PastDay[]> {
-  const days = await db.getAllAsync<DayNutrients>(
-    `SELECT ${DAY_TOTALS}
+  // Every day with meals, photo meals with no foods included.
+  const days = await db.getAllAsync<Omit<PastDay, 'photos'>>(
+    `SELECT ${DAY_TOTALS}, COUNT(DISTINCT e.id) AS meals, COUNT(i.id) AS foods
       FROM log_entry e LEFT JOIN log_item i ON i.entry_id = e.id
       WHERE e.day < ? AND e.deleted_at IS NULL
       GROUP BY e.day ORDER BY e.day DESC LIMIT ?`,

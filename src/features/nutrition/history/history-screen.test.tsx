@@ -61,8 +61,23 @@ test('a day with nothing logged says so on the chart, and one logged day reads "
   await renderFood(<HistoryScreen />, { overrides: { targets }, seed: [seed[5]] });
   expect(await screen.findByText('Hit protein on 1 of 1 day')).toBeOnTheScreen();
   expect(
-    screen.getByLabelText(new RegExp(`^Calories each day .*: ${weekdayOf(ago(6))} nothing logged, .*today nothing logged$`)),
+    screen.getByLabelText(new RegExp(`^Calories each day .*: ${weekdayOf(ago(6))} no foods logged, .*today no foods logged$`)),
   ).toBeOnTheScreen();
+});
+
+test("a day logged only as photos is listed by its meals, and doesn't count in the week", async () => {
+  const photoYesterday = [
+    ...seed.filter((meal) => meal.day !== ago(1)),
+    mealOn('Lunch photo', [], { day: ago(1), photoUri: 'lunch.jpg' }),
+  ];
+  await renderFood(<HistoryScreen />, { overrides: { targets }, seed: photoYesterday });
+  expect(await screen.findByText('Yesterday')).toBeOnTheScreen();
+  expect(screen.getByText('1 meal, no foods added')).toBeOnTheScreen();
+  expect(screen.queryByText(/^0 kcal/)).toBeNull();
+  // Wed and Fri hit protein; yesterday's photo says nothing either way.
+  expect(screen.getByText('Hit protein on 2 of 5 days')).toBeOnTheScreen();
+  expect(screen.getByText(`Avg ${Math.round((13660 - 2240) / 5).toLocaleString('en-US')} kcal`)).toBeOnTheScreen();
+  expect(screen.getByLabelText(new RegExp(`, ${weekdayOf(ago(1))} no foods logged, today`))).toBeOnTheScreen();
 });
 
 test('Just meals shows no calories anywhere', async () => {

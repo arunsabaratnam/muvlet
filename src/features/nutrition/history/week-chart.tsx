@@ -25,7 +25,7 @@ export function chartLabel(week: Week) {
       : ` against the ${week.metric === 'calories' ? `${withCommas(week.target)} kcal` : `${week.target} g`} goal`;
   const days = week.days.map((d) => {
     const label = d.isToday ? 'today' : d.label;
-    if (d.value === null) return `${label} nothing logged`;
+    if (d.value === null) return `${label} no foods logged`;
     return `${label} ${amount(d.value, week)}${d.isToday ? ' so far' : ''}`;
   });
   return `${name} each day${goal}: ${days.join(', ')}`;

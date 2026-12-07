@@ -133,18 +133,18 @@ test("day totals in SQL match the day's meals", async () => {
   expect(day).toEqual({ day: '2026-12-07', calories: 470 * 2 + 110 + 290, protein: 42 * 2 + 7 + 22 });
 });
 
-test('a day logged only as photo meals still counts, at 0', async () => {
+test('a day logged only as photo meals is listed, but its totals count only days with foods', async () => {
   const db = await freshDb();
   await addEntry(db, meal({ day: '2026-12-05', photoUri: 'lunch.jpg', items: [] }));
   await addEntry(db, meal({ day: '2026-12-06', photoUri: 'dinner.jpg', items: [] }));
   await addEntry(db, meal({ day: '2026-12-06', items: [food('Toast', 120)] }));
+  // The week's average and protein count know nothing about a day with no foods.
   expect(await dayNutrients(db, '2026-12-01', '2026-12-07')).toEqual([
-    { day: '2026-12-05', calories: 0, protein: 0 },
     { day: '2026-12-06', calories: 120, protein: 0 },
   ]);
   expect(await pastDays(db, '2026-12-07', 30)).toEqual([
-    { day: '2026-12-06', calories: 120, protein: 0, photos: ['dinner.jpg', null] },
-    { day: '2026-12-05', calories: 0, protein: 0, photos: ['lunch.jpg'] },
+    { day: '2026-12-06', calories: 120, protein: 0, meals: 2, foods: 1, photos: ['dinner.jpg', null] },
+    { day: '2026-12-05', calories: 0, protein: 0, meals: 1, foods: 0, photos: ['lunch.jpg'] },
   ]);
 });
 
@@ -163,9 +163,9 @@ test('past days come newest first with up to three photos, before the given day'
   await on('2026-12-01', '12:00', 'old.jpg');
 
   expect(await pastDays(db, '2026-12-07', 30)).toEqual([
-    { day: '2026-12-06', calories: 400, protein: 0, photos: [null, 'lunch.jpg', 'dinner.jpg'] },
-    { day: '2026-12-04', calories: 100, protein: 0, photos: [null] },
-    { day: '2026-12-01', calories: 100, protein: 0, photos: ['old.jpg'] },
+    { day: '2026-12-06', calories: 400, protein: 0, meals: 4, foods: 4, photos: [null, 'lunch.jpg', 'dinner.jpg'] },
+    { day: '2026-12-04', calories: 100, protein: 0, meals: 1, foods: 1, photos: [null] },
+    { day: '2026-12-01', calories: 100, protein: 0, meals: 1, foods: 1, photos: ['old.jpg'] },
   ]);
   // A page at a time: the next page starts before the last day shown.
   expect((await pastDays(db, '2026-12-07', 2)).map((d) => d.day)).toEqual(['2026-12-06', '2026-12-04']);
