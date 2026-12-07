@@ -234,9 +234,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   sourcesLink: {
-    fontFamily: fonts.bodyExtraBold,
+    fontFamily: fonts.bodySemiBold,
     fontSize: 13,
-    color: colors.primaryPressed,
+    color: colors.textMuted,
   },
   source: {
     alignSelf: 'stretch',

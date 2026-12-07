@@ -46,6 +46,9 @@ test('shows the read for now, two up next and All reads', async () => {
 test('falls back to the normal day without picks', async () => {
   await render(<ForYouScreen />);
   expect(screen.getByText('Add a little each week')).toBeOnTheScreen();
+  // Up next only names the moment when it differs from the read for now.
+  expect(screen.getAllByText(/Before your workout/)).toHaveLength(1);
+  expect(screen.getAllByText(`${minutes('bench-setup')} min`)).toHaveLength(2);
 
   jest.mocked(useLocalSearchParams).mockReturnValue({ picks: 'garbage' });
   await render(<ForYouScreen />);

@@ -9,6 +9,16 @@ import { READS, readingMinutes, type ReadId } from '@/features/for-you/reads';
 import { CoachStill } from './coach-face';
 import { Press } from './press';
 
+/**
+ * "Before your workout · 1 min", with the last word, the dot and the minutes held together, so
+ * a wrapped label breaks as "Before your / workout · 1 min" and never leaves "min" on its own.
+ */
+function label(moment: string, minutes: number) {
+  const words = moment.split(' ');
+  const last = words.pop();
+  return [...words, [last, '·', minutes, 'min'].join('\u00a0')].join(' ');
+}
+
 /** The first two of today's reads from the coaches. */
 export function ForYou({ picks }: { picks: ReadId[] }) {
   const reads = picks.slice(0, 2).map((id) => READS[id]);
@@ -39,9 +49,7 @@ export function ForYou({ picks }: { picks: ReadId[] }) {
               <View style={[styles.art, { backgroundColor: coachColors[read.coach].wash }]}>
                 <CoachStill coach={read.coach} size={78} zoom={0.9} />
               </View>
-              <Text style={styles.kind}>
-                {read.moment} · {readingMinutes(read)} min read
-              </Text>
+              <Text style={styles.kind}>{label(read.moment, readingMinutes(read))}</Text>
               <Text style={styles.cardTitle}>{read.title}</Text>
             </Press>
           </Animated.View>
@@ -108,11 +116,9 @@ const styles = StyleSheet.create({
   kind: {
     marginTop: 4,
     paddingHorizontal: 4,
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 11,
-    lineHeight: 15,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    fontFamily: fonts.bodyBold,
+    fontSize: 13,
+    lineHeight: 17,
     color: colors.textMuted,
   },
   cardTitle: {

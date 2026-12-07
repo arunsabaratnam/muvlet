@@ -4,10 +4,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { coachColors, colors, fonts, stopColors } from '@/constants/theme';
+import { colors, fonts, stopColors } from '@/constants/theme';
 import { BackIcon } from '@/features/onboarding/icons';
 import { CoachFace } from '@/features/today/coach-face';
-import type { CoachName } from '@/features/welcome/coach';
 
 import { readHref } from './links';
 import { MissingRead } from './missing-read';
@@ -72,7 +71,7 @@ function Ask({ id }: { id: ReadId }) {
           accessibilityLabel="Back to the read"
           onPress={() => backToRead(id)}
           style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
-          <BackIcon color={colors.text} size={22} />
+          <BackIcon color={colors.primary} size={22} />
         </Pressable>
         <Text accessibilityRole="header" style={styles.name}>
           {name}
@@ -85,7 +84,6 @@ function Ask({ id }: { id: ReadId }) {
             <View style={styles.hello}>
               <CoachFace coach={read.coach} size={88} zoom={1.1} />
               <Text style={styles.helloTitle}>Ask me about this read</Text>
-              <Text style={styles.helloSub}>Pick a question to start.</Text>
             </View>
             {questions}
           </>
@@ -104,7 +102,7 @@ function Ask({ id }: { id: ReadId }) {
                     {waiting ? (
                       <Typing name={name} />
                     ) : (
-                      <Reply id={id} coach={read.coach} question={question} />
+                      <Reply id={id} question={question} />
                     )}
                   </View>
                 </View>
@@ -128,9 +126,9 @@ function Ask({ id }: { id: ReadId }) {
   );
 }
 
-type ReplyProps = { id: ReadId; coach: CoachName; question: Question };
+type ReplyProps = { id: ReadId; question: Question };
 
-function Reply({ id, coach, question }: ReplyProps) {
+function Reply({ id, question }: ReplyProps) {
   if (question.kind === 'stop') {
     return (
       <View style={styles.answer}>
@@ -140,15 +138,14 @@ function Reply({ id, coach, question }: ReplyProps) {
       </View>
     );
   }
-  const tint = coachColors[coach];
   return (
     <View style={styles.answer}>
       <Text style={styles.answerText}>{question.answer}</Text>
       <Pressable
         accessibilityRole="link"
         onPress={() => backToRead(id)}
-        style={({ pressed }) => [styles.from, { backgroundColor: tint.wash }, pressed && styles.pressed]}>
-        <Text style={[styles.fromText, { color: tint.text }]}>From the read: {question.from}</Text>
+        style={({ pressed }) => [styles.from, pressed && styles.pressed]}>
+        <Text style={styles.fromText}>From the read: {question.from}</Text>
       </Pressable>
     </View>
   );
@@ -197,9 +194,9 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 32,
   },
-  // Nothing asked yet: the coach and the questions sit low, near your thumb.
+  // Nothing asked yet: the coach and the questions sit in the middle.
   empty: {
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     gap: 22,
   },
   hello: {
@@ -211,12 +208,6 @@ const styles = StyleSheet.create({
     fontSize: 23,
     lineHeight: 28,
     color: colors.text,
-    textAlign: 'center',
-  },
-  helloSub: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 16,
-    color: colors.textMuted,
     textAlign: 'center',
   },
   questions: {
@@ -272,16 +263,19 @@ const styles = StyleSheet.create({
     lineHeight: 25,
     color: colors.text,
   },
+  // Quiet, so "Ask something else" stays the one thing to tap next.
   from: {
     alignSelf: 'flex-start',
     minHeight: 36,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderRadius: 999,
+    backgroundColor: colors.surfaceMuted,
   },
   fromText: {
-    fontFamily: fonts.bodyExtraBold,
+    fontFamily: fonts.bodyBold,
     fontSize: 13,
+    color: colors.textSoft,
   },
   stopTitle: {
     fontFamily: fonts.heading,

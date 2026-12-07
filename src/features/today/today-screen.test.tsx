@@ -96,8 +96,12 @@ test('before the workout, For you is about the workout', async () => {
 
   expect(screen.getByText('Add a little each week')).toBeOnTheScreen();
   expect(screen.getByText('Set up the bench the right way')).toBeOnTheScreen();
-  // Reading time only, never cooking or stretching time.
-  expect(screen.getAllByText('Before your workout · 1 min read')).toHaveLength(2);
+  // Reading time only, never cooking or stretching time. The minutes stay with the last word,
+  // so a wrapped label never leaves "min" alone on a line.
+  const asWritten = { normalizer: (text: string) => text };
+  expect(screen.getAllByText('Before your workout\u00a0·\u00a01\u00a0min', asWritten)).toHaveLength(
+    2,
+  );
 });
 
 test('See all opens the For you page with all three reads', async () => {

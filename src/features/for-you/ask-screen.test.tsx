@@ -38,7 +38,8 @@ test('opens with the coach and three questions, and no typing box', async () => 
 
   expect(screen.getByText('Axel')).toBeOnTheScreen();
   expect(screen.getByText('Ask me about this read')).toBeOnTheScreen();
-  expect(screen.getByText('Pick a question to start.')).toBeOnTheScreen();
+  // The heading and the three questions say it; no extra line.
+  expect(screen.queryByText('Pick a question to start.')).not.toBeOnTheScreen();
   for (const { question } of [first, second, third]) {
     expect(screen.getByText(question)).toBeOnTheScreen();
   }

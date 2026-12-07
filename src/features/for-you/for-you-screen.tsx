@@ -53,7 +53,11 @@ export default function ForYouScreen() {
             <ReadRow
               key={read.id}
               read={read}
-              sub={`${read.moment} · ${readingMinutes(read)} min`}
+              sub={
+                read.moment === now.moment
+                  ? `${readingMinutes(read)} min`
+                  : `${read.moment} · ${readingMinutes(read)} min`
+              }
               onPress={() => router.push(readHref(read.id, 'for-you'))}
             />
           ))}

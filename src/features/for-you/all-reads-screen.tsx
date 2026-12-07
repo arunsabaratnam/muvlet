@@ -43,7 +43,7 @@ export default function AllReadsScreen() {
               <ReadRow
                 key={read.id}
                 read={read}
-                sub={`${readingMinutes(read)} min read`}
+                sub={`${readingMinutes(read)} min`}
                 onPress={() => router.push(readHref(read.id, 'all-reads'))}
               />
             ))}

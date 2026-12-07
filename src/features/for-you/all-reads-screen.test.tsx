@@ -51,6 +51,7 @@ test('lists every read under its coach', async () => {
     expect(screen.getByText(coach)).toBeOnTheScreen();
   }
   for (const id of READ_IDS) expect(screen.getByText(READS[id].title)).toBeOnTheScreen();
+  expect(screen.getAllByText(/^\d min$/)).toHaveLength(READ_IDS.length);
   expect(screen.queryByText('Saved')).not.toBeOnTheScreen();
 });
 
