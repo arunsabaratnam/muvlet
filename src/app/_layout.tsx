@@ -48,6 +48,11 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
+        {/* A badge's moment covers everything, tab bar included. */}
+        <Stack.Screen
+          name="badge/[id]"
+          options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+        />
       </Stack>
     </CoachFiles>
   );

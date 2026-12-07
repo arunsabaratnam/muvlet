@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts } from '@/constants/theme';
+import { Press } from '@/features/today/press';
 
 import { badgeLabel, badgeSub, isEarned, type Badge } from './badges';
 import { PlateBadge } from './plate-badge';
@@ -8,11 +9,18 @@ import { PlateBadge } from './plate-badge';
 // A cell is a third of a row, so past this the words break mid-word ("workou-ts").
 const TEXT_GROWTH = 1.4;
 
+type BadgeCellProps = {
+  badge: Badge;
+  now: Date;
+  /** Makes an earned badge tappable. Locked badges never are. */
+  onOpen?: (badge: Badge) => void;
+};
+
 /** A badge's plate, its name, and when it was earned or how close it is. A third of a row. */
-export function BadgeCell({ badge, now }: { badge: Badge; now: Date }) {
+export function BadgeCell({ badge, now, onOpen }: BadgeCellProps) {
   const earned = isEarned(badge);
-  return (
-    <View accessible accessibilityLabel={badgeLabel(badge, now)} style={styles.cell}>
+  const content = (
+    <>
       <PlateBadge mark={badge.mark} unit={badge.unit} metal={badge.metal} earned={earned} />
       <Text maxFontSizeMultiplier={TEXT_GROWTH} style={[styles.name, !earned && styles.nameLocked]}>
         {badge.name}
@@ -20,6 +28,23 @@ export function BadgeCell({ badge, now }: { badge: Badge; now: Date }) {
       <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sub}>
         {badgeSub(badge, now)}
       </Text>
+    </>
+  );
+
+  if (earned && onOpen) {
+    return (
+      <Press
+        accessibilityRole="button"
+        accessibilityLabel={badgeLabel(badge, now)}
+        onPress={() => onOpen(badge)}
+        style={styles.cell}>
+        {content}
+      </Press>
+    );
+  }
+  return (
+    <View accessible accessibilityLabel={badgeLabel(badge, now)} style={styles.cell}>
+      {content}
     </View>
   );
 }
