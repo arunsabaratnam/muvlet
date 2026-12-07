@@ -12,7 +12,7 @@ import type { Db } from '@/lib/db/types';
 
 import { OVERRIDES_KEY, PREFS_KEY, type Prefs } from './settings';
 import { NutritionSettingsProvider, useNutritionSettings, useShowCalories } from './settings-store';
-import { failing } from './test-utils';
+import { failing, readsFailUntilRecovered } from './test-utils';
 
 function Probe() {
   const store = useNutritionSettings();
@@ -173,4 +173,17 @@ test("prefs from a newer version load without values this one doesn't know", asy
   await setJson(db, PREFS_KEY, { diet: ['Vegan', 'Keto'], avoid: ['Nuts', 'Wheat'], extra: true });
   await renderGoal(db);
   expect(await screen.findByText('diet Vegan avoid Nuts')).toBeOnTheScreen();
+});
+
+test('a save after a failed startup read keeps the onboarding answers', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger', age: 40 });
+  const { db: flaky, recover } = readsFailUntilRecovered(db);
+  await renderGoal(flaky);
+  // The read failed, so nothing saved is known yet.
+  expect(await screen.findByText('goal null')).toBeOnTheScreen();
+  recover();
+  await fireEvent.press(screen.getByText('save goal and diet'));
+  expect(await screen.findByText('goal Lose some fat')).toBeOnTheScreen();
+  expect(await loadAnswers(db)).toMatchObject({ sex: 'Male', aboutDone: true, age: 40, goal: 'Lose some fat' });
 });

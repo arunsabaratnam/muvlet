@@ -1,11 +1,12 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { getDay } from '../log/repo';
-import { foodDb, renderFood } from '../test-utils';
+import { failingTransaction, foodDb, renderFood, slowWrites } from '../test-utils';
 
 import { saveCustomFood, searchCustomFoods } from './custom-foods';
 import LabelScreen from './label-screen';
@@ -156,4 +157,41 @@ test('leaving without adding deletes the new photo', async () => {
   await screen.findByLabelText('Food name');
   await act(async () => mockListeners.beforeRemove());
   expect(photo('l1.jpg').exists).toBe(false);
+});
+
+test('leaving during the save keeps the photo of the food just saved', async () => {
+  const base = await foodDb();
+  const { db, open } = slowWrites(base);
+  await renderFood(<LabelScreen />, { db });
+  await screen.findByLabelText('Food name');
+  await fillBar();
+  // A tap that doesn't wait for the save to finish (fireEvent would).
+  const add = screen.getByRole('button', { name: addLabel() });
+  const tap = { nativeEvent: {}, isDefaultPrevented: () => false, preventDefault() {}, stopPropagation() {} };
+  await act(async () => {
+    add.props.onClick(tap);
+  });
+  // Swiped away while the save is still writing.
+  await act(async () => mockListeners.beforeRemove());
+  expect(photo('l1.jpg').exists).toBe(true);
+  await act(async () => open());
+  expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
+  expect(photo('l1.jpg').exists).toBe(true);
+});
+
+test('a retry after a failed log saves the food once, and leaving keeps its photo', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const base = await foodDb();
+  // The food saves (a plain write); logging it (the first transaction) fails.
+  await renderFood(<LabelScreen />, { db: failingTransaction(base, 1) });
+  await screen.findByLabelText('Food name');
+  await fillBar();
+  await fireEvent.press(screen.getByText(addLabel()));
+  expect(Alert.alert).toHaveBeenCalled();
+  // Leaving now would strand the saved food without its photo.
+  await act(async () => mockListeners.beforeRemove());
+  expect(photo('l1.jpg').exists).toBe(true);
+  await fireEvent.press(screen.getByText(addLabel()));
+  expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
+  expect(await getDay(base, today())).toHaveLength(1);
 });

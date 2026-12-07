@@ -3,6 +3,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_ANSWERS, type Answers, type Goal } from '@/features/onboarding/answers';
 import { loadAnswers, saveAnswers as storeAnswers } from '@/features/onboarding/saved-answers';
 import { useDb } from '@/lib/db/context';
+import type { Db } from '@/lib/db/types';
 import { getJson, setJson } from '@/lib/db/kv';
 
 import {
@@ -19,6 +20,9 @@ import {
 /** Everything Goal & diet saves at once. */
 export type GoalAndDiet = { goal: Goal | null; overrides: Overrides; prefs: Prefs };
 
+/** What Your details changes in the onboarding answers. */
+export type Details = Pick<Answers, 'sex' | 'heightCm' | 'weightKg' | 'age' | 'heightUnits' | 'weightUnits'>;
+
 type SettingsStore = {
   settings: Settings;
   answers: Answers | null;
@@ -28,27 +32,34 @@ type SettingsStore = {
   saveAnswers: (answers: Answers) => Promise<void>;
   saveOverrides: (overrides: Overrides) => Promise<void>;
   saveGoalAndDiet: (change: GoalAndDiet) => Promise<void>;
+  /** Height, weight, age and sex added later, kept with the rest of the onboarding answers. */
+  saveDetails: (details: Details) => Promise<void>;
 };
 
 const Context = createContext<SettingsStore | null>(null);
 
 type Saved = { answers: Answers | null; overrides: Overrides; prefs: Prefs };
 
+async function readSaved(db: Db): Promise<Saved> {
+  const [answers, overrides, prefs] = await Promise.all([
+    loadAnswers(db),
+    getJson<Overrides>(db, OVERRIDES_KEY),
+    getJson<Prefs>(db, PREFS_KEY),
+  ]);
+  return { answers, overrides: overrides ?? {}, prefs: readPrefs(prefs) };
+}
+
 /** Loads onboarding answers and Goal & diet changes, and works out Food's settings from them. */
 export function NutritionSettingsProvider({ children }: { children: ReactNode }) {
   const db = useDb();
-  const [saved, setSaved] = useState<Saved | null>(null);
+  const [saved, setSaved] = useState<(Saved & { unread?: true }) | null>(null);
 
   useEffect(() => {
     let live = true;
-    Promise.all([loadAnswers(db), getJson<Overrides>(db, OVERRIDES_KEY), getJson<Prefs>(db, PREFS_KEY)])
-      .then(([answers, overrides, prefs]) => ({
-        answers,
-        overrides: overrides ?? {},
-        prefs: readPrefs(prefs),
-      }))
-      // A database that can't be read shouldn't stop the app: start as if nothing was saved.
-      .catch(() => ({ answers: null, overrides: {}, prefs: NO_PREFS }))
+    readSaved(db)
+      // A database that can't be read shouldn't stop the app: start as if nothing was saved,
+      // but remember that it's unread, so a save doesn't write over what's really there.
+      .catch((): Saved & { unread: true } => ({ answers: null, overrides: {}, prefs: NO_PREFS, unread: true }))
       .then((loaded) => {
         if (live) setSaved(loaded);
       });
@@ -59,24 +70,48 @@ export function NutritionSettingsProvider({ children }: { children: ReactNode })
 
   if (!saved) return null;
 
+  // What's saved: read again first if the startup read failed. If it still can't be read, the
+  // save fails rather than writing defaults over the person's answers.
+  const current = async (): Promise<Saved> => {
+    if (!saved.unread) return saved;
+    const fresh = await readSaved(db);
+    setSaved(fresh);
+    return fresh;
+  };
+
   const saveAnswers = async (answers: Answers) => {
+    await current();
     await storeAnswers(db, answers);
-    setSaved((current) => ({ ...current!, answers }));
+    setSaved((was) => ({ ...was!, answers }));
   };
   const saveOverrides = async (overrides: Overrides) => {
+    await current();
     await setJson(db, OVERRIDES_KEY, overrides);
-    setSaved((current) => ({ ...current!, overrides }));
+    setSaved((was) => ({ ...was!, overrides }));
   };
   const saveGoalAndDiet = async ({ goal, overrides, prefs }: GoalAndDiet) => {
+    const base = (await current()).answers;
     // A new goal goes into the onboarding answers, over the defaults if there are none yet.
-    const answers =
-      goal === (saved.answers?.goal ?? null) ? saved.answers : { ...(saved.answers ?? DEFAULT_ANSWERS), goal };
+    const answers = goal === (base?.goal ?? null) ? base : { ...(base ?? DEFAULT_ANSWERS), goal };
     await db.withTransactionAsync(async () => {
-      if (answers !== saved.answers) await storeAnswers(db, answers!);
+      if (answers !== base) await storeAnswers(db, answers!);
       await setJson(db, OVERRIDES_KEY, overrides);
       await setJson(db, PREFS_KEY, prefs);
     });
     setSaved({ answers, overrides, prefs });
+  };
+  const saveDetails = async (details: Details) => {
+    const base = await current();
+    // Only these fields: everything else stays as onboarding saved it.
+    const { sex, heightCm, weightKg, age, heightUnits, weightUnits } = details;
+    const answers: Answers = {
+      ...(base.answers ?? DEFAULT_ANSWERS),
+      ...{ sex, heightCm, weightKg, age, heightUnits, weightUnits },
+      aboutDone: true,
+      skippedAbout: false,
+    };
+    await storeAnswers(db, answers);
+    setSaved({ ...base, answers });
   };
 
   return (
@@ -89,6 +124,7 @@ export function NutritionSettingsProvider({ children }: { children: ReactNode })
         saveAnswers,
         saveOverrides,
         saveGoalAndDiet,
+        saveDetails,
       }}>
       {children}
     </Context>

@@ -196,6 +196,17 @@ export function mealFromLog(entry: {
   };
 }
 
+/** True when two meals have the same name and the same foods in the same amounts. */
+export function isSameMeal(a: Pick<SavedMeal, 'name' | 'items'>, b: Pick<SavedMeal, 'name' | 'items'>) {
+  const key = (item: NewItem) =>
+    [item.foodId, item.name, item.grams === null ? null : Math.round(item.grams * 10), Math.round(item.nutrients.calories * 10), Math.round(item.nutrients.protein * 10)].join('|');
+  return (
+    a.name.trim().toLowerCase() === b.name.trim().toLowerCase() &&
+    a.items.length === b.items.length &&
+    a.items.every((item, i) => key(item) === key(b.items[i]))
+  );
+}
+
 /** One whole serving more or fewer, from 1 to 50. */
 export function stepMakes(n: number, direction: 1 | -1): number {
   return Math.min(Math.max(Math.round(n) + direction, 1), MOST_SERVINGS);

@@ -8,7 +8,7 @@ import { WHEEL_ROW } from '@/features/onboarding/wheel-sheet';
 import { getJson } from '@/lib/db/kv';
 
 import { deriveSettings, OVERRIDES_KEY, type Overrides } from '../settings';
-import { failing, foodDb, renderFood, uncappedText } from '../test-utils';
+import { failing, foodDb, readsFailUntilRecovered, renderFood, uncappedText } from '../test-utils';
 
 import DetailsScreen from './details-screen';
 
@@ -109,4 +109,22 @@ test('all of Your details grows with the text size, but only so far', async () =
   await screen.findByText('Your details');
   // Save is the app-wide button, sized for the whole app.
   expect(uncappedText(['Save'])).toEqual([]);
+});
+
+test('details saved after a failed startup read keep the goal and the rest of onboarding', async () => {
+  const db = await foodDb({ answers: { ...skipped, goal: 'Lose some fat', days: [0, 2, 4, 6] } });
+  const { db: flaky, recover } = readsFailUntilRecovered(db);
+  await renderFood(<DetailsScreen />, { db: flaky });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await chooseAge();
+  recover();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(router.back).toHaveBeenCalled();
+  expect(await loadAnswers(db)).toMatchObject({
+    goal: 'Lose some fat',
+    days: [0, 2, 4, 6],
+    sex: 'Male',
+    aboutDone: true,
+    skippedAbout: false,
+  });
 });

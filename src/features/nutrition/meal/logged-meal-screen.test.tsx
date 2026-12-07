@@ -221,6 +221,19 @@ test('Save to my meals saves a logged meal for next time', async () => {
   expect(screen.getByRole('button', { name: 'Saved to my meals' })).toBeDisabled();
 });
 
+test("a meal already saved reads Saved on a revisit; a different one with its name doesn't", async () => {
+  const { db } = await openBowl();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Save to my meals' }));
+  // Coming back to it later.
+  await renderFood(<LoggedMealScreen />, { db });
+  expect(await screen.findByRole('button', { name: 'Saved to my meals' })).toBeDisabled();
+
+  const other = await addEntry(db, mealOn('Chicken rice bowl', [quickItem('Tofu', 300, 20)], { day: today() }));
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: other.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  expect(await screen.findByRole('button', { name: 'Save to my meals' })).toBeEnabled();
+});
+
 test('a saved meal has nothing to save again', async () => {
   await openSavedMeal();
   expect(screen.queryByRole('button', { name: 'Save to my meals' })).toBeNull();

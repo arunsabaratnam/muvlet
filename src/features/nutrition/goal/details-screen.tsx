@@ -11,20 +11,18 @@ import {
   heightOptions,
   nearestRow,
   weightOptions,
-  type Answers,
   type Sex,
   type WheelOptions,
 } from '@/features/onboarding/answers';
 import { WheelSheet } from '@/features/onboarding/wheel-sheet';
 
 import { BackButton } from '../add/back-button';
-import { useNutritionSettings } from '../settings-store';
+import { useNutritionSettings, type Details } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 
 import { ChoiceGroup } from './choice-group';
 import { ValueRow } from './value-row';
 
-type Details = Pick<Answers, 'sex' | 'heightCm' | 'weightKg' | 'age' | 'heightUnits' | 'weightUnits'>;
 
 // Height, weight and age, each picked on onboarding's wheel.
 const PICKERS = {
@@ -38,7 +36,7 @@ const TINT = { ink: colors.primary, shade: colors.primaryPressed, wash: '#E4ECFF
 
 /** Height, weight and age, added after skipping About you, so Food can set daily targets. */
 export default function DetailsScreen() {
-  const { answers, saveAnswers } = useNutritionSettings();
+  const { answers, saveDetails } = useNutritionSettings();
   const base = answers ?? DEFAULT_ANSWERS;
   const [details, setDetails] = useState<Details>(base);
   // The age shows its starting value until someone has seen it on the wheel: a teen who left
@@ -59,7 +57,7 @@ export default function DetailsScreen() {
   const save = async () => {
     setBusy(true);
     try {
-      await saveAnswers({ ...base, ...details, aboutDone: true, skippedAbout: false });
+      await saveDetails(details);
       router.back();
     } catch {
       Alert.alert("Couldn't save that", 'Check your phone has space, then try again.');

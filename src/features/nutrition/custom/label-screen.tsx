@@ -84,11 +84,15 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
   const [choosingWhen, setChoosingWhen] = useState(false);
   const [retaking, setRetaking] = useState(false);
   const logged = useRef(false);
+  // While a save runs, and once the food is saved, its photo stays whatever happens next.
+  const saving = useRef(false);
+  const foodId = useRef<string | null>(saved?.id ?? null);
+  const savedPhoto = useRef<string | null>(saved?.photoUri ?? null);
 
-  // A photo taken here, not one a saved food already had, goes if nothing is added.
-  const isNew = (p: string | null) => !!p && p !== saved?.photoUri;
+  // A photo taken here, not one a saved food already has, goes if nothing is added.
+  const isNew = (p: string | null) => !!p && p !== savedPhoto.current;
   const leave = useEffectEvent(() => {
-    if (!logged.current && isNew(photo)) deletePhoto(photo);
+    if (!logged.current && !saving.current && isNew(photo)) deletePhoto(photo);
   });
   useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
 
@@ -127,12 +131,20 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
 
   const add = () =>
     run(async () => {
+      saving.current = true;
       try {
-        const id = save ? (await saveCustomFood(db, { ...food, id: saved?.id })).id : null;
+        // A retry after a failed log updates the food it already saved rather than adding another.
+        const id = save ? (await saveCustomFood(db, { ...food, id: foodId.current ?? undefined })).id : null;
+        if (id) {
+          foodId.current = id;
+          savedPhoto.current = photo;
+        }
         await log.add({ ...entryOf(when, customItem(food, servings, id)), photoUri: photo });
       } catch {
         Alert.alert("Couldn't save that", 'Nothing was logged. Check your phone has space, then try again.');
         return;
+      } finally {
+        saving.current = false;
       }
       logged.current = true;
       router.dismissTo('/food');
