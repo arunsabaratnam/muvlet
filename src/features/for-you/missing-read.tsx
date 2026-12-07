@@ -5,13 +5,13 @@ import { colors } from '@/constants/theme';
 import { BackLink } from '@/features/progress/back-link';
 import { page } from '@/features/progress/card-style';
 
-/** In place of a read or Ask whose link names a read that doesn't exist. */
-export function MissingRead() {
+/** In place of a page whose link names a read or coach that doesn't exist. */
+export function MissingRead({ text = "That read isn't here." }: { text?: string }) {
   return (
     <SafeAreaView edges={['top']} style={page.screen}>
       <View style={styles.content}>
         <BackLink label="For you" fallback="/today/for-you" />
-        <Text style={[page.empty, styles.line]}>That read isn&apos;t here.</Text>
+        <Text style={[page.empty, styles.line]}>{text}</Text>
       </View>
     </SafeAreaView>
   );

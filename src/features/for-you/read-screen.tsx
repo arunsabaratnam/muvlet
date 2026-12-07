@@ -14,10 +14,10 @@ import { MissingRead } from './missing-read';
 import { COACH_NAMES, isReadId, READS, readingMinutes } from './reads';
 import { useForYou } from './store';
 
-const BACK_LABELS: Record<ReadFrom, string> = {
+const BACK_LABELS: Record<Exclude<ReadFrom, 'coach'>, string> = {
   today: 'Today',
   'for-you': 'For you',
-  'all-reads': 'All reads',
+  saved: 'Saved',
 };
 
 /** One read, start to finish, ending with one button to ask its coach about it. */
@@ -31,7 +31,13 @@ export default function ReadScreen() {
   const name = COACH_NAMES[read.coach];
   const tint = coachColors[read.coach];
   const saved = isSaved(id);
-  const back = from && from in BACK_LABELS ? BACK_LABELS[from as ReadFrom] : 'For you';
+  // Opened from a coach's page, the back link names the coach.
+  const back =
+    from === 'coach'
+      ? name
+      : from && Object.hasOwn(BACK_LABELS, from)
+        ? BACK_LABELS[from as keyof typeof BACK_LABELS]
+        : 'For you';
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>

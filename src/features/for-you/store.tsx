@@ -3,6 +3,7 @@ import { createContext, use, useState, type ReactNode } from 'react';
 import type { CoachName } from '@/features/welcome/coach';
 
 import {
+  availableSeries,
   coachProgress,
   dayKey,
   nextRelease,
@@ -26,6 +27,8 @@ type ForYou = {
   day: Day;
   today: TodayCard;
   progress: (coach: CoachName) => CoachProgress;
+  /** A coach's reads that are out and fit, in order. */
+  series: (coach: CoachName) => ReadId[];
   isRead: (id: ReadId) => boolean;
   /** Newest first. */
   saved: ReadId[];
@@ -70,6 +73,7 @@ export function ForYouProvider({ children, initial = {} }: { children: ReactNode
       ? { kind: 'read', id: pick, done: read[pick] !== undefined }
       : { kind: 'caught-up', next: nextRelease(day.date) },
     progress: (coach) => coachProgress(coach, input),
+    series: (coach) => availableSeries(coach, input),
     isRead: (id) => read[id] !== undefined,
     saved,
     isSaved: (id) => saved.includes(id),

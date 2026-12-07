@@ -91,8 +91,11 @@ test('the back link names where the read was opened from', async () => {
   await renderRead({ id: 'protein', from: 'today' });
   expect(screen.getByText('Today')).toBeOnTheScreen();
 
-  await renderRead({ id: 'protein', from: 'all-reads' });
-  expect(screen.getByText('All reads')).toBeOnTheScreen();
+  await renderRead({ id: 'protein', from: 'coach' });
+  expect(screen.getByText('Sage')).toBeOnTheScreen();
+
+  await renderRead({ id: 'protein', from: 'saved' });
+  expect(screen.getByText('Saved')).toBeOnTheScreen();
 
   await renderRead({ id: 'protein' });
   expect(screen.getByText('For you')).toBeOnTheScreen();

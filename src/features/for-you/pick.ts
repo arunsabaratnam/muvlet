@@ -1,41 +1,7 @@
-import type { Step, Week } from '@/features/today/day';
-import { DAYS } from '@/features/today/days';
+import type { Step } from '@/features/today/day';
 import type { CoachName } from '@/features/welcome/coach';
 
 import { COACH_ORDER, LAUNCH, READ_IDS, READS, seriesOf, type ReadId } from './reads';
-
-export type PickDay = { steps: Step[]; week: Week; paused: boolean };
-
-type Picks = [ReadId, ReadId, ReadId];
-
-/**
- * Three reads for the state of the day: the first for right now, then two up next. Workout and
- * recovery reads come before food, so Sage isn't always second.
- */
-export function pickReads({ steps, week, paused }: PickDay): Picks {
-  const workout = steps.find((step) => step.id === 'workout');
-  const dinner = steps.find((step) => step.id === 'dinner');
-  const food: ReadId = dinner?.doneAt !== undefined ? 'breakfasts' : 'protein';
-
-  if (paused) return ['easy-stretch', 'rest-days', food];
-  if (workout && workout.doneAt !== undefined && !workout.skipped) {
-    return ['sore-or-hurt', food, 'rest-days'];
-  }
-  if (workout && workout.doneAt === undefined) {
-    // A lighter comeback starts from the beginning: how heavy to start.
-    const rex: ReadId = workout.lite || week.fresh ? 'how-heavy' : 'add-a-little';
-    return [rex, 'bench-setup', 'machine-taken'];
-  }
-  // A rest day, or a workout that was skipped or hasn't been moved to today.
-  return ['rest-days', 'easy-stretch', food];
-}
-
-/** The normal day's picks, for a For you page opened without any. */
-export const DEFAULT_PICKS = pickReads({
-  steps: DAYS.normal.steps,
-  week: DAYS.normal.week,
-  paused: false,
-});
 
 /*
  * One read a day, from the coach series. The day decides which coach speaks, and that coach's
@@ -137,9 +103,14 @@ export function nextRelease(date: string): string | null {
 
 export type CoachProgress = { total: number; done: number; next?: ReadId; nextIsNew: boolean };
 
+/** A coach's reads that are out and fit where the user trains, in order. */
+export function availableSeries(coach: CoachName, input: PickInput): ReadId[] {
+  return seriesOf(coach).filter((id) => isReleased(id, input.date) && fits(id, input.place));
+}
+
 /** How far through a coach's series: only reads that are out and fit count. */
 export function coachProgress(coach: CoachName, input: PickInput): CoachProgress {
-  const series = seriesOf(coach).filter((id) => isReleased(id, input.date) && fits(id, input.place));
+  const series = availableSeries(coach, input);
   const next = series.find((id) => input.read[id] === undefined);
   return {
     total: series.length,
