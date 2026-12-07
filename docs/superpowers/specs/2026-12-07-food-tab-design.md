@@ -64,6 +64,8 @@ Rules: servings ≥ ¼; "Makes" ≥ 1; Quick add needs calories, protein or a na
 
 Start with PR #49's 45 USDA profiles (ported with English labels and a fruit/veg flag) so search works early. Then replace with a bundled, prebuilt read-only SQLite asset built by a script from USDA FNDDS (foods as eaten, with portion weights) plus selected SR Legacy ingredients, searched with FTS5 prefix queries. Fruit/veg from USDA FPED where available. Exact source and size are settled in that slice.
 
+Settled in slice 3: FNDDS 2021–2023 as the base (foods as eaten, friendly portions, WWEIA categories give the fruit/veg flag instead of FPED) plus SR Legacy raw/dry ingredients for people who weigh before cooking; about 6,400 foods, 1.7 MB. PR #49's 45 foods and names seed a short list of everyday foods that rank first; it isn't shipped on its own.
+
 ## Screens and routes
 
 - Food stack inside the tab (keeps the tab bar): home, past meals, ideas, recipe, goal & diet, logged meal, log a saved meal, edit meal.
