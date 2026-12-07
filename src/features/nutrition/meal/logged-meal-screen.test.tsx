@@ -4,7 +4,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { today } from '../log/dates';
-import { getDay, getEntry } from '../log/repo';
+import { addEntry, addItem, getDay, getEntry } from '../log/repo';
+import { entryTotals } from '../log/totals';
+import { entryForSavedMeal, listSavedMeals, saveSavedMeal } from '../meals/saved-meals';
 import { useFoodLog } from '../log/store';
 import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
@@ -170,4 +172,56 @@ test('an item without a weight can be removed too', async () => {
   await fireEvent.press(screen.getByText('Remove from meal'));
   await fireEvent.press(screen.getByText('Save changes'));
   expect((await getEntry(db, id))?.items.map((i) => i.name)).toEqual(['Grilled chicken']);
+});
+
+const chili = {
+  name: 'My turkey chili',
+  photoUri: null,
+  makes: 4,
+  items: [quickItem('Ground turkey', 900, 120), quickItem('Kidney beans', 980, 48)],
+};
+
+/** Opens a logged serving of a saved meal (with an extra cheddar when asked). */
+async function openSavedMeal({ withCheddar = false } = {}) {
+  const db = await foodDb();
+  const meal = await saveSavedMeal(db, chili);
+  const entry = await addEntry(db, entryForSavedMeal(meal, 1, { day: today(), slot: 'dinner', time: '18:30' }));
+  if (withCheddar) await addItem(db, entry.id, quickItem('Cheddar', 80, 5));
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  await screen.findByDisplayValue('My turkey chili');
+  return { db, id: entry.id };
+}
+
+test('a logged saved meal changes by servings, not portion', async () => {
+  const { db, id } = await openSavedMeal();
+  expect(screen.queryByLabelText('Half')).toBeNull();
+  expect(screen.getByRole('button', { name: '1 serving, 470 kcal' })).toBeSelected();
+  await fireEvent.press(screen.getByRole('button', { name: '2 servings, 940 kcal' }));
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect((await getEntry(db, id))?.servings).toBe(2);
+});
+
+test('extras show under Added this time and count once', async () => {
+  const { db, id } = await openSavedMeal({ withCheddar: true });
+  expect(screen.getByText('Added this time')).toBeOnTheScreen();
+  expect(screen.getByText('Cheddar')).toBeOnTheScreen();
+  expect(screen.queryByText('Ground turkey')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: '2 servings, 940 kcal' }));
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(entryTotals((await getEntry(db, id))!).calories).toBeCloseTo(940 + 80);
+});
+
+test('Save to my meals saves a logged meal for next time', async () => {
+  const { db } = await openBowl();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Save to my meals' }));
+  const [saved] = await listSavedMeals(db);
+  expect(saved).toMatchObject({ name: 'Chicken rice bowl', makes: 1 });
+  expect(saved.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice']);
+  expect(screen.getByRole('button', { name: 'Saved to my meals' })).toBeDisabled();
+});
+
+test('a saved meal has nothing to save again', async () => {
+  await openSavedMeal();
+  expect(screen.queryByRole('button', { name: 'Save to my meals' })).toBeNull();
 });

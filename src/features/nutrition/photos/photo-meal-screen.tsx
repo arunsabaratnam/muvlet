@@ -5,7 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
+import { useDb } from '@/lib/db/context';
 
+import { Checkbox } from '../checkbox';
 import { whenNow } from '../log/copy';
 import { dayLabel, slotFor, SLOT_LABELS, useToday } from '../log/dates';
 import { useFoodLog } from '../log/store';
@@ -14,6 +16,7 @@ import { MealItems } from '../meal/meal-items';
 import { MealTotals } from '../meal/meal-totals';
 import { PortionSwitch } from '../meal/portion-switch';
 import { WhenSheet, type When } from '../meal/when-sheet';
+import { saveSavedMeal } from '../meals/saved-meals';
 import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
@@ -42,6 +45,8 @@ export default function PhotoMealScreen() {
   const [portion, setPortion] = useState(1);
   const [choosingWhen, setChoosingWhen] = useState(false);
   const [retaking, setRetaking] = useState(false);
+  const [saveToMeals, setSaveToMeals] = useState(false);
+  const db = useDb();
   const logged = useRef(false);
 
   // However the screen goes (Back, a swipe down) without logging, the photo and draft go too.
@@ -65,15 +70,19 @@ export default function PhotoMealScreen() {
 
   const logMeal = () =>
     run(async () => {
+      const items = draft.items.map(({ id: _id, entryId: _entryId, ...item }) => item);
+      const label = name.trim() || SLOT_LABELS[when.slot];
       try {
+        // Kept to log again from Your meals: the whole plate, as one serving.
+        if (saveToMeals) await saveSavedMeal(db, { name: label, photoUri: photo, makes: 1, items });
         await log.add({
           ...when,
-          name: name.trim() || SLOT_LABELS[when.slot],
+          name: label,
           photoUri: photo,
           savedMealId: null,
           servings: null,
           portion,
-          items: draft.items.map(({ id: _id, entryId: _entryId, ...item }) => item),
+          items,
         });
       } catch {
         Alert.alert("Couldn't save that", 'Nothing was logged. Check your phone has space, then try again.');
@@ -117,6 +126,7 @@ export default function PhotoMealScreen() {
             onChange={draft.update}
             onAddItem={() => router.push({ pathname: '/log/search', params: { addTo: 'draft' } })}
           />
+          <Checkbox checked={saveToMeals} label="Save to my meals" onChange={setSaveToMeals} />
         </View>
       </ScrollView>
 
