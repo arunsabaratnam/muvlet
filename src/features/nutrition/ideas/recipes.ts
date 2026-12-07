@@ -122,7 +122,7 @@ export const RECIPES: Recipe[] = [
     minutes: 20,
     slots: ['lunch', 'dinner'],
     ingredients: [
-      { foodId: '2705956', name: 'Chicken breast', grams: 120, label: '1 breast' },
+      { foodId: '171077', name: 'Chicken breast', grams: 150, label: '150 g' },
       { foodId: '2708408', name: 'Cooked rice', grams: 158, label: '1 cup' },
       { foodId: '2709643', name: 'Broccoli', grams: 90, label: '1 cup' },
       { foodId: '2707442', name: 'Soy sauce', grams: 16, label: '1 tbsp' },
@@ -140,7 +140,7 @@ export const RECIPES: Recipe[] = [
     minutes: 10,
     slots: ['lunch'],
     ingredients: [
-      { foodId: '2705956', name: 'Chicken breast', grams: 90, label: '90 g' },
+      { foodId: '2705956', name: 'Cooked chicken breast', grams: 90, label: '90 g' },
       { foodId: '2707824', name: 'Flour tortilla', grams: 45, label: '1 tortilla' },
       { foodId: '2709792', name: 'Salad greens', grams: 35, label: '1 cup' },
       { foodId: '2709719', name: 'Tomato', grams: 40, label: '2 slices' },
@@ -240,7 +240,7 @@ export const RECIPES: Recipe[] = [
     minutes: 25,
     slots: ['dinner'],
     ingredients: [
-      { foodId: '175168', name: 'Salmon fillet', grams: 150, label: '150 g' },
+      { foodId: '175167', name: 'Salmon fillet', grams: 150, label: '150 g' },
       { foodId: '2708408', name: 'Cooked rice', grams: 158, label: '1 cup' },
       { foodId: '2709643', name: 'Broccoli', grams: 90, label: '1 cup' },
       { foodId: '2707442', name: 'Soy sauce', grams: 8, label: '½ tbsp' },
@@ -259,7 +259,7 @@ export const RECIPES: Recipe[] = [
     minutes: 30,
     slots: ['dinner', 'lunch'],
     ingredients: [
-      { foodId: '2706133', name: 'Ground turkey', grams: 120, label: '120 g' },
+      { foodId: '171505', name: 'Ground turkey', grams: 150, label: '150 g' },
       { foodId: '2707383', name: 'Kidney beans', grams: 90, label: '½ cup' },
       { foodId: '2709719', name: 'Tomato', grams: 125, label: '1 tomato' },
       { foodId: '2709795', name: 'Onion', grams: 75, label: '½ onion' },
@@ -279,7 +279,7 @@ export const RECIPES: Recipe[] = [
     minutes: 15,
     slots: ['dinner', 'lunch'],
     ingredients: [
-      { foodId: '2705956', name: 'Chicken breast', grams: 120, label: '1 breast' },
+      { foodId: '171077', name: 'Chicken breast', grams: 150, label: '150 g' },
       { foodId: '2709799', name: 'Pepper', grams: 60, label: '½ pepper' },
       { foodId: '2709795', name: 'Onion', grams: 40, label: '¼ onion' },
       { foodId: '2707824', name: 'Large flour tortilla', grams: 71, label: '1 tortilla' },

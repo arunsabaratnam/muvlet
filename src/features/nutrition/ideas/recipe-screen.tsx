@@ -17,9 +17,9 @@ import { useNutritionSettings } from '../settings-store';
 import { food, plateColors, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
-import { ideaSlot } from './pick';
 import { PlateArt } from './plate-art';
 import type { ReadyRecipe } from './recipe';
+import { useIdeaSlot } from './use-idea-slot';
 import { useRecipes } from './use-recipes';
 
 const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
@@ -150,7 +150,8 @@ function RecipeBody({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
 /** A recipe: how it's made, its numbers per serving, and Log for the meal it was picked for. */
 export default function RecipeScreen() {
   const params = useLocalSearchParams<{ id: string; slot?: string }>();
-  const slot = isSlot(params.slot) ? params.slot : ideaSlot(new Date());
+  const nextMeal = useIdeaSlot();
+  const slot = isSlot(params.slot) ? params.slot : nextMeal;
   const { recipes, status } = useRecipes();
 
   if (status === 'loading') return <SafeAreaView edges={['top']} style={food.screen} />;

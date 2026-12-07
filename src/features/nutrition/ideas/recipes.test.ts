@@ -74,6 +74,18 @@ test('vegan recipes contain no dairy or eggs', async () => {
   }
 });
 
+test('meat and fish are weighed as the steps use them: raw foods, or named cooked or canned', async () => {
+  const { foods } = await readyAll();
+  for (const recipe of RECIPES) {
+    for (const { foodId, name } of recipe.ingredients) {
+      const { kind } = FOOD_TAGS[foodId];
+      if (kind !== 'meat' && kind !== 'fish') continue;
+      const ok = /\braw\b/i.test(foods.get(foodId)!.name) || /\b(cooked|canned)\b/i.test(name);
+      expect({ recipe: recipe.name, name, food: foods.get(foodId)!.name, ok }).toMatchObject({ ok: true });
+    }
+  }
+});
+
 test('every drawing parses', () => {
   for (const recipe of RECIPES) {
     expect({ name: recipe.name, parsed: parse(svgOf(recipe.art)) !== null }).toEqual({ name: recipe.name, parsed: true });

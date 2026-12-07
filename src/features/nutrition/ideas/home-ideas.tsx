@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { colors, fonts } from '@/constants/theme';
 
@@ -9,17 +10,44 @@ import { useNutritionSettings } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 
 import { IdeaCard } from './idea-card';
-import { homeIdeas, ideaSlot } from './pick';
+import { homeIdeas } from './pick';
+import { useIdeaSlot } from './use-idea-slot';
 import { useRecipes } from './use-recipes';
 
-/** Two ideas for the next meal under today's meals, with See all. Nothing when none fit. */
+/**
+ * Two ideas for the next meal under today's meals, with See all. When none fit (over for the
+ * day, or the person's diet leaves nothing), one quiet row still leads to Ideas and Quick protein.
+ */
 export function HomeIdeas({ entries }: { entries: LogEntry[] }) {
   const { settings, prefs } = useNutritionSettings();
   const { recipes, status } = useRecipes();
-  const slot = ideaSlot(new Date());
-  const ideas =
-    status === 'ready' ? homeIdeas(recipes, { slot, settings, prefs, eaten: dayTotals(entries) }) : null;
-  if (!ideas) return null;
+  const slot = useIdeaSlot();
+  if (status !== 'ready') return null;
+  const ideas = homeIdeas(recipes, { slot, settings, prefs, eaten: dayTotals(entries) });
+  const openIdeas = () => router.push({ pathname: '/food/ideas', params: { slot } });
+
+  if (!ideas) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={openIdeas}
+        style={({ pressed }) => [food.card, styles.more, pressed && styles.pressed]}>
+        <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.moreText}>
+          Ideas and quick protein
+        </Text>
+        <Svg width={18} height={18} viewBox="0 0 24 24">
+          <Path
+            d="M9 6l6 6-6 6"
+            fill="none"
+            stroke={colors.textMuted}
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </Pressable>
+    );
+  }
 
   return (
     <View style={styles.section}>
@@ -36,7 +64,7 @@ export function HomeIdeas({ entries }: { entries: LogEntry[] }) {
         </View>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/food/ideas', params: { slot } })}
+          onPress={openIdeas}
           style={styles.all}>
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.allText}>
             See all
@@ -88,5 +116,21 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
+  },
+  more: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 18,
+  },
+  pressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  moreText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 16,
+    color: colors.text,
   },
 });

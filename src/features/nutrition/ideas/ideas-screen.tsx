@@ -19,9 +19,10 @@ import { food, plateColors, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
 import { PROTEIN_TEXT, recipeMeta } from './idea-card';
-import { fitsPrefs, ideaSlot, ideasLine, rankIdeas } from './pick';
+import { fitsPrefs, ideasLine, rankIdeas } from './pick';
 import { PlateArt } from './plate-art';
 import type { ReadyRecipe } from './recipe';
+import { useIdeaSlot } from './use-idea-slot';
 import { useRecipes } from './use-recipes';
 
 /** "High protein" means at least this much in the recipe. */
@@ -61,7 +62,8 @@ function IdeaRow({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
 /** Ideas: recipes for a meal that suit the person, with filters, and quick protein to add now. */
 export default function IdeasScreen() {
   const params = useLocalSearchParams<{ slot?: string }>();
-  const slot = isSlot(params.slot) ? params.slot : ideaSlot(new Date());
+  const nextMeal = useIdeaSlot();
+  const slot = isSlot(params.slot) ? params.slot : nextMeal;
   const { settings, prefs } = useNutritionSettings();
   const today = useToday();
   const eaten = dayTotals(useDayLog(today).entries);

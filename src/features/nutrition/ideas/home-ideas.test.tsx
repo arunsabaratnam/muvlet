@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
@@ -82,6 +82,26 @@ test('over for the day in calories mode there are no ideas', async () => {
   expect(await screen.findByText('Big day')).toBeOnTheScreen();
   expect(screen.queryByTestId('idea-card')).toBeNull();
   expect(screen.queryByText(/^Filling/)).toBeNull();
+  // Quick protein and the other ideas are still a tap away.
+  await fireEvent.press(screen.getByRole('button', { name: 'Ideas and quick protein' }));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/food/ideas', params: { slot } });
+});
+
+test('the ideas follow the clock while Food stays open', async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 7, 8, 0));
+  try {
+    await renderFood(<FoodHome />, { foods: 'real' });
+    expect(await screen.findByText('Ideas for breakfast')).toBeOnTheScreen();
+    await act(async () => {
+      jest.advanceTimersByTime(3 * 60 * 60 * 1000);
+    });
+    expect(await screen.findByText('Ideas for lunch')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('See all'));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/food/ideas', params: { slot: 'lunch' } });
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('a vegan who avoids soy sees only vegan, soy-free ideas', async () => {

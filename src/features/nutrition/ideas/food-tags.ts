@@ -21,9 +21,10 @@ export type FoodTags = Record<string, FoodTag>;
 export const FOOD_TAGS: FoodTags = {
   // Meat
   '2705956': { kind: 'meat' }, // Chicken breast, roasted
-  '2706133': { kind: 'meat' }, // Turkey, ground
+  '171077': { kind: 'meat' }, // Chicken breast, raw
+  '171505': { kind: 'meat' }, // Turkey, Ground, raw
   // Fish
-  '175168': { kind: 'fish' }, // Salmon, cooked
+  '175167': { kind: 'fish' }, // Salmon, raw
   '2706311': { kind: 'fish' }, // Fish, tuna, canned
   '2706363': { kind: 'fish', contains: ['Shellfish'] }, // Shrimp, cooked
   // Vegetarian
