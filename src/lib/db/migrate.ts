@@ -62,6 +62,35 @@ export const MIGRATIONS: ((db: Db) => Promise<void>)[] = [
         deleted_at TEXT
       );
     `),
+  // 4: saved meals: a name, a photo, how many servings they make, and their ingredients.
+  (db) =>
+    db.execAsync(`
+      CREATE TABLE saved_meal (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        photo_uri TEXT,
+        makes REAL NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+      CREATE TABLE saved_meal_item (
+        id TEXT PRIMARY KEY NOT NULL,
+        meal_id TEXT NOT NULL REFERENCES saved_meal (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        food_id TEXT,
+        name TEXT NOT NULL,
+        grams REAL,
+        amount_label TEXT,
+        per100g TEXT,
+        calories REAL NOT NULL,
+        protein REAL NOT NULL,
+        carbs REAL NOT NULL,
+        fat REAL NOT NULL,
+        fruit_veg_grams REAL NOT NULL DEFAULT 0
+      );
+      CREATE INDEX saved_meal_item_meal ON saved_meal_item (meal_id, position);
+    `),
 ];
 
 /** Runs the migrations this database hasn't had yet, each with its version bump, or none. */
