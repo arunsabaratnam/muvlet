@@ -90,7 +90,7 @@ test('all of Food home grows with the text size, but only so far, in every mode'
   for (const showFirst of ['meals', 'protein', 'calories'] as const) {
     await renderFood(<FoodHome />, { seed: [oats], overrides: { showFirst, targets: { protein: 140 } } });
     await screen.findByText('Oats');
-    expect(uncappedText(['Search', 'Snap a meal'])).toEqual([]);
+    expect(uncappedText()).toEqual([]);
   }
 });
 
@@ -120,7 +120,7 @@ test('Food offers daily targets without height, weight and age, and Add opens Yo
     await renderFood(<FoodHome />, { answers });
     expect(await screen.findByText('Want daily targets?')).toBeOnTheScreen();
     expect(screen.getByText('Add your height, weight and age.')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add your details' }));
     expect(router.push).toHaveBeenCalledWith('/food/details');
   }
 });

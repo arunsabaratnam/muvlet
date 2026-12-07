@@ -3,6 +3,9 @@
  * Light theme only for now (app.json sets userInterfaceStyle: "light").
  */
 
+/** How far text may grow with the phone's text size, so layouts still fit. */
+export const MAX_TEXT_GROWTH = 1.4;
+
 export const colors = {
   primary: '#3F6DF3',
   primaryPressed: '#2E55C9',

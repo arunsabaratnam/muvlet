@@ -28,7 +28,11 @@ export function chartLabel(week: Week) {
     if (d.value === null) return `${label} no foods logged`;
     return `${label} ${amount(d.value, week)}${d.isToday ? ' so far' : ''}`;
   });
-  return `${name} each day${goal}: ${days.join(', ')}`;
+  const hit = week.days.filter((d) => d.hit).map((d) => d.label);
+  const hits = hit.length
+    ? ` Protein hit on ${hit.length === 1 ? hit[0] : `${hit.slice(0, -1).join(', ')} and ${hit.at(-1)}`}.`
+    : '';
+  return `${name} each day${goal}: ${days.join(', ')}.${hits}`;
 }
 
 /** The last 7 days as bars against the daily target, with a protein dot under each day that hit it. */

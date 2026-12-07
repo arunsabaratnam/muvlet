@@ -103,6 +103,8 @@ function RecipeBody({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
             {recipe.ingredients.map((ingredient, i) => (
               <View
                 key={`${ingredient.foodId}-${i}`}
+                accessible
+                accessibilityLabel={`${ingredient.name}, ${ingredient.label}`}
                 style={[styles.ingredient, i < recipe.ingredients.length - 1 && styles.divider]}>
                 <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.ingredientName}>
                   {ingredient.name}

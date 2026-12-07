@@ -81,7 +81,6 @@ export default function DetailsScreen() {
             Calculate calories as
           </Text>
           <ChoiceGroup<Sex>
-            label="Calculate calories as"
             options={['Male', 'Female']}
             value={details.sex}
             onChange={(sex) => setDetails({ ...details, sex })}
@@ -123,14 +122,12 @@ export default function DetailsScreen() {
             <View style={styles.units}>
               {sheet.picker === 'height' ? (
                 <ChoiceGroup
-                  label="Height units"
                   options={['ft', 'cm'] as const}
                   value={details.heightUnits}
                   onChange={(heightUnits) => setDetails({ ...details, heightUnits })}
                 />
               ) : (
                 <ChoiceGroup
-                  label="Weight units"
                   options={['lb', 'kg'] as const}
                   value={details.weightUnits}
                   onChange={(weightUnits) => setDetails({ ...details, weightUnits })}

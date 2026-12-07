@@ -109,5 +109,5 @@ test('opened from Search, it has a back button rather than a close', async () =>
 test('Quick add grows with the text size, but only so far', async () => {
   await renderFood(<QuickAddScreen />);
   await screen.findByText('Quick add');
-  expect(uncappedText([addLabel()])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
 });

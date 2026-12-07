@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
@@ -108,7 +108,7 @@ test('all of Your details grows with the text size, but only so far', async () =
   await renderFood(<DetailsScreen />, { answers: skipped });
   await screen.findByText('Your details');
   // Save is the app-wide button, sized for the whole app.
-  expect(uncappedText(['Save'])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
 });
 
 test('details saved after a failed startup read keep the goal and the rest of onboarding', async () => {
@@ -127,4 +127,15 @@ test('details saved after a failed startup read keep the goal and the rest of on
     aboutDone: true,
     skippedAbout: false,
   });
+});
+
+test("the wheel sheet's text grows only so far too", async () => {
+  await renderFood(<DetailsScreen />, { answers: skipped });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Height, 5′ 9″' }));
+  expect(screen.getByText('Your height')).toBeOnTheScreen();
+  // The wheel fills in the rest of its rows on the next frame.
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  expect(uncappedText()).toEqual([]);
 });

@@ -198,6 +198,8 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Fewer servings"
+              accessibilityState={{ disabled: makes <= 1 }}
+              disabled={makes <= 1}
               onPress={() => setMakes(stepMakes(makes, -1))}
               style={styles.step}>
               <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -210,6 +212,8 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="More servings"
+              accessibilityState={{ disabled: makes >= 50 }}
+              disabled={makes >= 50}
               onPress={() => setMakes(stepMakes(makes, 1))}
               style={styles.step}>
               <PlusIcon color={colors.text} />

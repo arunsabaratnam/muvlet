@@ -117,7 +117,7 @@ test('the When pill is a full-size touch target', async () => {
 test('the logged meal grows with the text size, but only so far', async () => {
   await openBowl();
   await screen.findByText('In this meal');
-  expect(uncappedText(['Log again', 'Save changes'])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
 });
 
 test('Add item opens Search for this meal', async () => {

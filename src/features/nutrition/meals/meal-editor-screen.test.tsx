@@ -198,3 +198,15 @@ test('leaving after a failed log keeps the saved meal its photo', async () => {
   expect(photoFile('m1.jpg').exists).toBe(true);
   expect((await listSavedMeals(base))[0].photoUri).toBe('m1.jpg');
 });
+
+test('the Makes steppers say when they can go no further', async () => {
+  await openNew();
+  expect(screen.getByRole('button', { name: 'Fewer servings' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'More servings' })).toBeEnabled();
+  const db = await foodDb();
+  const big = await saveSavedMeal(db, { ...chili, makes: 50 });
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: big.id });
+  await renderFood(<MealEditorScreen />, { db });
+  expect(await screen.findByRole('button', { name: 'More servings' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Fewer servings' })).toBeEnabled();
+});

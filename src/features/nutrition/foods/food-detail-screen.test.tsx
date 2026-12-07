@@ -145,7 +145,7 @@ test('an unknown food says so', async () => {
 test('the food page grows with the text size, but only so far', async () => {
   await renderFood(<FoodDetailScreen />);
   await screen.findByText('Banana');
-  expect(uncappedText([addLabel()])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
 });
 
 test('adding to the photo meal puts the food in it and goes back to it', async () => {

@@ -148,7 +148,6 @@ export default function GoalScreen() {
         {preview.isMinor ? null : (
           <Section title="Show first">
             <ChoiceGroup
-              label="Show first"
               options={SHOW_FIRST}
               value={NAME_OF[preview.mode]}
               onChange={(name) => setShowFirst(MODE_OF[name])}

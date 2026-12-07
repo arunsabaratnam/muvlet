@@ -134,6 +134,6 @@ test('ideas grow with the text size, but only so far, in every mode', async () =
   for (const showFirst of ['meals', 'protein', 'calories'] as const) {
     await renderFood(<FoodHome />, { foods: 'real', overrides: { showFirst } });
     await screen.findAllByTestId('idea-card');
-    expect(uncappedText(['Search', 'Snap a meal'])).toEqual([]);
+    expect(uncappedText()).toEqual([]);
   }
 });
