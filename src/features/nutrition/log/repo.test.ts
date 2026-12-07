@@ -12,6 +12,7 @@ import {
   saveEntry,
   softDelete,
 } from './repo';
+import { entryTotals } from './totals';
 import type { NewEntry, NewItem } from './types';
 
 async function freshDb() {
@@ -135,4 +136,13 @@ test('addItem appends the item last and leaves the others alone', async () => {
   const read = await getEntry(db, added.id);
   expect(read?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice', 'Broccoli']);
   expect(read?.items[2]).toMatchObject({ foodId: '1003', grams: 100, fruitVegGrams: 100 });
+});
+
+test('a food added to a part-eaten meal counts in full, as it was eaten', async () => {
+  const db = await freshDb();
+  const added = await addEntry(db, meal({ portion: 0.5 }));
+  await addItem(db, added.id, food('Banana', 122));
+  const read = await getEntry(db, added.id);
+  expect(read?.items[2].extra).toBe(true);
+  expect(entryTotals(read!).calories).toBeCloseTo((210 + 260) * 0.5 + 122);
 });

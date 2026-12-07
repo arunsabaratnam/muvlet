@@ -171,19 +171,22 @@ export async function saveEntry(db: Db, entry: LogEntry) {
   });
 }
 
-/** Hides an entry; `restore` brings it back (Undo). */
-/** Adds one item to the end of a logged meal. */
+/**
+ * Adds one food to the end of a logged meal, counted as eaten: it isn't scaled by the meal's
+ * portion or servings, so a banana added to a half-eaten bowl counts as a whole banana.
+ */
 export async function addItem(db: Db, entryId: string, item: NewItem) {
   await db.withTransactionAsync(async () => {
     const last = await db.getFirstAsync<{ position: number | null }>(
       'SELECT MAX(position) AS position FROM log_item WHERE entry_id = ?',
       entryId,
     );
-    await insertItems(db, entryId, [item], (last?.position ?? -1) + 1);
+    await insertItems(db, entryId, [{ ...item, extra: true }], (last?.position ?? -1) + 1);
     await db.runAsync('UPDATE log_entry SET updated_at = ? WHERE id = ?', now(), entryId);
   });
 }
 
+/** Hides an entry; `restore` brings it back (Undo). */
 export async function softDelete(db: Db, id: string) {
   await db.runAsync('UPDATE log_entry SET deleted_at = ? WHERE id = ?', now(), id);
 }
