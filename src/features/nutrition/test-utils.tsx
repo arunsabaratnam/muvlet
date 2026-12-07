@@ -17,6 +17,7 @@ import { writeFoodsDb, type FoodRecord } from '../../../scripts/foods/build';
 import { FoodsContext } from './foods/context';
 import { FIXTURE_FOODS } from './foods/fixtures';
 import { addEntry } from './log/repo';
+import { MealDraftProvider } from './photos/meal-draft';
 import { FoodLogProvider } from './log/store';
 import type { NewEntry, NewItem } from './log/types';
 import { OVERRIDES_KEY, type Overrides } from './settings';
@@ -61,7 +62,9 @@ export async function renderFood(ui: ReactElement, { db: given, foods, ...setup 
     <DbContext value={serialized(db)}>
       <NutritionSettingsProvider>
         <FoodLogProvider>
-          <FoodsContext value={foods === 'unavailable' ? null : foodsDb(foods)}>{ui}</FoodsContext>
+          <FoodsContext value={foods === 'unavailable' ? null : foodsDb(foods)}>
+            <MealDraftProvider>{ui}</MealDraftProvider>
+          </FoodsContext>
         </FoodLogProvider>
       </NutritionSettingsProvider>
     </DbContext>,

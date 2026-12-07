@@ -1,9 +1,11 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
+import { Text } from 'react-native';
 
 import { addDays, slotFor, SLOT_LABELS, today } from '../log/dates';
 import { getDay, getEntry } from '../log/repo';
+import { useMealDraft } from '../photos/meal-draft';
 import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import FoodDetailScreen from './food-detail-screen';
@@ -14,6 +16,7 @@ jest.mock('expo-router', () => ({
     back: jest.fn(),
     replace: jest.fn(),
     dismissTo: jest.fn(),
+    dismiss: jest.fn(),
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
@@ -27,6 +30,12 @@ jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual('react-native-reanimated/mock'),
   useReducedMotion: () => true,
 }));
+
+/** Shows what the photo meal's draft holds. */
+function DraftProbe() {
+  const { items } = useMealDraft();
+  return <Text>{items.length ? `draft: ${items.map((i) => i.name).join(', ')}` : 'draft: empty'}</Text>;
+}
 
 const addLabel = () => `Add to ${SLOT_LABELS[slotFor(new Date())].toLowerCase()}`;
 const open = (params: Record<string, string>) =>
@@ -137,4 +146,17 @@ test('the food page grows with the text size, but only so far', async () => {
   await renderFood(<FoodDetailScreen />);
   await screen.findByText('Banana');
   expect(uncappedText([addLabel()])).toEqual([]);
+});
+
+test('adding to the photo meal puts the food in it and goes back to it', async () => {
+  open({ id: '1004', addTo: 'draft' });
+  await renderFood(
+    <>
+      <FoodDetailScreen />
+      <DraftProbe />
+    </>,
+  );
+  await fireEvent.press(await screen.findByRole('button', { name: 'Add to meal' }));
+  expect(screen.getByText('draft: Banana')).toBeOnTheScreen();
+  expect(router.dismiss).toHaveBeenCalledWith(2);
 });

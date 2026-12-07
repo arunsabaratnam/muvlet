@@ -19,6 +19,8 @@ import { recentEntries } from '../log/repo';
 import { useFoodLog } from '../log/store';
 import { entryTotals } from '../log/totals';
 import type { LogEntry } from '../log/types';
+import { useOptionalMealDraft } from '../photos/meal-draft';
+import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
@@ -54,12 +56,15 @@ function singleFood(entry: LogEntry) {
 
 /**
  * Find something to log: recent meals, foods from the database, and Quick add for anything
- * else. With `addTo`, it finds a food to add to that logged meal instead.
+ * else. With `addTo`, it finds a food to add to that logged meal instead ('draft': the photo
+ * meal being put together).
  */
 export default function SearchScreen() {
   const { day, addTo } = useLocalSearchParams<{ day?: string; addTo?: string }>();
   const log = useFoodLog();
+  const draft = useOptionalMealDraft();
   const recent = useRecent();
+  const [snapping, setSnapping] = useState(false);
   const [query, setQuery] = useState('');
   const typed = query.trim();
   const { hits, status } = useFoodSearch(typed);
@@ -84,6 +89,7 @@ export default function SearchScreen() {
   const addFood = (hit: FoodHit) =>
     save(() => {
       const item = foodItem(hit, hit.portion.grams, hit.portion.label);
+      if (addTo === 'draft') return Promise.resolve(draft?.add(item));
       return addTo ? log.addItem(addTo, item) : log.add(entryOf(whenNow(day), item));
     });
 
@@ -209,7 +215,16 @@ export default function SearchScreen() {
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.noMatchText}>
               {`No match for “${typed}”`}
             </Text>
-            {addTo ? null : <Button title={`Quick add “${typed}”`} onPress={quickAdd} />}
+            {addTo ? null : (
+              <>
+                <Button title={`Quick add “${typed}”`} onPress={quickAdd} />
+                <Pressable accessibilityRole="button" onPress={() => setSnapping(true)} style={styles.snap}>
+                  <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>
+                    Snap it instead
+                  </Text>
+                </Pressable>
+              </>
+            )}
           </View>
         ) : null}
 
@@ -219,6 +234,18 @@ export default function SearchScreen() {
           </Text>
         ) : null}
       </ScrollView>
+      <PhotoSourceSheet
+        visible={snapping}
+        title="Snap a meal"
+        onClose={() => setSnapping(false)}
+        onPicked={(photo) => {
+          setSnapping(false);
+          router.push({
+            pathname: '/log/photo-meal',
+            params: day ? { photo, name: typed, day } : { photo, name: typed },
+          });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -281,6 +308,12 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: 16,
     paddingTop: 24,
+  },
+  snap: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: -6,
   },
   noMatchText: {
     textAlign: 'center',

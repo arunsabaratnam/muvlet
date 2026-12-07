@@ -1,8 +1,12 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+import { Text } from 'react-native';
 
 import { addDays, today } from '../log/dates';
 import { getDay, getEntry } from '../log/repo';
+import { useMealDraft } from '../photos/meal-draft';
+import { pickPhoto } from '../photos/photos';
 import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import SearchScreen from './search-screen';
@@ -11,6 +15,23 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
+
+jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+/** Shows what the photo meal's draft holds. */
+function DraftProbe() {
+  const { items } = useMealDraft();
+  return <Text>{items.length ? `draft: ${items.map((i) => i.name).join(', ')}` : 'draft: empty'}</Text>;
+}
 
 const yesterday = addDays(today(), -1);
 const seed = [
@@ -137,5 +158,31 @@ test('a recent meal of one database food opens its page at the amount logged', a
   expect(router.push).toHaveBeenCalledWith({
     pathname: '/log/food/[id]',
     params: { id: '1004', grams: '63' },
+  });
+});
+
+test('adding to a photo meal puts the food in its draft and goes back to it', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ addTo: 'draft' });
+  await renderFood(
+    <>
+      <SearchScreen />
+      <DraftProbe />
+    </>,
+  );
+  await type('banana');
+  await fireEvent.press(await screen.findByLabelText('Add Banana'));
+  expect(screen.getByText('draft: Banana')).toBeOnTheScreen();
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('Snap it instead names the meal with the words typed', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'p.jpg' });
+  await renderFood(<SearchScreen />);
+  await type('pad thai');
+  await fireEvent.press(await screen.findByText('Snap it instead'));
+  await fireEvent.press(screen.getByText('Choose from photos'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/log/photo-meal',
+    params: { photo: 'p.jpg', name: 'pad thai' },
   });
 });
