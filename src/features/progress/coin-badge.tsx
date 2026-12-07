@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
-import { badgeColors, colors, levelColors } from '@/constants/theme';
+import { badgeColors, coachColors, colors, levelColors } from '@/constants/theme';
 
 import type { Badge } from './badges';
 import { coinFrame, timingSteps } from './coin';
@@ -75,14 +75,15 @@ function track(values: number[], times: number[], easings?: Ease[]) {
   return withDelay(START, withSequence(...steps));
 }
 
-// Stars fly out from the centre on landing.
+// Stars fly out from the centre on landing. They end over the halo, which is gold for a gold
+// badge, so none of them are gold.
 const BURST = [
-  { dx: -92, dy: -70, color: badgeColors.gold.face },
-  { dx: -30, dy: -112, color: levelColors.fill },
-  { dx: 48, dy: -104, color: badgeColors.gold.face },
-  { dx: 100, dy: -46, color: colors.primary },
-  { dx: 96, dy: 40, color: badgeColors.gold.face },
-  { dx: -100, dy: 30, color: levelColors.fill },
+  { dx: -92, dy: -70, color: levelColors.fill },
+  { dx: -30, dy: -112, color: colors.primary },
+  { dx: 48, dy: -104, color: coachColors.sage.ink },
+  { dx: 100, dy: -46, color: levelColors.fill },
+  { dx: 96, dy: 40, color: colors.primary },
+  { dx: -100, dy: 30, color: coachColors.sage.ink },
 ];
 
 const BURST_EASE = bezier(0.22, 1, 0.36, 1);

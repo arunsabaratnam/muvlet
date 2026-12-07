@@ -12,10 +12,11 @@ jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual('react-native-reanimated/mock'),
   useReducedMotion: () => true,
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
+// An iPhone 17 Pro's notch and home indicator.
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context/jest/mock').default,
+  useSafeAreaInsets: () => ({ top: 62, bottom: 34, left: 0, right: 0 }),
+}));
 
 const openFor = (id: string) => jest.mocked(useLocalSearchParams).mockReturnValue({ id });
 
@@ -61,4 +62,12 @@ test('never celebrates a badge that is not earned yet', async () => {
 
   expect(router.back).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('NEW BADGE')).not.toBeOnTheScreen();
+});
+
+test('keeps clear of the notch and the home indicator', async () => {
+  openFor('4-weeks');
+  await render(<BadgeMomentScreen />);
+
+  // A full-screen modal doesn't get safe-area padding on its own, so the screen applies it.
+  expect(screen.getByTestId('badge-moment')).toHaveStyle({ paddingTop: 62, paddingBottom: 34 });
 });

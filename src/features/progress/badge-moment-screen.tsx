@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import { badgeColors, colors, fonts, levelColors } from '@/constants/theme';
@@ -55,8 +55,13 @@ export default function BadgeMomentScreen() {
 }
 
 function Moment({ badge }: { badge: Badge }) {
+  // A full-screen modal gets no safe-area padding of its own (SafeAreaView measured 0 here),
+  // so take the app's insets and keep clear of the notch and the home indicator.
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+    <View
+      testID="badge-moment"
+      style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       {/* Scrolls only when large text makes the words too tall; Continue stays on screen. */}
       <ScrollView
         style={styles.scroll}
@@ -90,12 +95,14 @@ function Moment({ badge }: { badge: Badge }) {
       <Animated.View entering={rise(2050, 320)} style={styles.actions}>
         <Button title="Continue" onPress={leave} />
       </Animated.View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const STAGE = 240;
 const COIN = 168;
+/** Space kept above the stage: the coin hops 120pt from 36pt inside it. */
+const HOP_ROOM = 100;
 
 const styles = StyleSheet.create({
   screen: {
@@ -107,14 +114,16 @@ const styles = StyleSheet.create({
   scroll: {
     overflow: 'visible',
   },
+  // The badge and its words sit in the middle, with room above for the coin's 120pt hop.
   body: {
+    flexGrow: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingBottom: 24,
+    paddingVertical: HOP_ROOM,
   },
   stage: {
     width: STAGE,
     height: STAGE,
-    marginTop: 110,
   },
   halo: {
     ...StyleSheet.absoluteFill,
