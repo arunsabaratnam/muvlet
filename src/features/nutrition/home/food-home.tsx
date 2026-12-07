@@ -5,15 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Button } from '@/components/ui/button';
-import { colors, fonts } from '@/constants/theme';
+import { colors } from '@/constants/theme';
 
 import { addDays, useToday } from '../log/dates';
 import { useDayLog } from '../log/store';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { food, TEXT_GROWTH } from '../styles';
 
+import { DayMeals } from './day-meals';
 import { DaySwitcher } from './day-switcher';
-import { MealRow } from './meal-row';
 import { SummaryCard } from './summary-card';
 import { UndoToast } from './undo-toast';
 
@@ -50,16 +50,6 @@ function ClockIcon() {
   );
 }
 
-function EmptyPlate() {
-  return (
-    <Svg width={72} height={72} viewBox="0 0 100 100">
-      <Circle cx={50} cy={50} r={48} fill="#F4EFE6" />
-      <Circle cx={50} cy={50} r={34} fill={colors.surface} stroke="#E3DACB" strokeWidth={2} />
-      <Circle cx={50} cy={50} r={24} fill="none" stroke="#EEE7DA" strokeWidth={2} />
-    </Svg>
-  );
-}
-
 /** The Food tab: how the day stands, ways to log, and the day's meals. */
 export default function FoodHome() {
   const today = useToday();
@@ -67,7 +57,7 @@ export default function FoodHome() {
   const [back, setBack] = useState(0);
   const [snapping, setSnapping] = useState(false);
   const day = addDays(today, -back);
-  const { entries, loading, error, retry } = useDayLog(day);
+  const dayLog = useDayLog(day);
 
   return (
     <SafeAreaView edges={['top']} style={food.screen}>
@@ -93,7 +83,7 @@ export default function FoodHome() {
           </Pressable>
         </View>
 
-        <SummaryCard day={day} today={today} entries={entries} />
+        <SummaryCard day={day} today={today} entries={dayLog.entries} />
 
         <View style={styles.actions}>
           <View style={styles.snap}>
@@ -110,35 +100,11 @@ export default function FoodHome() {
           />
         </View>
 
-        <View style={styles.section}>
-          <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityRole="header" style={food.heading}>
-            {back === 0 ? 'Today' : 'Meals'}
-          </Text>
-          {error ? (
-            <View style={[food.card, styles.empty]}>
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.emptyText}>Couldn&apos;t load your meals</Text>
-              <Button title="Try again" variant="secondary" onPress={retry} />
-            </View>
-          ) : loading && !entries.length ? null : entries.length ? (
-            <View style={[food.card, styles.list]}>
-              {entries.map((entry, i) => (
-                <MealRow
-                  key={entry.id}
-                  entry={entry}
-                  last={i === entries.length - 1}
-                  onPress={() => router.push(`/food/meal/${entry.id}`)}
-                />
-              ))}
-            </View>
-          ) : (
-            <View style={[food.card, styles.empty]}>
-              <EmptyPlate />
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.emptyText}>
-                {back === 0 ? 'No meals yet today' : 'No meals this day'}
-              </Text>
-            </View>
-          )}
-        </View>
+        <DayMeals
+          log={dayLog}
+          heading={back === 0 ? 'Today' : 'Meals'}
+          empty={back === 0 ? 'No meals yet today' : 'No meals this day'}
+        />
       </ScrollView>
       <UndoToast />
       <PhotoSourceSheet
@@ -179,22 +145,5 @@ const styles = StyleSheet.create({
   },
   snap: {
     flex: 1,
-  },
-  section: {
-    gap: 12,
-  },
-  list: {
-    overflow: 'hidden',
-  },
-  empty: {
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 26,
-    paddingHorizontal: 20,
-  },
-  emptyText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    color: colors.textMuted,
   },
 });
