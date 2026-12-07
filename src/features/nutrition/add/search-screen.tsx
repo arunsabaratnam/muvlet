@@ -10,6 +10,7 @@ import { useDb } from '@/lib/db/context';
 
 import { customItem, searchCustomFoods, type CustomFood } from '../custom/custom-foods';
 import { useFoodSearch } from '../foods/hooks';
+import { entryForSavedMeal, listSavedMeals, perServing, type SavedMeal } from '../meals/saved-meals';
 import { foodItem } from '../foods/portions';
 import type { FoodHit } from '../foods/types';
 import { MealThumb } from '../home/meal-row';
@@ -65,6 +66,22 @@ function useRecent() {
   return recent;
 }
 
+/** Saved meals whose names hold what's typed (all of them, newest first, with nothing typed). */
+function useSavedMeals(typed: string) {
+  const db = useDb();
+  const [found, setFound] = useState<SavedMeal[]>([]);
+  useEffect(() => {
+    let live = true;
+    listSavedMeals(db, typed)
+      .then((meals) => live && setFound(meals))
+      .catch(() => live && setFound([]));
+    return () => {
+      live = false;
+    };
+  }, [db, typed]);
+  return found;
+}
+
 /** Saved foods whose names hold what's typed. */
 function useCustomFoods(typed: string) {
   const db = useDb();
@@ -109,10 +126,12 @@ export default function SearchScreen() {
   const typed = query.trim();
   const { hits, status } = useFoodSearch(typed);
   const yours = useCustomFoods(typed);
+  const savedMeals = useSavedMeals(typed);
+  const meals = addTo ? [] : savedMeals;
   const matching = addTo
     ? []
     : recent.filter((entry) => entry.name.toLowerCase().includes(typed.toLowerCase()));
-  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length && !yours.length;
+  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length && !yours.length && !meals.length;
 
   const { busy, run } = useBusy();
   // Saves once however fast it's tapped, says so if it fails, and closes logging if it worked.
@@ -135,6 +154,7 @@ export default function SearchScreen() {
     });
   const addFood = (hit: FoodHit) => addItem(foodItem(hit, hit.portion.grams, hit.portion.label));
   const addSaved = (food: CustomFood) => addItem(customItem(food, 1, food.id));
+  const logMeal = (meal: SavedMeal) => save(() => log.add(entryForSavedMeal(meal, 1, whenNow(day))));
 
   const openFood = (id: string, grams?: number) =>
     router.push({
@@ -248,6 +268,47 @@ export default function SearchScreen() {
             </View>
           </View>
         ) : null}
+
+        {addTo || (typed && !meals.length) ? null : (
+          <View style={styles.section}>
+            <View style={styles.sectionTop}>
+              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
+                Your meals
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="New meal"
+                onPress={() => router.push({ pathname: '/log/new-meal', params: day ? { day } : {} })}
+                style={styles.newMeal}>
+                <PlusIcon />
+                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>
+                  New
+                </Text>
+              </Pressable>
+            </View>
+            {meals.length ? (
+              <View style={[food.card, styles.list]}>
+                {meals.map((meal, i) => (
+                  <FoodRow
+                    key={meal.id}
+                    name={meal.name}
+                    amountLabel="1 serving"
+                    nutrients={perServing(meal)}
+                    last={i === meals.length - 1}
+                    busy={busy}
+                    onOpen={() =>
+                      router.push({
+                        pathname: '/log/saved-meal/[id]',
+                        params: day ? { id: meal.id, day } : { id: meal.id },
+                      })
+                    }
+                    onAdd={() => logMeal(meal)}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        )}
 
         {yours.length ? (
           <View style={styles.section}>
@@ -393,6 +454,18 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: 10,
+  },
+  sectionTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: -12,
+  },
+  newMeal: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   sectionLabel: {
     fontFamily: fonts.bodyBold,
