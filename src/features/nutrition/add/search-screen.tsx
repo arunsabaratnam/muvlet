@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -69,7 +69,11 @@ function useRecent() {
 /** Saved meals whose names hold what's typed (all of them, newest first, with nothing typed). */
 function useSavedMeals(typed: string) {
   const db = useDb();
+  const navigation = useNavigation();
   const [found, setFound] = useState<SavedMeal[]>([]);
+  const [reads, setReads] = useState(0);
+  // Read again when Search comes back into view: a meal may have been edited meanwhile.
+  useEffect(() => navigation.addListener('focus', () => setReads((n) => n + 1)), [navigation]);
   useEffect(() => {
     let live = true;
     listSavedMeals(db, typed)
@@ -78,7 +82,7 @@ function useSavedMeals(typed: string) {
     return () => {
       live = false;
     };
-  }, [db, typed]);
+  }, [db, typed, reads]);
   return found;
 }
 

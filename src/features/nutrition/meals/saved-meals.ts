@@ -171,6 +171,31 @@ export function entryForSavedMeal(
   };
 }
 
+/**
+ * A logged meal kept as a saved meal of one serving: what was eaten, so foods are scaled by the
+ * meal's portion and extras count as logged.
+ */
+export function mealFromLog(entry: {
+  name: string;
+  photoUri: string | null;
+  portion: number;
+  items: NewItem[];
+}): Omit<SavedMeal, 'id'> {
+  const scale = (item: NewItem, by: number): NewItem => ({
+    ...item,
+    grams: item.grams === null ? null : item.grams * by,
+    nutrients: divide(item.nutrients, 1 / by),
+    fruitVegGrams: item.fruitVegGrams * by,
+    extra: false,
+  });
+  return {
+    name: entry.name,
+    photoUri: entry.photoUri,
+    makes: 1,
+    items: entry.items.map((item) => scale(item, item.extra ? 1 : entry.portion)),
+  };
+}
+
 /** One whole serving more or fewer, from 1 to 50. */
 export function stepMakes(n: number, direction: 1 | -1): number {
   return Math.min(Math.max(Math.round(n) + direction, 1), MOST_SERVINGS);

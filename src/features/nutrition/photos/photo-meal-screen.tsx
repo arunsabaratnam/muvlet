@@ -16,7 +16,7 @@ import { MealItems } from '../meal/meal-items';
 import { MealTotals } from '../meal/meal-totals';
 import { PortionSwitch } from '../meal/portion-switch';
 import { WhenSheet, type When } from '../meal/when-sheet';
-import { saveSavedMeal } from '../meals/saved-meals';
+import { mealFromLog, saveSavedMeal } from '../meals/saved-meals';
 import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
@@ -73,8 +73,8 @@ export default function PhotoMealScreen() {
       const items = draft.items.map(({ id: _id, entryId: _entryId, ...item }) => item);
       const label = name.trim() || SLOT_LABELS[when.slot];
       try {
-        // Kept to log again from Your meals: the whole plate, as one serving.
-        if (saveToMeals) await saveSavedMeal(db, { name: label, photoUri: photo, makes: 1, items });
+        // Kept to log again from Your meals: what was eaten, as one serving.
+        if (saveToMeals) await saveSavedMeal(db, mealFromLog({ name: label, photoUri: photo, portion, items }));
         await log.add({
           ...when,
           name: label,

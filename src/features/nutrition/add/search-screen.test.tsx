@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 import { Text } from 'react-native';
@@ -16,7 +16,15 @@ import SearchScreen from './search-screen';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(() => ({})),
+  useNavigation: jest.fn(() => ({
+    addListener: (event: string, listener: () => void) => {
+      mockListeners[event] = listener;
+      return () => delete mockListeners[event];
+    },
+  })),
 }));
+
+const mockListeners: Record<string, () => void> = {};
 
 jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
 jest.mock(
@@ -314,4 +322,15 @@ test('Your meals stays out of the way when adding to a meal', async () => {
   await renderFood(<SearchScreen />, { db });
   await screen.findByLabelText('Search foods');
   expect(screen.queryByText('Your meals')).toBeNull();
+});
+
+test('a saved meal edited elsewhere shows its new numbers when Search comes back into view', async () => {
+  const db = await foodDb();
+  const meal = await saveSavedMeal(db, chiliMeal);
+  await renderFood(<SearchScreen />, { db });
+  await screen.findByText('My turkey chili');
+  await saveSavedMeal(db, { ...meal, name: 'Turkey chili', makes: 2 });
+  await act(async () => mockListeners.focus());
+  expect(await screen.findByText('Turkey chili')).toBeOnTheScreen();
+  expect(screen.getByText('1 serving · 940 kcal')).toBeOnTheScreen();
 });

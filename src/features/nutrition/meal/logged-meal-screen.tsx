@@ -17,7 +17,7 @@ import { clockLabel, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
 import { useEntry, useFoodLog } from '../log/store';
 import { entryTotals } from '../log/totals';
 import type { LogEntry } from '../log/types';
-import { saveSavedMeal } from '../meals/saved-meals';
+import { mealFromLog, saveSavedMeal } from '../meals/saved-meals';
 import { ServingsSheet } from '../meals/servings-sheet';
 import { photoSource } from '../photos/photos';
 import { useShowCalories } from '../settings-store';
@@ -102,16 +102,18 @@ export default function LoggedMealScreen() {
     });
   // A blank name keeps the one it had.
   const save = () => act(() => log.save({ ...entry, name: entry.name.trim() || stored.name }));
-  // Keeps the meal as made (all of it, makes 1) to log again from Your meals.
+  // Keeps what was eaten (one serving) to log again from Your meals.
   const saveToMeals = () =>
     run(async () => {
       try {
-        await saveSavedMeal(db, {
-          name: entry.name.trim() || stored.name,
-          photoUri: entry.photoUri,
-          makes: 1,
-          items: entry.items.map(({ id: _id, entryId: _entryId, ...item }) => ({ ...item, extra: false })),
-        });
+        await saveSavedMeal(
+          db,
+          mealFromLog({
+            ...entry,
+            name: entry.name.trim() || stored.name,
+            items: entry.items.map(({ id: _id, entryId: _entryId, ...item }) => item),
+          }),
+        );
         setSavedToMeals(true);
       } catch {
         Alert.alert("Couldn't save that", 'Check your phone has space, then try again.');

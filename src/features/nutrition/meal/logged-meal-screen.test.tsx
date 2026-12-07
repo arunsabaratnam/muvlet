@@ -6,7 +6,7 @@ import 'react-native-gesture-handler/jestSetup';
 import { today } from '../log/dates';
 import { addEntry, addItem, getDay, getEntry } from '../log/repo';
 import { entryTotals } from '../log/totals';
-import { entryForSavedMeal, listSavedMeals, saveSavedMeal } from '../meals/saved-meals';
+import { entryForSavedMeal, listSavedMeals, perServing, saveSavedMeal } from '../meals/saved-meals';
 import { useFoodLog } from '../log/store';
 import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
@@ -224,4 +224,12 @@ test('Save to my meals saves a logged meal for next time', async () => {
 test('a saved meal has nothing to save again', async () => {
   await openSavedMeal();
   expect(screen.queryByRole('button', { name: 'Save to my meals' })).toBeNull();
+});
+
+test('Save to my meals saves what was eaten: a half portion saves half', async () => {
+  const { db } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Half'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save to my meals' }));
+  const [saved] = await listSavedMeals(db);
+  expect(perServing(saved).calories).toBeCloseTo((210 + 260) / 2);
 });
