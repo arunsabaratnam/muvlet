@@ -16,4 +16,4 @@ export type Food = {
 };
 
 /** A search result: enough for a row, with the food's usual amount. */
-export type FoodHit = { id: string; name: string; per100g: Nutrients; portion: Portion };
+export type FoodHit = Pick<Food, 'id' | 'name' | 'per100g' | 'fruitVeg'> & { portion: Portion };

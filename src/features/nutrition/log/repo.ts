@@ -1,6 +1,6 @@
 import type { Db } from '@/lib/db/types';
 
-import type { LogEntry, LogItem, NewEntry, Nutrients, Slot } from './types';
+import type { LogEntry, LogItem, NewEntry, NewItem, Nutrients, Slot } from './types';
 
 type EntryRow = {
   id: string;
@@ -78,15 +78,20 @@ async function withItems(db: Db, rows: EntryRow[]): Promise<LogEntry[]> {
   }));
 }
 
-async function insertItems(db: Db, entryId: string, items: (Omit<LogItem, 'id' | 'entryId'> & { id?: string })[]) {
-  for (const [position, item] of items.entries()) {
+async function insertItems(
+  db: Db,
+  entryId: string,
+  items: (Omit<LogItem, 'id' | 'entryId'> & { id?: string })[],
+  start = 0,
+) {
+  for (const [index, item] of items.entries()) {
     await db.runAsync(
       `INSERT INTO log_item (id, entry_id, position, food_id, name, grams, amount_label, per100g,
         calories, protein, carbs, fat, fruit_veg_grams, extra)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       item.id ?? newId(),
       entryId,
-      position,
+      start + index,
       item.foodId,
       item.name,
       item.grams,
@@ -167,6 +172,18 @@ export async function saveEntry(db: Db, entry: LogEntry) {
 }
 
 /** Hides an entry; `restore` brings it back (Undo). */
+/** Adds one item to the end of a logged meal. */
+export async function addItem(db: Db, entryId: string, item: NewItem) {
+  await db.withTransactionAsync(async () => {
+    const last = await db.getFirstAsync<{ position: number | null }>(
+      'SELECT MAX(position) AS position FROM log_item WHERE entry_id = ?',
+      entryId,
+    );
+    await insertItems(db, entryId, [item], (last?.position ?? -1) + 1);
+    await db.runAsync('UPDATE log_entry SET updated_at = ? WHERE id = ?', now(), entryId);
+  });
+}
+
 export async function softDelete(db: Db, id: string) {
   await db.runAsync('UPDATE log_entry SET deleted_at = ? WHERE id = ?', now(), id);
 }

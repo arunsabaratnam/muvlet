@@ -57,6 +57,7 @@ test('each hit carries its usual amount', async () => {
     id: '1004',
     name: 'Banana',
     per100g: { calories: 97, protein: 0.7, carbs: 22.7, fat: 0.3 },
+    fruitVeg: true,
     portion: { label: '1 banana', grams: 126 },
   });
 });

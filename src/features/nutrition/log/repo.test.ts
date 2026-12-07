@@ -3,6 +3,7 @@ import { createTestDb } from '@/lib/db/test-db';
 
 import {
   addEntry,
+  addItem,
   dayCalories,
   getDay,
   getEntry,
@@ -125,4 +126,13 @@ test('recent entries are the latest distinct meals by name', async () => {
     'Oats 2026-12-07',
     'Chicken rice bowl 2026-12-06',
   ]);
+});
+
+test('addItem appends the item last and leaves the others alone', async () => {
+  const db = await freshDb();
+  const added = await addEntry(db, meal());
+  await addItem(db, added.id, food('Broccoli', 35, { foodId: '1003', grams: 100, fruitVegGrams: 100 }));
+  const read = await getEntry(db, added.id);
+  expect(read?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice', 'Broccoli']);
+  expect(read?.items[2]).toMatchObject({ foodId: '1003', grams: 100, fruitVegGrams: 100 });
 });

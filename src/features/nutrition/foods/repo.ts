@@ -23,6 +23,7 @@ type FoodRow = {
   protein: number;
   carbs: number;
   fat: number;
+  fruit_veg: number;
   label: string;
   grams: number;
 };
@@ -41,7 +42,7 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
   const startsWith = `${list.join(' ')}%`;
   const raw = list.some((w) => RAW_WORDS.includes(w)) ? 1 : 0;
   const rows = await db.getAllAsync<FoodRow>(
-    `SELECT f.id, f.name, f.calories, f.protein, f.carbs, f.fat, p.label, p.grams
+    `SELECT f.id, f.name, f.calories, f.protein, f.carbs, f.fat, f.fruit_veg, p.label, p.grams
       FROM food_fts
       JOIN food f ON f.key = food_fts.rowid
       JOIN portion p ON p.food_id = f.id AND p.position = f.default_portion
@@ -69,6 +70,7 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
     id: row.id,
     name: row.name,
     per100g: { calories: row.calories, protein: row.protein, carbs: row.carbs, fat: row.fat },
+    fruitVeg: row.fruit_veg === 1,
     portion: { label: row.label, grams: row.grams },
   }));
 }
