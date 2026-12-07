@@ -74,27 +74,22 @@ function Coach({ coach }: { coach: CoachName }) {
                     </Svg>
                   </View>
                 ) : (
-                  <View
-                    style={[
-                      styles.number,
-                      isToday && { borderWidth: 3, borderColor: tint.ink },
-                    ]}>
-                    <Text style={[styles.numberText, isToday && { color: tint.text }]}>
-                      {index + 1}
-                    </Text>
+                  <View style={styles.number}>
+                    <Text style={styles.numberText}>{index + 1}</Text>
                   </View>
                 )}
                 <View style={styles.grow}>
-                  <Text style={[styles.title, isToday && styles.titleToday, wasRead && styles.titleRead]}>
-                    {read.title}
-                  </Text>
-                  <Text style={styles.minutes}>{readingMinutes(read)} min</Text>
+                  <Text style={[styles.title, isToday && styles.titleToday]}>{read.title}</Text>
+                  <View style={styles.subLine}>
+                    <Text style={styles.minutes}>{readingMinutes(read)} min</Text>
+                    {isToday ? (
+                      <Text
+                        style={[styles.todayPill, { backgroundColor: tint.wash, color: tint.text }]}>
+                        Today
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-                {isToday ? (
-                  <Text style={[styles.todayPill, { backgroundColor: tint.wash, color: tint.text }]}>
-                    Today
-                  </Text>
-                ) : null}
               </Press>
             );
           })}
@@ -187,8 +182,10 @@ const styles = StyleSheet.create({
   titleToday: {
     fontFamily: fonts.bodyExtraBold,
   },
-  titleRead: {
-    color: colors.textMuted,
+  subLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   minutes: {
     fontFamily: fonts.bodySemiBold,
@@ -196,11 +193,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   todayPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
     borderRadius: 999,
     overflow: 'hidden',
     fontFamily: fonts.bodyExtraBold,
-    fontSize: 12,
+    fontSize: 11.5,
   },
 });

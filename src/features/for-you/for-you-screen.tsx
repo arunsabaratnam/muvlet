@@ -75,9 +75,12 @@ function CoachRow({ coach }: { coach: CoachName }) {
   const area = COACH_AREAS[coach];
   const finished = done === total;
   const isToday = next && today.kind === 'read' && today.id === next && !today.done;
+  // Today's read is named in the card above, so its row just says so.
   const line = finished
     ? `All ${total} read`
-    : `${isToday ? 'Today' : nextIsNew ? 'New' : 'Next'}: ${READS[next!].title}`;
+    : isToday
+      ? "Today's read"
+      : `${nextIsNew ? 'New' : 'Next'}: ${READS[next!].title}`;
   const label = `${name}, ${area}, ${finished ? `all ${total} read` : `${done} of ${total} read`}${
     nextIsNew ? ', new read' : ''
   }`;
@@ -126,14 +129,17 @@ function CoachRow({ coach }: { coach: CoachName }) {
           <Text style={styles.count}>
             {done} of {total}
           </Text>
-          <View style={styles.track}>
-            <View
-              style={[
-                styles.fill,
-                { width: `${(done / total) * 100}%`, backgroundColor: coachColors[coach].ink },
-              ]}
-            />
-          </View>
+          {/* No bar until there's progress, so a new series doesn't look like homework. */}
+          {done ? (
+            <View testID="progress-bar" style={styles.track}>
+              <View
+                style={[
+                  styles.fill,
+                  { width: `${(done / total) * 100}%`, backgroundColor: coachColors[coach].ink },
+                ]}
+              />
+            </View>
+          ) : null}
         </View>
       )}
     </Press>

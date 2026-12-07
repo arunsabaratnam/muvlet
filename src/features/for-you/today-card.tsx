@@ -142,17 +142,16 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: colors.surfaceMuted,
   },
+  // Inside the picture's corner, the same size as the ticks on a coach's page.
   tick: {
     position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 30,
-    height: 30,
+    top: 8,
+    right: 8,
+    width: 28,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 15,
-    borderWidth: 3,
-    borderColor: colors.surface,
+    borderRadius: 14,
     backgroundColor: colors.success,
   },
   words: {
@@ -169,9 +168,9 @@ const styles = StyleSheet.create({
   titleLarge: {
     paddingHorizontal: 8,
     fontFamily: fonts.headingHeavy,
-    fontSize: 24,
-    lineHeight: 28,
-    letterSpacing: -0.3,
+    fontSize: 21,
+    lineHeight: 26,
+    letterSpacing: -0.2,
   },
   meta: {
     paddingHorizontal: 2,

@@ -24,7 +24,7 @@ afterEach(() => {
 
 test('saved reads, newest first, open where they were', async () => {
   await render(
-    <ForYouProvider initial={{ saved: ['sleep', 'protein'] }}>
+    <ForYouProvider initial={{ saved: ['sleep', 'protein'], read: { protein: '2026-12-01' } }}>
       <SavedScreen />
     </ForYouProvider>,
   );
@@ -32,6 +32,9 @@ test('saved reads, newest first, open where they were', async () => {
   expect(screen.getByText('Saved')).toBeOnTheScreen();
   expect(screen.getByText('Sleep and your training')).toBeOnTheScreen();
   expect(screen.getByText('Protein, in plain numbers')).toBeOnTheScreen();
+  // Read ones say so, the same as everywhere else.
+  expect(screen.getByText(/^Sage · \d min · Read$/)).toBeOnTheScreen();
+  expect(screen.getByText(/^Luna · \d min$/)).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByLabelText('Protein, in plain numbers'));
   expect(router.push).toHaveBeenCalledWith(readHref('protein', 'saved'));

@@ -47,7 +47,10 @@ test("today's read on top, then each coach's progress", async () => {
   expect(screen.getByLabelText('Axel, Form and setup, 0 of 3 read')).toBeOnTheScreen();
   expect(screen.getByLabelText('Luna, Rest and sleep, 0 of 4 read')).toBeOnTheScreen();
   expect(screen.getByLabelText('Sage, Food, 0 of 3 read')).toBeOnTheScreen();
-  expect(screen.getByText('Today: Your first session, step by step')).toBeOnTheScreen();
+  // The card above already names it, so the row just says so.
+  expect(screen.getByText("Today's read")).toBeOnTheScreen();
+  // No bar until there's progress.
+  expect(screen.queryAllByTestId('progress-bar')).toHaveLength(0);
   expect(screen.getByText('Next: How heavy should I start?')).toBeOnTheScreen();
   // Nothing else competes with today's read.
   expect(screen.queryByText('Up next')).not.toBeOnTheScreen();
@@ -83,7 +86,8 @@ test("a new read shows on its coach's row", async () => {
 
   expect(screen.getByLabelText('Sage, Food, 3 of 4 read, new read')).toBeOnTheScreen();
   expect(screen.getByText('New')).toBeOnTheScreen();
-  expect(screen.getByText('Today: Drinking enough water')).toBeOnTheScreen();
+  expect(screen.getByText("Today's read")).toBeOnTheScreen();
+  expect(screen.getAllByTestId('progress-bar')).toHaveLength(1);
 });
 
 test('the back link goes to Today', async () => {

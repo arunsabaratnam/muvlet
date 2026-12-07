@@ -14,7 +14,7 @@ import { readMeta } from './today-card';
 
 /** Reads saved from the bookmark on a read, newest first. Opened from For you. */
 export default function SavedScreen() {
-  const { saved } = useForYou();
+  const { saved, isRead } = useForYou();
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>
@@ -31,7 +31,7 @@ export default function SavedScreen() {
               <ReadRow
                 key={id}
                 read={READS[id]}
-                sub={readMeta(id)}
+                sub={readMeta(id, isRead(id))}
                 onPress={() => router.push(readHref(id, 'saved'))}
               />
             ))}

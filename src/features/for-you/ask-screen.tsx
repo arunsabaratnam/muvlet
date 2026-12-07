@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
 
 import { colors, fonts, stopColors } from '@/constants/theme';
 import { BackIcon } from '@/features/onboarding/icons';
@@ -166,16 +165,9 @@ function Reply({ id, question, tomorrow }: ReplyProps) {
         <Text style={styles.fromText}>From the read: {question.from}</Text>
       </Pressable>
       {tomorrow ? (
-        <View style={styles.tomorrow}>
-          <Svg width={22} height={22} viewBox="0 0 24 24">
-            <Rect x={4} y={5} width={16} height={15} rx={3} fill="none" stroke={colors.textSoft} strokeWidth={2} />
-            <Path d="M4 10h16M9 3v4M15 3v4" fill="none" stroke={colors.textSoft} strokeWidth={2} strokeLinecap="round" />
-          </Svg>
-          <View style={styles.tomorrowText}>
-            <Text style={styles.tomorrowLabel}>Tomorrow in For you:</Text>
-            <Text style={styles.tomorrowTitle}>{READS[tomorrow].title}</Text>
-          </View>
-        </View>
+        <Text style={styles.tomorrow}>
+          Tomorrow in For you: <Text style={styles.tomorrowTitle}>{READS[tomorrow].title}</Text>
+        </Text>
       ) : null}
     </View>
   );
@@ -307,28 +299,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textSoft,
   },
+  // A quiet line, not a box.
   tomorrow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  tomorrowText: {
-    flex: 1,
-    gap: 1,
-  },
-  tomorrowLabel: {
     fontFamily: fonts.bodySemiBold,
-    fontSize: 13.5,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textMuted,
   },
   tomorrowTitle: {
     fontFamily: fonts.bodyExtraBold,
-    fontSize: 15,
     color: colors.text,
   },
   stopTitle: {

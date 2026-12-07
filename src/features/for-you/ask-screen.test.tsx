@@ -148,8 +148,7 @@ test("a question can pick tomorrow's read", async () => {
   const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
 
   await ask(leads.question);
-  expect(screen.getByText('Tomorrow in For you:')).toBeOnTheScreen();
-  expect(screen.getByText('Your first session, step by step')).toBeOnTheScreen();
+  expect(screen.getByText('Tomorrow in For you: Your first session, step by step')).toBeOnTheScreen();
 });
 
 test('no pick for tomorrow once that read is read', async () => {
@@ -157,5 +156,5 @@ test('no pick for tomorrow once that read is read', async () => {
   const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
 
   await ask(leads.question);
-  expect(screen.queryByText('Tomorrow in For you:')).not.toBeOnTheScreen();
+  expect(screen.queryByText(/Tomorrow in For you/)).not.toBeOnTheScreen();
 });
