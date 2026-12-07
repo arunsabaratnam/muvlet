@@ -6,8 +6,8 @@ import { isReadId, type ReadId } from './reads';
 /** Where a read was opened from, so its back link says where it goes. */
 export type ReadFrom = 'today' | 'for-you' | 'all-reads';
 
-export function forYouHref(picks: ReadId[]): Href {
-  return { pathname: '/today/for-you', params: { picks: picks.join(',') } };
+export function forYouHref(): Href {
+  return '/today/for-you';
 }
 
 export const allReadsHref: Href = '/today/all-reads';

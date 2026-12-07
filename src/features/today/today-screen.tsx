@@ -16,7 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors, fonts } from '@/constants/theme';
-import { pickReads } from '@/features/for-you/pick';
+import { dayKey, dayStateOf } from '@/features/for-you/pick';
+import { useForYou } from '@/features/for-you/store';
 
 import { AskPill } from './ask-pill';
 import { CoachCard } from './coach-card';
@@ -92,6 +93,15 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
   const insets = useSafeAreaInsets();
   const minutes = now.getHours() * 60 + now.getMinutes();
   const day = useDay(start, minutes);
+
+  // For you picks today's read from the kind of day this is.
+  const { setDay } = useForYou();
+  const date = dayKey(now);
+  const state = dayStateOf(day.steps, day.paused);
+  const first = !!start.first;
+  useEffect(() => {
+    setDay({ date, state, first });
+  }, [setDay, date, state, first]);
   const { next, say } = day;
   const scrollRef = useAnimatedRef();
   const offset = useScrollOffset(scrollRef);
@@ -185,14 +195,9 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
               week={thisWeek(now, day.week, workout)}
             />
           </Animated.View>
-          {/* A first day keeps to the plan; reads come later. */}
-          {start.first ? null : (
-            <Animated.View entering={riseIn(3)} layout={MOVE}>
-              <ForYou
-                picks={pickReads({ steps: day.steps, week: day.week, paused: day.paused })}
-              />
-            </Animated.View>
-          )}
+          <Animated.View entering={riseIn(3)} layout={MOVE}>
+            <ForYou />
+          </Animated.View>
         </View>
       </Animated.ScrollView>
       <Animated.View
