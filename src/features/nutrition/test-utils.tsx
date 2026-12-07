@@ -38,6 +38,11 @@ export function foodsDb(foods: FoodRecord[] = FIXTURE_FOODS): Db {
   return wrapSqlite(sqlite);
 }
 
+/** The food database the app ships with, read-only. */
+export function shippedFoodsDb(): Db {
+  return wrapSqlite(new DatabaseSync('assets/foods/foods-fdc-2024.db', { readOnly: true }));
+}
+
 /** A fresh test database, set up as given, ready to hand to `wrapFood`. */
 export async function foodDb({ answers = { goal: 'Get stronger' }, overrides, seed = [] }: FoodSetup = {}) {
   const db = await createTestDb();
@@ -50,8 +55,11 @@ export async function foodDb({ answers = { goal: 'Get stronger' }, overrides, se
 
 type RenderSetup = FoodSetup & {
   db?: Db;
-  /** The food database: fixture foods by default, or 'unavailable' as if it didn't open. */
-  foods?: FoodRecord[] | 'unavailable';
+  /**
+   * The food database: fixture foods by default, 'real' for the one the app ships with (recipes
+   * need its foods), or 'unavailable' as if it didn't open.
+   */
+  foods?: FoodRecord[] | 'real' | 'unavailable';
 };
 
 /** Renders `ui` with Food's databases (fresh ones, or `db`), settings and log around it. */
@@ -62,7 +70,7 @@ export async function renderFood(ui: ReactElement, { db: given, foods, ...setup 
     <DbContext value={serialized(db)}>
       <NutritionSettingsProvider>
         <FoodLogProvider>
-          <FoodsContext value={foods === 'unavailable' ? null : foodsDb(foods)}>
+          <FoodsContext value={foods === 'unavailable' ? null : foods === 'real' ? shippedFoodsDb() : foodsDb(foods)}>
             <MealDraftProvider>{ui}</MealDraftProvider>
           </FoodsContext>
         </FoodLogProvider>
