@@ -1,5 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
+
+import { forYouHref, readHref } from '@/features/for-you/links';
 
 import TodayScreen from './today-screen';
 
@@ -12,6 +15,7 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 // Rive is native code that doesn't run in Jest.
 jest.mock('@/features/welcome/coach', () => ({ Coach: () => null }));
 
@@ -22,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.clearAllMocks();
 });
 
 async function wait(ms: number) {
@@ -93,6 +98,22 @@ test('before the workout, For you is about the workout', async () => {
   expect(screen.getByText('Set up the bench the right way')).toBeOnTheScreen();
   // Reading time only, never cooking or stretching time.
   expect(screen.getAllByText('Before your workout · 1 min read')).toHaveLength(2);
+});
+
+test('See all opens the For you page with all three reads', async () => {
+  await render(<TodayScreen />);
+
+  await fireEvent.press(screen.getByText('See all'));
+  expect(router.push).toHaveBeenCalledWith(
+    forYouHref(['add-a-little', 'bench-setup', 'machine-taken']),
+  );
+});
+
+test('a For you card opens its read', async () => {
+  await render(<TodayScreen />);
+
+  await fireEvent.press(screen.getByLabelText('Add a little each week'));
+  expect(router.push).toHaveBeenCalledWith(readHref('add-a-little', 'today'));
 });
 
 test('a done step can be opened from its chip and undone', async () => {

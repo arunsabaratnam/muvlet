@@ -1,17 +1,23 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, fonts } from '@/constants/theme';
 import { BackIcon } from '@/features/onboarding/icons';
 
-/** "‹ Progress" at the top of a page opened from Progress. */
-export function BackLink({ label }: { label: string }) {
+type BackLinkProps = {
+  label: string;
+  /** Where to go when there's nothing to go back to. */
+  fallback?: Href;
+};
+
+/** "‹ Progress" at the top of a page opened from Progress, or a page elsewhere. */
+export function BackLink({ label, fallback = '/progress' }: BackLinkProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
-      // Opened straight from a link there's nothing behind, so go to Progress instead.
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/progress'))}
+      // Opened straight from a link there's nothing behind, so go to the fallback instead.
+      onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))}
       hitSlop={8}
       style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
       <BackIcon color={colors.primary} size={22} />

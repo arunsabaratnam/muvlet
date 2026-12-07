@@ -14,6 +14,8 @@ export const colors = {
   text: '#1E2A3A',
   textMuted: '#667487',
   textFaint: '#AEB5C3',
+  /** Muted text that stays readable on the grey page background. */
+  textSoft: '#56627A',
   border: '#E0E6EE',
   disabled: '#E5E8EF',
   disabledEdge: '#D5DAE4',
@@ -24,13 +26,20 @@ export const colors = {
 
 /**
  * Each coach's colours: `wash` is the splash background and the tint behind picked answers,
- * `ink` its text and buttons, `shade` the darker edge under its buttons.
+ * `ink` its text and buttons, `shade` the darker edge under its buttons, and `text` small text
+ * that stays readable on its wash.
  */
 export const coachColors = {
-  rex: { wash: '#E4ECFF', ink: '#3F6FF0', shade: '#2C54C9' },
-  axel: { wash: '#FFE9DA', ink: '#EE6A14', shade: '#C9560C' },
-  sage: { wash: '#D8F5EC', ink: '#16A383', shade: '#0F8269' },
-  luna: { wash: '#ECE6FF', ink: '#7A5CE6', shade: '#5E42C7' },
+  rex: { wash: '#E4ECFF', ink: '#3F6FF0', shade: '#2C54C9', text: '#2C54C9' },
+  axel: { wash: '#FFE9DA', ink: '#EE6A14', shade: '#C9560C', text: '#A9460A' },
+  sage: { wash: '#D8F5EC', ink: '#16A383', shade: '#0F8269', text: '#0B6B56' },
+  luna: { wash: '#ECE6FF', ink: '#7A5CE6', shade: '#5E42C7', text: '#5E42C7' },
+} as const;
+
+/** A coach's answer that sends you to a professional: the warm box with when to get help. */
+export const stopColors = {
+  wash: '#FFF4E5',
+  ink: '#4A2A00',
 } as const;
 
 /** The level card's badge and progress bar; `glass` is the badge and bar on the purple card. */

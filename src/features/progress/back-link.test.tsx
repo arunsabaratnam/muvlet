@@ -27,3 +27,11 @@ test('opened straight from a link, it goes to Progress instead of nowhere', asyn
   expect(router.back).not.toHaveBeenCalled();
   expect(router.replace).toHaveBeenCalledWith('/progress');
 });
+
+test('a page elsewhere can name where to go instead', async () => {
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await render(<BackLink label="For you" fallback="/today/for-you" />);
+
+  await fireEvent.press(screen.getByText('For you'));
+  expect(router.replace).toHaveBeenCalledWith('/today/for-you');
+});

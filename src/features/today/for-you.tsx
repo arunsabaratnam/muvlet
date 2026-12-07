@@ -1,10 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { forYouHref, readHref } from '@/features/for-you/links';
 import { READS, readingMinutes, type ReadId } from '@/features/for-you/reads';
 
 import { CoachStill } from './coach-face';
+import { Press } from './press';
 
 /** The first two of today's reads from the coaches. */
 export function ForYou({ picks }: { picks: ReadId[] }) {
@@ -15,19 +18,32 @@ export function ForYou({ picks }: { picks: ReadId[] }) {
         <Text accessibilityRole="header" style={styles.title}>
           For you
         </Text>
-        <Text style={styles.label}>About today</Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="See all reads for you"
+          onPress={() => router.push(forYouHref(picks))}
+          hitSlop={8}
+          style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
+          <Text style={styles.seeAllText}>See all</Text>
+        </Pressable>
       </View>
       <View style={styles.cards}>
         {reads.map((read) => (
           // A new read fades in when the day moves on.
-          <Animated.View key={read.title} entering={FadeIn.duration(300)} style={styles.card}>
-            <View style={[styles.art, { backgroundColor: coachColors[read.coach].wash }]}>
-              <CoachStill coach={read.coach} size={78} zoom={0.9} />
-            </View>
-            <Text style={styles.kind}>
-              {read.moment} · {readingMinutes(read)} min read
-            </Text>
-            <Text style={styles.cardTitle}>{read.title}</Text>
+          <Animated.View key={read.id} entering={FadeIn.duration(300)} style={styles.slot}>
+            <Press
+              accessibilityRole="link"
+              accessibilityLabel={read.title}
+              onPress={() => router.push(readHref(read.id, 'today'))}
+              style={styles.card}>
+              <View style={[styles.art, { backgroundColor: coachColors[read.coach].wash }]}>
+                <CoachStill coach={read.coach} size={78} zoom={0.9} />
+              </View>
+              <Text style={styles.kind}>
+                {read.moment} · {readingMinutes(read)} min read
+              </Text>
+              <Text style={styles.cardTitle}>{read.title}</Text>
+            </Press>
           </Animated.View>
         ))}
       </View>
@@ -42,7 +58,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 2,
   },
@@ -51,16 +67,25 @@ const styles = StyleSheet.create({
     fontSize: 19,
     color: colors.text,
   },
-  label: {
+  seeAll: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingLeft: 8,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  seeAllText: {
     fontFamily: fonts.bodyExtraBold,
-    fontSize: 12,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
+    fontSize: 15,
+    color: colors.primaryPressed,
   },
   cards: {
     flexDirection: 'row',
     gap: 10,
+  },
+  slot: {
+    flex: 1,
   },
   card: {
     flex: 1,
