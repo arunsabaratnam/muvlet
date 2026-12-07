@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -41,6 +41,15 @@ function SearchIcon() {
   );
 }
 
+function ClockIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={9} fill="none" stroke={colors.text} strokeWidth={2} />
+      <Path d="M12 7v5l3 2" fill="none" stroke={colors.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 function EmptyPlate() {
   return (
     <Svg width={72} height={72} viewBox="0 0 100 100">
@@ -63,16 +72,25 @@ export default function FoodHome() {
   return (
     <SafeAreaView edges={['top']} style={food.screen}>
       <ScrollView contentContainerStyle={food.content}>
-        <View>
-          <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityRole="header" style={food.title}>
-            Food
-          </Text>
-          <DaySwitcher
-            day={day}
-            today={today}
-            onPrevious={() => setBack(back + 1)}
-            onNext={() => setBack(Math.max(0, back - 1))}
-          />
+        <View style={styles.header}>
+          <View>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityRole="header" style={food.title}>
+              Food
+            </Text>
+            <DaySwitcher
+              day={day}
+              today={today}
+              onPrevious={() => setBack(back + 1)}
+              onNext={() => setBack(Math.max(0, back - 1))}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Past meals"
+            onPress={() => router.push('/food/history')}
+            style={({ pressed }) => [styles.past, pressed && styles.pastPressed]}>
+            <ClockIcon />
+          </Pressable>
         </View>
 
         <SummaryCard day={day} today={today} entries={entries} />
@@ -137,6 +155,24 @@ export default function FoodHome() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  past: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pastPressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
   actions: {
     flexDirection: 'row',
     gap: 12,

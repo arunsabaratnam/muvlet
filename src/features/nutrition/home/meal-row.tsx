@@ -11,10 +11,11 @@ import type { LogEntry } from '../log/types';
 import { photoSource } from '../photos/photos';
 import { plateColors, TEXT_GROWTH } from '../styles';
 
-/** The meal's photo, or an empty plate when there isn't one. */
-export function MealThumb({ uri, size = 54 }: { uri: string | null; size?: number }) {
+/** The meal's photo, or an empty plate when there isn't one. `round` for the small stacked ones. */
+export function MealThumb({ uri, size = 54, round }: { uri: string | null; size?: number; round?: boolean }) {
   return (
-    <View style={[styles.thumb, { width: size, height: size }]}>
+    <View
+      style={[styles.thumb, { width: size, height: size }, round && [styles.round, { borderRadius: size / 2 }]]}>
       {uri ? (
         <Image
           testID="meal-photo"
@@ -69,6 +70,10 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,
+  },
+  round: {
+    borderWidth: 2,
+    borderColor: colors.surface,
   },
   thumb: {
     borderRadius: 15,

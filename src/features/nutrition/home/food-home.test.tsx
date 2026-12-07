@@ -107,3 +107,9 @@ test('Snap a meal opens the photo sheet, and a picked photo opens the meal', asy
   await fireEvent.press(screen.getByText('Choose from photos'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/log/photo-meal', params: { photo: 'p.jpg' } });
 });
+
+test("Food's Past meals button opens Past meals", async () => {
+  await renderFood(<FoodHome />);
+  await fireEvent.press(await screen.findByLabelText('Past meals'));
+  expect(router.push).toHaveBeenCalledWith('/food/history');
+});
