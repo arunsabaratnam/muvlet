@@ -1,4 +1,6 @@
+/// <reference types="node" />
 import { render, screen } from '@testing-library/react-native';
+import { DatabaseSync } from 'node:sqlite';
 import type { ReactElement } from 'react';
 
 import { DEFAULT_ANSWERS, type Answers } from '@/features/onboarding/answers';
@@ -7,9 +9,13 @@ import { DbContext } from '@/lib/db/context';
 import { setJson } from '@/lib/db/kv';
 import { migrate } from '@/lib/db/migrate';
 import { serialized } from '@/lib/db/serial';
-import { createTestDb } from '@/lib/db/test-db';
+import { createTestDb, wrapSqlite } from '@/lib/db/test-db';
 import type { Db } from '@/lib/db/types';
 
+import { writeFoodsDb, type FoodRecord } from '../../../scripts/foods/build';
+
+import { FoodsContext } from './foods/context';
+import { FIXTURE_FOODS } from './foods/fixtures';
 import { addEntry } from './log/repo';
 import { FoodLogProvider } from './log/store';
 import type { NewEntry, NewItem } from './log/types';
@@ -24,6 +30,13 @@ type FoodSetup = {
   seed?: NewEntry[];
 };
 
+/** A read-only food database holding `foods`, like the one the app ships with. */
+export function foodsDb(foods: FoodRecord[] = FIXTURE_FOODS): Db {
+  const sqlite = new DatabaseSync(':memory:');
+  writeFoodsDb(sqlite, foods, { version: 'test' });
+  return wrapSqlite(sqlite);
+}
+
 /** A fresh test database, set up as given, ready to hand to `wrapFood`. */
 export async function foodDb({ answers = { goal: 'Get stronger' }, overrides, seed = [] }: FoodSetup = {}) {
   const db = await createTestDb();
@@ -34,14 +47,22 @@ export async function foodDb({ answers = { goal: 'Get stronger' }, overrides, se
   return db;
 }
 
-/** Renders `ui` with Food's database (a fresh one, or `db`), settings and log around it. */
-export async function renderFood(ui: ReactElement, { db: given, ...setup }: FoodSetup & { db?: Db } = {}) {
+type RenderSetup = FoodSetup & {
+  db?: Db;
+  /** The food database: fixture foods by default, or 'unavailable' as if it didn't open. */
+  foods?: FoodRecord[] | 'unavailable';
+};
+
+/** Renders `ui` with Food's databases (fresh ones, or `db`), settings and log around it. */
+export async function renderFood(ui: ReactElement, { db: given, foods, ...setup }: RenderSetup = {}) {
   const db = given ?? (await foodDb(setup));
   await render(
     // Transactions one at a time, as the app's DbProvider does.
     <DbContext value={serialized(db)}>
       <NutritionSettingsProvider>
-        <FoodLogProvider>{ui}</FoodLogProvider>
+        <FoodLogProvider>
+          <FoodsContext value={foods === 'unavailable' ? null : foodsDb(foods)}>{ui}</FoodsContext>
+        </FoodLogProvider>
       </NutritionSettingsProvider>
     </DbContext>,
   );

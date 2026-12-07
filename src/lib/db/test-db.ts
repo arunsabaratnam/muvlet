@@ -8,7 +8,11 @@ import type { Db } from './types';
  * Foreign keys start off, as they do in expo-sqlite, so tests see what the phone sees.
  */
 export async function createTestDb(): Promise<Db> {
-  const sqlite = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+  return wrapSqlite(new DatabaseSync(':memory:', { enableForeignKeyConstraints: false }));
+}
+
+/** A Node SQLite database behind the app's `Db` interface, for tests. */
+export function wrapSqlite(sqlite: DatabaseSync): Db {
   return {
     async execAsync(sql) {
       sqlite.exec(sql);

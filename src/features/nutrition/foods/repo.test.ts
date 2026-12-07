@@ -1,0 +1,78 @@
+/// <reference types="node" />
+import { DatabaseSync } from 'node:sqlite';
+
+import { wrapSqlite } from '@/lib/db/test-db';
+
+import { writeFoodsDb } from '../../../../scripts/foods/build';
+
+import { FIXTURE_FOODS } from './fixtures';
+import { getFood, searchFoods, toMatch } from './repo';
+
+function foodsDb() {
+  const sqlite = new DatabaseSync(':memory:');
+  writeFoodsDb(sqlite, FIXTURE_FOODS, { version: 'test' });
+  return wrapSqlite(sqlite);
+}
+
+const names = async (query: string) => (await searchFoods(foodsDb(), query)).map((hit) => hit.name);
+
+test('a query becomes a safe full-text match, word by word', () => {
+  expect(toMatch('  Greek  yogurt! ')).toBe('("greek" OR "greek"*) AND ("yogurt" OR "yogurt"*)');
+  expect(toMatch('🍌')).toBeNull();
+  expect(toMatch('   ')).toBeNull();
+});
+
+test('egg puts the common boiled egg first', async () => {
+  expect((await names('egg'))[0]).toBe('Egg, boiled');
+});
+
+test('bananas finds Banana', async () => {
+  expect(await names('bananas')).toContain('Banana');
+});
+
+test('rice puts common white rice before rice milk', async () => {
+  expect(await names('rice')).toEqual(['White rice, cooked', 'Rice milk']);
+});
+
+test('chicken breast puts cooked before raw, and chicken breast raw puts raw first', async () => {
+  expect((await names('chicken breast'))[0]).toBe('Chicken breast, roasted');
+  expect((await names('chicken breast raw'))[0]).toBe('Chicken breast, raw');
+});
+
+test("quotes, stars, ampersands, accents and emoji don't break search", async () => {
+  for (const query of ['"egg*', 'mac & cheese', '(rice', 'AND', '-', '🍌']) {
+    await expect(searchFoods(foodsDb(), query)).resolves.toBeDefined();
+  }
+  expect(await names('mac & cheese')).toEqual(['Macaroni and cheese']);
+  expect(await names('creme')).toEqual(['Crème brûlée']);
+});
+
+test('a blank query finds nothing', async () => {
+  expect(await names('  ')).toEqual([]);
+});
+
+test('each hit carries its usual amount', async () => {
+  const [banana] = await searchFoods(foodsDb(), 'banana');
+  expect(banana).toEqual({
+    id: '1004',
+    name: 'Banana',
+    per100g: { calories: 97, protein: 0.7, carbs: 22.7, fat: 0.3 },
+    portion: { label: '1 banana', grams: 126 },
+  });
+});
+
+test('getFood gives portions in order and the usual one', async () => {
+  const banana = await getFood(foodsDb(), '1004');
+  expect(banana).toEqual({
+    id: '1004',
+    name: 'Banana',
+    per100g: { calories: 97, protein: 0.7, carbs: 22.7, fat: 0.3 },
+    fruitVeg: true,
+    portions: [
+      { label: '1 cup', grams: 150 },
+      { label: '1 banana', grams: 126 },
+    ],
+    defaultPortion: 1,
+  });
+  expect(await getFood(foodsDb(), 'nope')).toBeNull();
+});
