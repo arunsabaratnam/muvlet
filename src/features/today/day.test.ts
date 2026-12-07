@@ -1,7 +1,6 @@
 import {
   daySections,
   doneLabel,
-  forYou,
   formatDay,
   greeting,
   isQuiet,
@@ -151,12 +150,4 @@ test('a first day asks for dinner protein, and says when the first workout is', 
   expect(nextWorkoutDay(at(17, 45), week)).toBe('Wednesday');
   expect(tomorrowText(at(17, 45), week)).toBe('Rest day · next workout Wed');
   expect(tomorrowText(new Date(2026, 8, 29, 18), week)).toBe('Workout day');
-});
-
-test('For you follows the day', () => {
-  expect(forYou(MOCK_STEPS).map((read) => read.coach)).toEqual(['axel', 'sage']);
-  expect(forYou(withDone('workout', 'dinner')).map((read) => read.title)).toEqual([
-    'Why sore muscles are normal',
-    '3 quick high-protein breakfasts',
-  ]);
 });

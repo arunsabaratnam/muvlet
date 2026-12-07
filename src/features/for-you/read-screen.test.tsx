@@ -1,0 +1,110 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet, Text } from 'react-native';
+
+import { colors } from '@/constants/theme';
+import { contrastRatio } from '@/test/contrast';
+
+import { askHref } from './links';
+import ReadScreen from './read-screen';
+import { READS, readingMinutes } from './reads';
+import { SavedReadsProvider, useSavedReads } from './saved';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: jest.fn(() => ({ id: 'bench-setup', from: 'for-you' })),
+}));
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
+afterEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'bench-setup', from: 'for-you' });
+});
+
+/** Shows what's saved, to check the bookmark against. */
+function SavedList() {
+  const { saved } = useSavedReads();
+  return <Text>{`Saved: ${saved.join(',') || 'none'}`}</Text>;
+}
+
+async function renderRead(params: Record<string, string>) {
+  jest.mocked(useLocalSearchParams).mockReturnValue(params);
+  await render(
+    <SavedReadsProvider>
+      <ReadScreen />
+      <SavedList />
+    </SavedReadsProvider>,
+  );
+}
+
+test('shows the whole read, then one button to ask its coach', async () => {
+  await renderRead({ id: 'bench-setup', from: 'for-you' });
+  const read = READS['bench-setup'];
+
+  expect(screen.getByText(`Axel · ${readingMinutes(read)} min read`)).toBeOnTheScreen();
+  expect(screen.getByText(read.title)).toBeOnTheScreen();
+  expect(screen.getByText(read.lead)).toBeOnTheScreen();
+  for (const section of read.sections) {
+    expect(screen.getByText(section.heading)).toBeOnTheScreen();
+    expect(screen.getByText(section.body)).toBeOnTheScreen();
+  }
+  expect(screen.getByText('One thing to remember')).toBeOnTheScreen();
+  expect(screen.getByText(read.remember)).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByText('Ask Axel about this'));
+  expect(router.push).toHaveBeenCalledWith(askHref('bench-setup'));
+});
+
+test('the bookmark saves and unsaves the read', async () => {
+  await renderRead({ id: 'bench-setup', from: 'for-you' });
+  const bookmark = screen.getByLabelText('Save this read');
+  expect(bookmark).not.toBeSelected();
+
+  await fireEvent.press(bookmark);
+  expect(screen.getByText('Saved: bench-setup')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Save this read')).toBeSelected();
+
+  await fireEvent.press(screen.getByLabelText('Save this read'));
+  expect(screen.getByText('Saved: none')).toBeOnTheScreen();
+});
+
+test('sources show only when a read has them, and no reviewer line until there is one', async () => {
+  await renderRead({ id: 'bench-setup', from: 'for-you' });
+  expect(screen.queryByText('Sources')).not.toBeOnTheScreen();
+  expect(screen.queryByText(/Reviewed by/)).not.toBeOnTheScreen();
+
+  await renderRead({ id: 'protein', from: 'for-you' });
+  expect(screen.queryByText(READS.protein.sources[0])).not.toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Sources'));
+  expect(screen.getByText(READS.protein.sources[0])).toBeOnTheScreen();
+});
+
+test('the back link names where the read was opened from', async () => {
+  await renderRead({ id: 'protein', from: 'today' });
+  expect(screen.getByText('Today')).toBeOnTheScreen();
+
+  await renderRead({ id: 'protein', from: 'all-reads' });
+  expect(screen.getByText('All reads')).toBeOnTheScreen();
+
+  await renderRead({ id: 'protein' });
+  expect(screen.getByText('For you')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('For you'));
+  expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test("an unknown read says so instead of breaking", async () => {
+  await renderRead({ id: 'nope' });
+  const line = screen.getByText("That read isn't here.");
+  expect(line).toBeOnTheScreen();
+  const { color } = StyleSheet.flatten(line.props.style);
+  expect(contrastRatio(color, colors.background)).toBeGreaterThanOrEqual(4.5);
+  expect(screen.getByText('For you')).toBeOnTheScreen();
+});
