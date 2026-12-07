@@ -144,7 +144,8 @@ test('an unknown read says so instead of breaking', async () => {
 });
 
 test("a question can pick tomorrow's read", async () => {
-  await renderAsk();
+  // After the workout, today's read is Luna's, so Axel's first one can wait for tomorrow.
+  await renderAsk({ day: { ...monday, state: 'done' } });
   const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
 
   await ask(leads.question);
@@ -153,6 +154,14 @@ test("a question can pick tomorrow's read", async () => {
 
 test('no pick for tomorrow once that read is read', async () => {
   await renderAsk({ read: { 'first-session': '2026-12-01' } });
+  const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
+
+  await ask(leads.question);
+  expect(screen.queryByText(/Tomorrow in For you/)).not.toBeOnTheScreen();
+});
+
+test("no pick for tomorrow when it's already today's read", async () => {
+  await renderAsk();
   const leads = READS['bench-setup'].questions.find((q) => q.leadsTo === 'first-session')!;
 
   await ask(leads.question);

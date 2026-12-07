@@ -71,6 +71,13 @@ describe('today\'s read', () => {
     );
   });
 
+  test('a picked read gets its day, then picking moves on', () => {
+    const queued = { date: '2026-12-06', id: 'sleep' as ReadId };
+    const history = [{ date: '2026-12-07', id: 'sleep' as ReadId }];
+    // Shown on the 7th and not read: on the 8th the day chooses again.
+    expect(pickRead({ ...base, date: '2026-12-08', queued, history })).toBe('first-session');
+  });
+
   test('reads only show where they fit', () => {
     const atHome = { ...base, place: 'home' as const, read: { 'first-session': '2026-12-01', 'bench-setup': '2026-12-01' } };
     expect(pickRead(atHome)).toBe('home-corner');
@@ -106,15 +113,22 @@ describe('releases and progress', () => {
   });
 
   test("a coach's progress counts the reads that fit and are out", () => {
-    expect(coachProgress('axel', base)).toEqual({ total: 3, done: 0, next: 'first-session', nextIsNew: false });
+    expect(coachProgress('axel', base)).toEqual({ total: 3, done: 0, next: 'first-session' });
     expect(coachProgress('sage', base).total).toBe(3);
     expect(coachProgress('sage', { ...base, date: '2026-12-14', read: { protein: 'x', 'around-training': 'x', breakfasts: 'x' } })).toEqual({
       total: 4,
       done: 3,
       next: 'water',
-      nextIsNew: true,
+      fresh: 'water',
     });
-    expect(coachProgress('rex', { ...base, read: readAll() })).toEqual({ total: 4, done: 4, next: undefined, nextIsNew: false });
+    // A new read is flagged even when earlier ones are still unread.
+    expect(coachProgress('sage', { ...base, date: '2026-12-14' })).toEqual({
+      total: 4,
+      done: 0,
+      next: 'protein',
+      fresh: 'water',
+    });
+    expect(coachProgress('rex', { ...base, read: readAll() })).toEqual({ total: 4, done: 4 });
   });
 });
 

@@ -66,7 +66,11 @@ export function pickRead(input: PickInput): ReadId | null {
   const { date, opened, queued, history, state, first } = input;
   if (opened?.date === date) return opened.id;
   if (first && isEligible('how-heavy', input)) return 'how-heavy';
-  if (queued && queued.date < date && isEligible(queued.id, input)) return queued.id;
+  // A read Ask picked gets one day: once shown and left unread, the day chooses again.
+  const hadItsDay = queued
+    ? history.some((shown) => shown.id === queued.id && shown.date > queued.date && shown.date < date)
+    : false;
+  if (queued && queued.date < date && !hadItsDay && isEligible(queued.id, input)) return queued.id;
 
   // The day's coaches first, then anyone else, so nothing is left unread.
   const preferred = COACHES_FOR[state];
@@ -101,7 +105,14 @@ export function nextRelease(date: string): string | null {
   return later.length ? later.sort()[0] : null;
 }
 
-export type CoachProgress = { total: number; done: number; next?: ReadId; nextIsNew: boolean };
+export type CoachProgress = {
+  total: number;
+  done: number;
+  /** The first unread read in the series. */
+  next?: ReadId;
+  /** An unread read that came out this week, wherever it sits in the series. */
+  fresh?: ReadId;
+};
 
 /** A coach's reads that are out and fit where the user trains, in order. */
 export function availableSeries(coach: CoachName, input: PickInput): ReadId[] {
@@ -111,11 +122,10 @@ export function availableSeries(coach: CoachName, input: PickInput): ReadId[] {
 /** How far through a coach's series: only reads that are out and fit count. */
 export function coachProgress(coach: CoachName, input: PickInput): CoachProgress {
   const series = availableSeries(coach, input);
-  const next = series.find((id) => input.read[id] === undefined);
-  return {
-    total: series.length,
-    done: series.filter((id) => input.read[id] !== undefined).length,
-    next,
-    nextIsNew: next ? isNew(next, input.date) : false,
-  };
+  const unread = series.filter((id) => input.read[id] === undefined);
+  const progress: CoachProgress = { total: series.length, done: series.length - unread.length };
+  if (unread[0]) progress.next = unread[0];
+  const fresh = unread.find((id) => isNew(id, input.date));
+  if (fresh) progress.fresh = fresh;
+  return progress;
 }

@@ -68,21 +68,24 @@ export default function ForYouScreen() {
 /** A coach: what's next from them, and how far through their series you are. */
 function CoachRow({ coach }: { coach: CoachName }) {
   const { progress, today } = useForYou();
-  const { total, done, next, nextIsNew } = progress(coach);
+  const { total, done, next, fresh } = progress(coach);
   if (!total) return null;
 
   const name = COACH_NAMES[coach];
   const area = COACH_AREAS[coach];
   const finished = done === total;
-  const isToday = next && today.kind === 'read' && today.id === next && !today.done;
+  // Today's read is theirs, wherever it sits in the series (Ask can pick a later one).
+  const isToday = today.kind === 'read' && !today.done && READS[today.id].coach === coach;
   // Today's read is named in the card above, so its row just says so.
   const line = finished
     ? `All ${total} read`
     : isToday
       ? "Today's read"
-      : `${nextIsNew ? 'New' : 'Next'}: ${READS[next!].title}`;
+      : fresh
+        ? `New: ${READS[fresh].title}`
+        : `Next: ${READS[next!].title}`;
   const label = `${name}, ${area}, ${finished ? `all ${total} read` : `${done} of ${total} read`}${
-    nextIsNew ? ', new read' : ''
+    fresh ? ', new read' : ''
   }`;
 
   return (
@@ -97,7 +100,7 @@ function CoachRow({ coach }: { coach: CoachName }) {
           <Text style={styles.name}>
             {name} <Text style={styles.area}>· {area}</Text>
           </Text>
-          {nextIsNew ? (
+          {fresh ? (
             <Text
               style={[
                 styles.newPill,

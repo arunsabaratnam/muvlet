@@ -78,12 +78,7 @@ test("yesterday's coach steps aside the next day", async () => {
 
 test("each coach's progress, and what's saved", async () => {
   const { result } = await renderStore();
-  expect(result.current.progress('axel')).toEqual({
-    total: 3,
-    done: 0,
-    next: 'first-session',
-    nextIsNew: false,
-  });
+  expect(result.current.progress('axel')).toEqual({ total: 3, done: 0, next: 'first-session' });
 
   await act(async () => result.current.toggleSaved('protein'));
   await act(async () => result.current.toggleSaved('sleep'));

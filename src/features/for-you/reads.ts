@@ -817,7 +817,7 @@ export const READS: Record<ReadId, Read> = {
     sections: [
       {
         heading: 'Before',
-        body: 'Eat a normal meal two to three hours before, or a small snack like a banana or a yogurt if it is closer. Training very hungry can leave you feeling weak or dizzy.',
+        body: 'Eat a normal meal two to three hours before, or a small snack like a banana or a yogurt if it is closer. Training very hungry can leave you feeling weak.',
       },
       {
         heading: 'After',
@@ -830,7 +830,7 @@ export const READS: Record<ReadId, Read> = {
       {
         question: 'Can I train on an empty stomach?',
         answer:
-          'Some people feel fine, others feel weak or dizzy. If you train first thing, a small snack like a banana can help. Notice how you feel.',
+          'Some people feel fine, others feel weak. If you train first thing, a small snack like a banana can help. If you ever feel dizzy or faint while training, stop and sit down.',
         from: 'Before',
         kind: 'answer',
       },
@@ -893,9 +893,9 @@ export const READS: Record<ReadId, Read> = {
         kind: 'answer',
       },
       {
-        question: 'Is coffee okay before training?',
+        question: 'Do I need a sports drink?',
         answer:
-          'For most people, a coffee before training is fine. If it makes you jittery or upsets your stomach, have less or skip it.',
+          'Not for a normal workout. Water is all you need. Sports drinks are made for long, hard sessions in the heat.',
         from: 'Plain water is enough',
         kind: 'answer',
       },

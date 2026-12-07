@@ -80,6 +80,18 @@ test('a stop says when to get help today, and when to call emergency services', 
   }
 });
 
+test('no supplement or caffeine advice, and dizziness means stop', () => {
+  for (const id of READ_IDS) {
+    for (const q of READS[id].questions) {
+      expect(q.question).not.toMatch(/coffee|caffeine|pre-?workout|supplement|shake/i);
+    }
+    const texts = [...READS[id].sections.map((s) => s.body), ...READS[id].questions.map((q) => q.answer)];
+    for (const text of texts) {
+      if (/dizz/i.test(text)) expect(text).toMatch(/stop/i);
+    }
+  }
+});
+
 test('pain is never answered with advice', () => {
   for (const id of READ_IDS) {
     for (const question of READS[id].questions) {

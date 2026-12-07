@@ -90,6 +90,21 @@ test("a new read shows on its coach's row", async () => {
   expect(screen.getAllByTestId('progress-bar')).toHaveLength(1);
 });
 
+test("the first Monday drop shows even before a coach's earlier reads", async () => {
+  await renderPage({ day: { ...monday, date: '2026-12-14' } });
+
+  expect(screen.getByLabelText('Sage, Food, 0 of 4 read, new read')).toBeOnTheScreen();
+  expect(screen.getByText('New: Drinking enough water')).toBeOnTheScreen();
+});
+
+test("a coach's row says when today's read is theirs, even one Ask picked", async () => {
+  await renderPage({ queued: { date: '2026-12-06', id: 'sleep' } });
+
+  expect(screen.getByText('Sleep and your training')).toBeOnTheScreen();
+  expect(screen.getByText("Today's read")).toBeOnTheScreen();
+  expect(screen.queryByText('Next: Sore or hurt? How to tell')).not.toBeOnTheScreen();
+});
+
 test('the back link goes to Today', async () => {
   await renderPage();
   await fireEvent.press(screen.getByText('Today'));

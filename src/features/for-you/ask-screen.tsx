@@ -33,7 +33,14 @@ function Ask({ id }: { id: ReadId }) {
   const read = READS[id];
   const name = COACH_NAMES[read.coach];
   const reduceMotion = useReducedMotion();
-  const { queue, isRead } = useForYou();
+  const { queue, isRead, today } = useForYou();
+  // A question can pick the next day's read, unless it's read or already today's.
+  const tomorrowFor = (question: Question) => {
+    const next = question.leadsTo;
+    if (!next || isRead(next)) return undefined;
+    if (today.kind === 'read' && today.id === next) return undefined;
+    return next;
+  };
   const [asked, setAsked] = useState<number[]>([]);
   const [choosing, setChoosing] = useState(true);
   const [typing, setTyping] = useState(false);
@@ -45,9 +52,8 @@ function Ask({ id }: { id: ReadId }) {
   const pick = (index: number) => {
     // A quick double tap asks once.
     setAsked((now) => (now.includes(index) ? now : [...now, index]));
-    // Some questions pick the next day's read.
-    const next = read.questions[index].leadsTo;
-    if (next && !isRead(next)) queue(next);
+    const next = tomorrowFor(read.questions[index]);
+    if (next) queue(next);
     setChoosing(false);
     if (reduceMotion) return;
     setTyping(true);
@@ -111,9 +117,7 @@ function Ask({ id }: { id: ReadId }) {
                       <Reply
                         id={id}
                         question={question}
-                        tomorrow={
-                          question.leadsTo && !isRead(question.leadsTo) ? question.leadsTo : undefined
-                        }
+                        tomorrow={tomorrowFor(question)}
                       />
                     )}
                   </View>
