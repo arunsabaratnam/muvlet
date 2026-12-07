@@ -15,6 +15,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { FoodLogProvider } from '@/features/nutrition/log/store';
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
 import { CoachFiles, useLoadCoachFiles } from '@/features/welcome/coach';
 import { DbProvider } from '@/lib/db/provider';
@@ -52,16 +53,20 @@ export default function RootLayout() {
       <DbProvider>
         {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
         <NutritionSettingsProvider>
-          <HideSplash />
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            {/* A badge's moment covers everything, tab bar included. */}
-            <Stack.Screen
-              name="badge/[id]"
-              options={{ presentation: 'fullScreenModal', animation: 'fade' }}
-            />
-          </Stack>
+          <FoodLogProvider>
+            <HideSplash />
+            <StatusBar style="dark" />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              {/* Logging food covers the tabs, and closes back to where it was opened. */}
+              <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+              {/* A badge's moment covers everything, tab bar included. */}
+              <Stack.Screen
+                name="badge/[id]"
+                options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+              />
+            </Stack>
+          </FoodLogProvider>
         </NutritionSettingsProvider>
       </DbProvider>
     </CoachFiles>
