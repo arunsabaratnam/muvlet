@@ -8,6 +8,9 @@ import type { Cell, weeksGrid } from './heatmap';
 const GAP = 4;
 const LABELS_WIDTH = 16;
 const DAY_LABELS = ['M', '', 'W', '', 'F', '', 'S'];
+// The letters are sized to the squares, so past this they spill out and get cut off. The grid's
+// screen-reader label says what it shows.
+const LABEL_GROWTH = 1.2;
 
 /**
  * The last 16 weeks, one square a day, coloured by what you trained. The squares are sized
@@ -33,6 +36,7 @@ export function WeeksGrid({ grid }: { grid: ReturnType<typeof weeksGrid> }) {
               <Text
                 key={column}
                 numberOfLines={1}
+                maxFontSizeMultiplier={LABEL_GROWTH}
                 style={[styles.month, { left: LABELS_WIDTH + GAP + column * (size + GAP) }]}>
                 {label}
               </Text>
@@ -41,7 +45,10 @@ export function WeeksGrid({ grid }: { grid: ReturnType<typeof weeksGrid> }) {
           <View style={styles.grid}>
             <View style={styles.days}>
               {DAY_LABELS.map((letter, index) => (
-                <Text key={index} style={[styles.day, { height: size, lineHeight: size }]}>
+                <Text
+                  key={index}
+                  maxFontSizeMultiplier={LABEL_GROWTH}
+                  style={[styles.day, { height: size, lineHeight: size }]}>
                   {letter}
                 </Text>
               ))}

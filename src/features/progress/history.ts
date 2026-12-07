@@ -22,6 +22,26 @@ export function mondayOf(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
 }
 
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const WEEKDAYS = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
+
+/** The local midnight a YYYY-MM-DD key stands for. */
+export function dateOf(day: string) {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date);
+}
+
+/** A day as "Nov 30". */
+export function shortDate(day: string) {
+  const date = dateOf(day);
+  return `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+}
+
+/** A day as "Mon, Nov 30". */
+export function shortDay(day: string) {
+  return `${WEEKDAYS[dateOf(day).getDay()]}, ${shortDate(day)}`;
+}
+
 // 16 weeks, oldest first, Monday to Sunday: P push, U pull, L legs, S stretch or walk, . nothing.
 // Push, pull and legs on Monday, Wednesday and Friday, stretches between, and two quiet weeks.
 const WEEKS = [

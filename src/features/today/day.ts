@@ -136,7 +136,7 @@ export const PLAN: Step = {
   tip: '',
   name: 'Plan built',
   result: '+50',
-  doneDetail: 'Built with the crew · +50 pts',
+  doneDetail: 'Built with the crew · +50 XP',
   doneAt: 17 * 60 + 45,
 };
 
@@ -178,7 +178,7 @@ export function previewOf(step: Step): Preview | undefined {
     return {
       ...preview,
       kind: 'Workout · 25 min',
-      chips: ['25 min', '5 exercises', `+${step.points} pts`],
+      chips: ['25 min', '5 exercises', `+${step.points} XP`],
       up: undefined,
       items: preview.items.map(({ name, detail }) => ({
         name,
@@ -192,7 +192,7 @@ export function previewOf(step: Step): Preview | undefined {
   return {
     ...preview,
     kind: 'Workout · 35 min',
-    chips: ['35 min', '5 exercises', `+${step.points} pts`],
+    chips: ['35 min', '5 exercises', `+${step.points} XP`],
     up: undefined,
     items: preview.items.map(({ name, detail }, index) => ({
       name,
@@ -205,7 +205,7 @@ const PREVIEWS: Partial<Record<StepId, Preview>> = {
   workout: {
     kind: 'Workout · 45 min',
     focus: 'Chest, shoulders and triceps',
-    chips: ['45 min', '5 exercises', '+200 pts'],
+    chips: ['45 min', '5 exercises', '+200 XP'],
     up: 'Bench up 5 lb',
     items: [
       { name: 'Dumbbell bench press', detail: '3 × 8 · 35 lb', up: '5 lb' },
@@ -219,7 +219,7 @@ const PREVIEWS: Partial<Record<StepId, Preview>> = {
   stretch: {
     kind: 'Stretch · 10 min',
     focus: 'Chest, shoulders and hips',
-    chips: ['10 min', '5 moves', '+20 pts'],
+    chips: ['10 min', '5 moves', '+20 XP'],
     items: [
       { name: 'Doorway chest stretch', detail: '45 s' },
       { name: 'Cross-body shoulder', detail: '30 s a side' },

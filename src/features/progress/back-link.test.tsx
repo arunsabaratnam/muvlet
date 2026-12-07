@@ -1,0 +1,29 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import { BackLink } from './back-link';
+
+jest.mock('expo-router', () => ({
+  router: { back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn() },
+}));
+
+afterEach(() => {
+  jest.clearAllMocks();
+});
+
+test('goes back when there is somewhere to go back to', async () => {
+  jest.mocked(router.canGoBack).mockReturnValue(true);
+  await render(<BackLink label="Progress" />);
+
+  await fireEvent.press(screen.getByText('Progress'));
+  expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test('opened straight from a link, it goes to Progress instead of nowhere', async () => {
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await render(<BackLink label="Progress" />);
+
+  await fireEvent.press(screen.getByText('Progress'));
+  expect(router.back).not.toHaveBeenCalled();
+  expect(router.replace).toHaveBeenCalledWith('/progress');
+});

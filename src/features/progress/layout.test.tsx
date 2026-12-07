@@ -43,3 +43,13 @@ test('a bar with room to spare keeps its plates full size', async () => {
   await fireEvent(bar, 'layout', layout(NARROW));
   expect(screen.getAllByTestId('plate').map(widthOf)).toEqual([13, 13, 13, 13, 13, 13]);
 });
+
+test("the grid's day and month letters stop growing before they spill out of the squares", async () => {
+  const now = new Date(2026, 11, 6, 18, 30);
+  await render(<WeeksGrid grid={weeksGrid(mockHistory(now), now)} />);
+  await fireEvent(screen.getByLabelText(/^Last 16 weeks/), 'layout', layout(NARROW));
+
+  for (const letter of [...screen.getAllByText('M'), ...screen.getAllByText('Oct')]) {
+    expect(letter).toHaveProp('maxFontSizeMultiplier', 1.2);
+  }
+});
