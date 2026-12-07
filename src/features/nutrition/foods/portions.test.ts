@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { DatabaseSync } from 'node:sqlite';
+
 import type { Settings } from '../settings';
 
 import { foodItem, handGuide, leavesLine, portionTiles, scaleLabel } from './portions';
@@ -19,6 +22,15 @@ describe('scaleLabel', () => {
     ['100 g', 1.5, '150 g'],
     ['2 slices', 0.5, '1 slice'],
     ['NLEA serving', 0.5, '½ × NLEA serving'],
+    ['1 5.3 oz container', 1.5, '1½ 5.3 oz container'],
+    ['1 small/regular fillet', 1.5, '1½ small/regular fillet'],
+    ['1 double cheeseburger', 1.5, '1½ double cheeseburger'],
+    ['1 hot dog bun', 1.5, '1½ hot dog bun'],
+    ['1 potato, any size', 1.5, '1½ potatoes, any size'],
+    ['1 tomato', 1.5, '1½ tomatoes'],
+    ['1 glass', 1.5, '1½ glasses'],
+    ['2 glasses', 0.5, '1 glass'],
+    ['1 cup (8 fl oz)', 1.5, '1½ cups (8 fl oz)'],
     ['1 cup', 1, '1 cup'],
   ])('%s × %s is %s', (label, factor, expected) => {
     expect(scaleLabel(label, factor)).toBe(expected);
@@ -120,4 +132,21 @@ describe('leavesLine', () => {
       "Goes 120 kcal past that day's target",
     );
   });
+});
+
+test('every usual amount in the real food database scales without mangling its words', () => {
+  const sqlite = new DatabaseSync('assets/foods/foods-fdc-2024.db', { readOnly: true });
+  const labels = sqlite
+    .prepare('SELECT p.label FROM food f JOIN portion p ON p.food_id = f.id AND p.position = f.default_portion')
+    .all()
+    .map((row) => (row as { label: string }).label);
+  sqlite.close();
+  expect(labels.length).toBeGreaterThan(6000);
+  for (const label of labels) {
+    const scaled = scaleLabel(label, 1.5);
+    // A number never gets an "s" ("5.3s oz"), and a unit of several words or a slash is left alone.
+    expect(scaled).not.toMatch(/\d(?:\.\d+)?s\b/);
+    const unit = label.replace(/^[\d.¼⅓½⅔¾]+\s+/, '').split(/[,(]/)[0];
+    if (/[\s/\d]/.test(unit.trim())) expect(scaled.endsWith(label.replace(/^[\d.¼⅓½⅔¾]+\s+/, ''))).toBe(true);
+  }
 });

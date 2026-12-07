@@ -22,9 +22,14 @@ const SAME = new Set([
   'oz', 'fl', 'lb', 'g', 'kg', 'ml', 'tbsp', 'tsp', 'nlea',
 ]);
 
+// Nouns that take "-es" after an "o".
+const OES = new Set(['potato', 'tomato']);
+
 function plural(word: string) {
-  if (SAME.has(word.toLowerCase()) || /s$/i.test(word)) return word;
-  if (/(ch|sh|x)$/i.test(word)) return `${word}es`;
+  const lower = word.toLowerCase();
+  if (SAME.has(lower)) return word;
+  if (/(ch|sh|x|ss)$/i.test(word) || OES.has(lower)) return `${word}es`;
+  if (/s$/i.test(word)) return word;
   if (/[^aeiou]y$/i.test(word)) return `${word.slice(0, -1)}ies`;
   return `${word}s`;
 }
@@ -32,7 +37,7 @@ function plural(word: string) {
 function singular(word: string) {
   if (SAME.has(word.toLowerCase())) return word;
   if (/ies$/i.test(word)) return `${word.slice(0, -3)}y`;
-  if (/(ch|sh|x)es$/i.test(word)) return word.slice(0, -2);
+  if (/(ch|sh|x|ss)es$/i.test(word) || OES.has(word.toLowerCase().slice(0, -2))) return word.slice(0, -2);
   if (/[^s]s$/i.test(word)) return word.slice(0, -1);
   return word;
 }
@@ -43,14 +48,15 @@ export function scaleLabel(label: string, factor: number): string {
   const parsed = readAmount(label);
   if (!parsed) return `${fraction(factor)} × ${label}`;
   const amount = parsed.amount * factor;
-  const [, word, tail] = /^([^\s,]+)(.*)$/s.exec(parsed.rest)!;
-  const unit =
-    amount > 1 && parsed.amount <= 1
-      ? plural(word)
-      : amount <= 1 && parsed.amount > 1
-        ? singular(word)
-        : word;
-  return `${fraction(amount)} ${unit}${tail}`;
+  // The unit runs to the first comma or bracket. Only a one-word unit ("cup", "banana") changes
+  // number; "small/regular fillet" or "5.3 oz container" reads right as it is.
+  const [, unit, tail] = /^([^,(]*?)(\s*[,(].*)?$/s.exec(parsed.rest)!;
+  let word = unit;
+  if (/^\p{L}+$/u.test(unit)) {
+    if (amount > 1 && parsed.amount <= 1) word = plural(unit);
+    else if (amount <= 1 && parsed.amount > 1) word = singular(unit);
+  }
+  return `${fraction(amount)} ${word}${tail ?? ''}`;
 }
 
 /** The amount tiles on a food's page: half, one and one and a half of its usual amount. */
