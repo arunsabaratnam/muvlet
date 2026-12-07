@@ -1,0 +1,128 @@
+import { migrate } from '@/lib/db/migrate';
+import { createTestDb } from '@/lib/db/test-db';
+
+import {
+  addEntry,
+  dayCalories,
+  getDay,
+  getEntry,
+  recentEntries,
+  restore,
+  saveEntry,
+  softDelete,
+} from './repo';
+import type { NewEntry, NewItem } from './types';
+
+async function freshDb() {
+  const db = await createTestDb();
+  await migrate(db);
+  return db;
+}
+
+function food(name: string, calories: number, changes: Partial<NewItem> = {}): NewItem {
+  return {
+    foodId: null,
+    name,
+    grams: null,
+    amountLabel: null,
+    per100g: null,
+    nutrients: { calories, protein: 0, carbs: 0, fat: 0 },
+    fruitVegGrams: 0,
+    extra: false,
+    ...changes,
+  };
+}
+
+function meal(changes: Partial<NewEntry> = {}): NewEntry {
+  return {
+    day: '2026-12-07',
+    slot: 'lunch',
+    time: '12:40',
+    name: 'Chicken rice bowl',
+    photoUri: null,
+    savedMealId: null,
+    servings: null,
+    portion: 1,
+    items: [
+      food('Grilled chicken', 210, { grams: 130, per100g: { calories: 161.5, protein: 27.7, carbs: 0, fat: 5.4 } }),
+      food('White rice', 260),
+    ],
+    ...changes,
+  };
+}
+
+test('an added entry comes back with its items in order', async () => {
+  const db = await freshDb();
+  const added = await addEntry(db, meal());
+  const read = await getEntry(db, added.id);
+  expect(read).toEqual(added);
+  expect(read?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice']);
+  expect(read?.items[0].per100g?.protein).toBe(27.7);
+  expect(read?.items[1].per100g).toBeNull();
+});
+
+test('a day leaves out other days and deleted entries, earliest first', async () => {
+  const db = await freshDb();
+  await addEntry(db, meal({ name: 'Dinner', time: '19:00', slot: 'dinner' }));
+  await addEntry(db, meal({ name: 'Breakfast', time: '08:10', slot: 'breakfast' }));
+  await addEntry(db, meal({ name: 'Yesterday', day: '2026-12-06' }));
+  const gone = await addEntry(db, meal({ name: 'Deleted' }));
+  await softDelete(db, gone.id);
+  expect((await getDay(db, '2026-12-07')).map((e) => e.name)).toEqual(['Breakfast', 'Dinner']);
+  expect(await getEntry(db, gone.id)).toBeNull();
+});
+
+test('restore brings a deleted entry back', async () => {
+  const db = await freshDb();
+  const added = await addEntry(db, meal());
+  await softDelete(db, added.id);
+  await restore(db, added.id);
+  expect(await getEntry(db, added.id)).toEqual(added);
+});
+
+test('saving replaces the fields and the items', async () => {
+  const db = await freshDb();
+  const added = await addEntry(db, meal());
+  const edited = {
+    ...added,
+    name: 'Rice bowl',
+    portion: 0.5,
+    day: '2026-12-06',
+    items: [{ ...added.items[1], grams: 150 }],
+  };
+  await saveEntry(db, edited);
+  expect(await getEntry(db, added.id)).toEqual(edited);
+});
+
+test('dayCalories sums each day and skips deleted entries', async () => {
+  const db = await freshDb();
+  await addEntry(db, meal());
+  await addEntry(db, meal({ day: '2026-12-06', portion: 0.5 }));
+  const gone = await addEntry(db, meal({ day: '2026-12-06' }));
+  await softDelete(db, gone.id);
+  expect(await dayCalories(db, '2026-12-01', '2026-12-07')).toEqual([
+    { day: '2026-12-06', calories: 235 },
+    { day: '2026-12-07', calories: 470 },
+  ]);
+});
+
+test('nutrients are stored as numbers SQL can add up, for long histories', async () => {
+  const db = await freshDb();
+  await addEntry(db, meal());
+  const row = await db.getFirstAsync<{ calories: number; protein: number }>(
+    'SELECT SUM(calories) AS calories, SUM(protein) AS protein FROM log_item',
+  );
+  expect(row).toEqual({ calories: 470, protein: 0 });
+});
+
+test('recent entries are the latest distinct meals by name', async () => {
+  const db = await freshDb();
+  await addEntry(db, meal({ name: 'Oats', day: '2026-12-05', time: '08:00' }));
+  await addEntry(db, meal({ name: 'Chicken rice bowl', day: '2026-12-06' }));
+  await addEntry(db, meal({ name: 'Oats', day: '2026-12-07', time: '08:00' }));
+  const recent = await recentEntries(db, '2026-11-30');
+  expect(recent.map((e) => `${e.name} ${e.day}`)).toEqual([
+    'Oats 2026-12-07',
+    'Chicken rice bowl 2026-12-06',
+  ]);
+});
