@@ -35,7 +35,9 @@ async function readyAll(): Promise<ReadyRecipe[]> {
   return RECIPES.map((r) => readyRecipe(r, foods)!);
 }
 
-const cardNames = () => screen.getAllByTestId('idea-card').map((card) => card.props.accessibilityLabel.split(',')[0]);
+// Labels read "{name}, {time and kcal}, {protein}"; names can hold commas themselves.
+const cardNames = () =>
+  screen.getAllByTestId('idea-card').map((card) => card.props.accessibilityLabel.split(', ').slice(0, -2).join(', '));
 
 beforeEach(() => jest.clearAllMocks());
 

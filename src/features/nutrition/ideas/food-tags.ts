@@ -38,6 +38,7 @@ export const FOOD_TAGS: FoodTags = {
   '2710281': { kind: 'vegetarian' }, // Honey
   // Vegan
   '172448': { kind: 'vegan', contains: ['Soy'] }, // Tofu, firm
+  '2707436': { kind: 'vegan', contains: ['Soy'] }, // Edamame, cooked
   '2707442': { kind: 'vegan', contains: ['Soy', 'Gluten'] }, // Soy sauce
   '2707537': { kind: 'vegan', contains: ['Nuts'] }, // Peanut butter
   '2707489': { kind: 'vegan', contains: ['Nuts'] }, // Almonds
