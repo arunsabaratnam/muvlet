@@ -167,6 +167,17 @@ test('a failed save says so and stays', async () => {
   expect(screen.getByRole('radio', { name: 'Lose some fat' })).toBeChecked();
 });
 
+test('without height, weight and age, Daily targets offers to add them', async () => {
+  await renderFood(<GoalScreen />, {
+    answers: { goal: 'Get stronger', sex: null, aboutDone: false, skippedAbout: true },
+  });
+  expect(await screen.findByText('Want daily targets?')).toBeOnTheScreen();
+  expect(screen.getByText('Daily targets')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Calories' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+  expect(router.push).toHaveBeenCalledWith('/food/details');
+});
+
 test('all of Goal & diet grows with the text size, but only so far', async () => {
   await renderFood(<GoalScreen />, { overrides: { targets } });
   await screen.findByText('Goal & diet');

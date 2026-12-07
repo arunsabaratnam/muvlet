@@ -1,0 +1,100 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { Alert } from 'react-native';
+import 'react-native-gesture-handler/jestSetup';
+
+import { loadAnswers } from '@/features/onboarding/saved-answers';
+import { WHEEL_ROW } from '@/features/onboarding/wheel-sheet';
+import { getJson } from '@/lib/db/kv';
+
+import { deriveSettings, OVERRIDES_KEY, type Overrides } from '../settings';
+import { failing, foodDb, renderFood, uncappedText } from '../test-utils';
+
+import DetailsScreen from './details-screen';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+// Someone who skipped About you in onboarding.
+const skipped = { goal: 'Get stronger' as const, sex: null, aboutDone: false, skippedAbout: true };
+
+async function savedSettings(db: Awaited<ReturnType<typeof foodDb>>) {
+  const overrides = (await getJson<Overrides>(db, OVERRIDES_KEY)) ?? {};
+  return deriveSettings(await loadAnswers(db), overrides);
+}
+
+beforeEach(() => jest.clearAllMocks());
+
+test('Save stays off until Male or Female is picked', async () => {
+  await renderFood(<DetailsScreen />, { answers: skipped });
+  expect(await screen.findByText('Your details')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Female' }));
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+});
+
+test('saving details gives an adult their targets', async () => {
+  const { db } = await renderFood(<DetailsScreen />, { answers: skipped });
+  expect((await savedSettings(db)).targets).toBeNull();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(router.back).toHaveBeenCalled();
+  const settings = await savedSettings(db);
+  expect(settings.hasDetails).toBe(true);
+  expect(settings.mode).toBe('protein');
+  expect(settings.targets?.calories).toBeGreaterThan(0);
+  expect(settings.targets?.protein).toBeGreaterThan(0);
+  expect(await loadAnswers(db)).toMatchObject({ sex: 'Male', aboutDone: true, skippedAbout: false });
+});
+
+test('details saved at 16 keep Just meals and no calorie target', async () => {
+  const { db } = await renderFood(<DetailsScreen />, { answers: skipped });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, 28' }));
+  // The wheel's rows run from 13, so the 3rd row is 16.
+  await fireEvent(screen.getByTestId('wheel'), 'momentumScrollEnd', {
+    nativeEvent: { contentOffset: { y: WHEEL_ROW * 3 } },
+  });
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByRole('button', { name: 'Age, 16' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  const settings = await savedSettings(db);
+  expect(settings.isMinor).toBe(true);
+  expect(settings.mode).toBe('meals');
+  expect(settings.targets?.calories).toBeNull();
+});
+
+test('height can be picked in centimetres', async () => {
+  await renderFood(<DetailsScreen />, { answers: skipped });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Height, 5′ 9″' }));
+  expect(screen.getByText('Your height')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'cm' }));
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByRole('button', { name: 'Height, 175 cm' })).toBeOnTheScreen();
+});
+
+test('a failed save says so and stays', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderFood(<DetailsScreen />, { db: failing(await foodDb({ answers: skipped }), 'writes') });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(alert).toHaveBeenCalledWith("Couldn't save that", 'Check your phone has space, then try again.');
+  expect(router.back).not.toHaveBeenCalled();
+});
+
+test('all of Your details grows with the text size, but only so far', async () => {
+  await renderFood(<DetailsScreen />, { answers: skipped });
+  await screen.findByText('Your details');
+  // Save is the app-wide button, sized for the whole app.
+  expect(uncappedText(['Save'])).toEqual([]);
+});

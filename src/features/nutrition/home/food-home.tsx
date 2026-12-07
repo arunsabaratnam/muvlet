@@ -7,9 +7,11 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Button } from '@/components/ui/button';
 import { colors } from '@/constants/theme';
 
+import { AddDetailsCard } from '../goal/add-details-card';
 import { addDays, useToday } from '../log/dates';
 import { useDayLog } from '../log/store';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
+import { useNutritionSettings } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 
 import { DayMeals } from './day-meals';
@@ -53,6 +55,7 @@ function ClockIcon() {
 /** The Food tab: how the day stands, ways to log, and the day's meals. */
 export default function FoodHome() {
   const today = useToday();
+  const { settings } = useNutritionSettings();
   // Days back from today, so the tab follows the clock past midnight.
   const [back, setBack] = useState(0);
   const [snapping, setSnapping] = useState(false);
@@ -84,6 +87,7 @@ export default function FoodHome() {
         </View>
 
         <SummaryCard day={day} today={today} entries={dayLog.entries} />
+        {settings.hasDetails ? null : <AddDetailsCard />}
 
         <View style={styles.actions}>
           <View style={styles.snap}>

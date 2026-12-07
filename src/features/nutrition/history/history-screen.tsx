@@ -9,6 +9,7 @@ import { colors, fonts } from '@/constants/theme';
 import { withCommas } from '@/features/onboarding/plan';
 
 import { BackButton } from '../add/back-button';
+import { AddDetailsCard } from '../goal/add-details-card';
 import { MealThumb } from '../home/meal-row';
 import { addDays, pastDayLabel, useToday } from '../log/dates';
 import type { PastDay } from '../log/repo';
@@ -98,6 +99,7 @@ export default function HistoryScreen() {
         </View>
 
         <GoalCard />
+        {settings.hasDetails ? null : <AddDetailsCard />}
 
         {failed ? (
           <View style={[food.card, styles.message]}>

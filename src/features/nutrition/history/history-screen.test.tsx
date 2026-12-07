@@ -118,3 +118,12 @@ test('all of Past meals grows with the text size, but only so far, in every mode
     expect(uncappedText()).toEqual([]);
   }
 });
+
+test('without height, weight and age, Past meals offers daily targets', async () => {
+  await renderFood(<HistoryScreen />, {
+    answers: { goal: 'Get stronger', sex: null, aboutDone: false, skippedAbout: true },
+  });
+  expect(await screen.findByText('Want daily targets?')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+  expect(router.push).toHaveBeenCalledWith('/food/details');
+});

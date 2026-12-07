@@ -24,6 +24,7 @@ import {
 import { useNutritionSettings } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 
+import { AddDetailsCard } from './add-details-card';
 import { ChoiceGroup } from './choice-group';
 import { Chip } from './chip';
 import { ValueRow } from './value-row';
@@ -155,7 +156,11 @@ export default function GoalScreen() {
           </Section>
         )}
 
-        {preview.isMinor || !preview.targets ? null : (
+        {preview.isMinor ? null : !preview.targets ? (
+          <Section title="Daily targets">
+            <AddDetailsCard />
+          </Section>
+        ) : (
           <Section title="Daily targets">
             <View style={[food.card, styles.list]}>
               {rows.map((key, i) => (

@@ -32,9 +32,12 @@ export function GoalCard() {
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.goal}>
           {settings.goal ?? 'No goal picked'}
         </Text>
-        <Text maxFontSizeMultiplier={TEXT_GROWTH} style={first ? styles.targets : food.muted}>
-          {first ?? 'No daily targets yet'}
-        </Text>
+        {/* Without targets, Past meals shows the way to add details under this card. */}
+        {first ? (
+          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.targets}>
+            {first}
+          </Text>
+        ) : null}
         {rest.map((line) => (
           <Text key={line} maxFontSizeMultiplier={TEXT_GROWTH} style={food.muted}>
             {line}
