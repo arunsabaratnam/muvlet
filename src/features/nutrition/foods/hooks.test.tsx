@@ -84,3 +84,13 @@ test('useFood loads a food, or null for one that isn’t there', async () => {
   await act(async () => {});
   expect(missing.result.current).toBeNull();
 });
+
+test("a search the database can't answer says unavailable, not no match", async () => {
+  jest.useFakeTimers();
+  const broken: Db = { ...foodsDb(), getAllAsync: () => Promise.reject(new Error('file is not a database')) };
+  const { result } = await renderHook(() => useFoodSearch('egg'), { wrapper: withFoods(broken) });
+  await act(async () => {
+    jest.advanceTimersByTime(150);
+  });
+  expect(result.current).toEqual({ hits: [], status: 'unavailable' });
+});

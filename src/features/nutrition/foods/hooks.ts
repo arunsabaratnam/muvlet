@@ -14,7 +14,10 @@ export function useFoodSearch(query: string): { hits: FoodHit[]; status: SearchS
   const db = useFoodsDb();
   const trimmed = query.trim();
   const searchable = toMatch(trimmed) !== null;
-  const [found, setFound] = useState<{ query: string; hits: FoodHit[] }>({ query: '', hits: [] });
+  const [found, setFound] = useState<{ query: string; hits: FoodHit[]; failed?: boolean }>({
+    query: '',
+    hits: [],
+  });
 
   useEffect(() => {
     if (!db || !searchable) return;
@@ -22,7 +25,8 @@ export function useFoodSearch(query: string): { hits: FoodHit[]; status: SearchS
     const timer = setTimeout(() => {
       searchFoods(db, trimmed).then(
         (hits) => live && setFound({ query: trimmed, hits }),
-        () => live && setFound({ query: trimmed, hits: [] }),
+        // A database that can't answer isn't "no match": say search isn't available.
+        () => live && setFound({ query: trimmed, hits: [], failed: true }),
       );
     }, DEBOUNCE_MS);
     return () => {
@@ -31,7 +35,7 @@ export function useFoodSearch(query: string): { hits: FoodHit[]; status: SearchS
     };
   }, [db, trimmed, searchable]);
 
-  if (db === null) return { hits: [], status: 'unavailable' };
+  if (db === null || (found.query === trimmed && found.failed)) return { hits: [], status: 'unavailable' };
   if (!searchable) return { hits: [], status: 'idle' };
   // While a new search runs, the last results stay up rather than flashing empty.
   return { hits: found.hits, status: found.query === trimmed ? 'done' : 'searching' };
