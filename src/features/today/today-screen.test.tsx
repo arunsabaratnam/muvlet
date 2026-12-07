@@ -1,10 +1,14 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { Pressable, Text } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
 
 import { forYouHref, readHref } from '@/features/for-you/links';
 import { READS, readingMinutes } from '@/features/for-you/reads';
 import { ForYouProvider } from '@/features/for-you/store';
+import { useFoodLog } from '@/features/nutrition/log/store';
+import { failing, foodDb, mealOn, quickItem, renderFood } from '@/features/nutrition/test-utils';
 
 import TodayScreen from './today-screen';
 
@@ -31,12 +35,21 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-const renderToday = (props: { first?: boolean } = {}) =>
-  render(
+type FoodSetup = Parameters<typeof renderFood>[1];
+
+/** Today inside the app's Food providers (it reads the food log), opened and settled. */
+async function renderToday(props: { first?: boolean } = {}, setup: FoodSetup = {}, extra?: ReactNode) {
+  const rendered = await renderFood(
     <ForYouProvider>
       <TodayScreen {...props} />
+      {extra}
     </ForYouProvider>,
+    setup,
   );
+  // The avatar's initial shows once the saved settings have loaded.
+  await screen.findByText('A');
+  return rendered;
+}
 
 const minutes = (id: keyof typeof READS) => readingMinutes(READS[id]);
 
@@ -92,14 +105,56 @@ test('finishing the workout earns its points and folds it into the chip', async 
   expect(screen.getByText('Sore or hurt? How to tell')).toBeOnTheScreen();
 });
 
-test('logging dinner counts its protein', async () => {
-  await renderToday();
-  expect(screen.getByText('58 g')).toBeOnTheScreen();
+// The real day is 28 September 2026, from the fake clock above.
+const REAL_DAY = '2026-09-28';
+const lunch = mealOn('Lunch', [quickItem('Chicken', 500, 40)], { day: REAL_DAY });
 
+test('on the real day the tile counts the food log against the protein target', async () => {
+  await renderToday({}, { overrides: { targets: { protein: 140 } }, seed: [lunch] });
+  expect(await screen.findByText('100 g')).toBeOnTheScreen();
+  expect(screen.getByText('protein left')).toBeOnTheScreen();
+  expect(screen.getByLabelText('100 grams of protein left today')).toBeOnTheScreen();
+});
+
+test("Today's meal steps don't add to the real day's protein", async () => {
+  await renderToday({}, { overrides: { targets: { protein: 140 } }, seed: [lunch] });
+  expect(await screen.findByText('100 g')).toBeOnTheScreen();
   await fireEvent.press(screen.getByText('Snap your dinner'));
   await fireEvent.press(screen.getByText('Snap a photo'));
+  expect(screen.getByText('100 g')).toBeOnTheScreen();
+});
 
-  expect(screen.getByText('20 g')).toBeOnTheScreen();
+/** Logs a meal from elsewhere in the app, as Food would. */
+function LogLunch() {
+  const log = useFoodLog();
+  return (
+    <Pressable onPress={() => log.add(lunch)}>
+      <Text>log lunch</Text>
+    </Pressable>
+  );
+}
+
+test('logging in Food updates the tile', async () => {
+  await renderToday({}, { overrides: { targets: { protein: 140 } } }, <LogLunch />);
+  expect(await screen.findByText('140 g')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('log lunch'));
+  expect(await screen.findByText('100 g')).toBeOnTheScreen();
+});
+
+test('with no protein target the tile shows protein eaten today', async () => {
+  await renderToday(
+    {},
+    { answers: { goal: 'Get stronger', sex: null, aboutDone: false, skippedAbout: true }, seed: [lunch] },
+  );
+  expect(await screen.findByText('40 g')).toBeOnTheScreen();
+  expect(screen.getByText('protein today')).toBeOnTheScreen();
+  expect(screen.getByLabelText('40 grams of protein today')).toBeOnTheScreen();
+});
+
+test('a log that can\'t be read shows a dash', async () => {
+  await renderToday({}, { db: failing(await foodDb({ seed: [lunch] }), 'reads') });
+  expect(await screen.findByLabelText("Protein left today isn't available")).toBeOnTheScreen();
+  expect(screen.getByText('–')).toBeOnTheScreen();
 });
 
 test('before the workout, For you shows one read from Axel', async () => {
@@ -181,6 +236,16 @@ async function tryDay(name: string) {
   await fireEvent(screen.getByText('A'), 'longPress');
   await fireEvent.press(screen.getByText(name));
 }
+
+test('a tried day keeps its own numbers: logging dinner counts its protein', async () => {
+  await tryDay('Back after 12 days');
+  expect(screen.getByText('58 g')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByText('Snap your dinner'));
+  await fireEvent.press(screen.getByText('Snap a photo'));
+
+  expect(screen.getByText('20 g')).toBeOnTheScreen();
+});
 
 test('a meal whose time has passed waits as a quiet line', async () => {
   await tryDay('Breakfast slipped by');

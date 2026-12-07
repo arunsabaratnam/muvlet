@@ -16,6 +16,7 @@ import {
   type DayNutrients,
   type PastDay,
 } from './repo';
+import { dayTotals } from './totals';
 import type { LogEntry, NewEntry, NewItem } from './types';
 
 /** How long "Undo" stays after a delete; longer with a screen reader, to reach the button. */
@@ -231,4 +232,10 @@ export function useEntry(id: string) {
   }, [db, id, version]);
 
   return state;
+}
+
+/** Protein eaten on `day` by the food log, read again whenever the log changes. */
+export function useLoggedProtein(day: string) {
+  const { entries, loading, error } = useDayLog(day);
+  return { eaten: dayTotals(entries).protein, loading, error };
 }

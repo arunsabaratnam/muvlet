@@ -18,6 +18,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors, fonts } from '@/constants/theme';
 import { dayKey, dayStateOf } from '@/features/for-you/pick';
 import { useForYou } from '@/features/for-you/store';
+import { proteinTile } from '@/features/nutrition/log/protein-today';
+import { useLoggedProtein } from '@/features/nutrition/log/store';
+import { useNutritionSettings } from '@/features/nutrition/settings-store';
 
 import { AskPill } from './ask-pill';
 import { CoachCard } from './coach-card';
@@ -103,6 +106,18 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
     setDay({ date, state, first });
   }, [setDay, date, state, first]);
   const { next, say } = day;
+
+  // The real day (on the phone's own clock) counts what the food log says was eaten today,
+  // against Food's protein target. Days tried from the list keep the mockup's numbers.
+  const { settings } = useNutritionSettings();
+  const logged = useLoggedProtein(date);
+  const protein =
+    start.at === undefined
+      ? logged.error
+        ? null
+        : proteinTile(logged.eaten, settings.targets?.protein ?? null)
+      : // A first day starts in the evening, so it asks only for dinner's protein.
+        proteinToday(day.steps, start.protein, start.first ? FIRST_DAY_PROTEIN : undefined);
   const scrollRef = useAnimatedRef();
   const offset = useScrollOffset(scrollRef);
   const workoutRef = useAnimatedRef();
@@ -186,12 +201,7 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
           {/* These slide along as the day above changes size. */}
           <Animated.View entering={riseIn(2)} layout={MOVE}>
             <Tiles
-              // A first day starts in the evening, so it asks only for dinner's protein.
-              protein={proteinToday(
-                day.steps,
-                start.protein,
-                start.first ? FIRST_DAY_PROTEIN : undefined,
-              )}
+              protein={protein}
               week={thisWeek(now, day.week, workout)}
             />
           </Animated.View>
