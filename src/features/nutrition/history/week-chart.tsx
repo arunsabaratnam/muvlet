@@ -39,14 +39,9 @@ export function WeekChart({ week }: { week: Week }) {
     <View style={styles.wrap}>
       <View accessible accessibilityRole="image" accessibilityLabel={chartLabel(week)} style={styles.chart}>
         {line === null ? null : (
-          <>
-            <Svg width="100%" height={2} style={[styles.line, { bottom: line }]}>
-              <Line x1="0" y1="1" x2="100%" y2="1" stroke={colors.disabledEdge} strokeWidth={2} strokeDasharray="6 5" />
-            </Svg>
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={[styles.target, { bottom: line + 4 }]}>
-              {amount(week.target!, week)}
-            </Text>
-          </>
+          <Svg width="100%" height={2} style={[styles.line, { bottom: line }]}>
+            <Line x1="0" y1="1" x2="100%" y2="1" stroke={colors.disabledEdge} strokeWidth={2} strokeDasharray="6 5" />
+          </Svg>
         )}
         <View style={styles.bars}>
           {week.days.map((d) => (
@@ -63,6 +58,12 @@ export function WeekChart({ week }: { week: Week }) {
             </View>
           ))}
         </View>
+        {/* The target's figure goes over the bars, so a tall day can't hide it. */}
+        {line === null ? null : (
+          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={[styles.target, { bottom: line + 4 }]}>
+            {amount(week.target!, week)}
+          </Text>
+        )}
       </View>
       <View style={styles.labels} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         {week.days.map((d) => (
@@ -93,7 +94,8 @@ const styles = StyleSheet.create({
   target: {
     position: 'absolute',
     right: 0,
-    paddingLeft: 6,
+    paddingHorizontal: 4,
+    borderRadius: 4,
     backgroundColor: colors.surface,
     fontFamily: fonts.bodySemiBold,
     fontSize: 12,
