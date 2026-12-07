@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -6,20 +6,18 @@ import Svg, { Path } from 'react-native-svg';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import { BackLink } from '@/features/progress/back-link';
 import { page } from '@/features/progress/card-style';
-import { CoachStill } from '@/features/today/coach-face';
+import { CoachFace } from '@/features/today/coach-face';
 import { Press } from '@/features/today/press';
+import type { CoachName } from '@/features/welcome/coach';
 
-import { allReadsHref, parsePicks, readHref } from './links';
-import { ReadRow } from './read-row';
-import { READS, readingMinutes } from './reads';
+import { coachHref, readHref, savedHref } from './links';
+import { COACH_AREAS, COACH_NAMES, COACH_ORDER, READS } from './reads';
+import { useForYou } from './store';
+import { TodayCardView } from './today-card';
 
-/** One read for right now, two up next, and a way to every read. Opened from Today. */
+/** Today's read on top, then how far through each coach's series you are. Opened from Today. */
 export default function ForYouScreen() {
-  const { picks } = useLocalSearchParams<{ picks?: string }>();
-  const [now, ...rest] = parsePicks(typeof picks === 'string' ? picks : undefined).map(
-    (id) => READS[id],
-  );
-  const upNext = rest.slice(0, 2);
+  const { saved } = useForYou();
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>
@@ -31,108 +29,138 @@ export default function ForYouScreen() {
           </Text>
         </View>
 
-        <Press
-          accessibilityRole="link"
-          accessibilityLabel={now.title}
-          onPress={() => router.push(readHref(now.id, 'for-you'))}
-          style={styles.hero}>
-          <View style={[styles.art, { backgroundColor: coachColors[now.coach].wash }]}>
-            <CoachStill coach={now.coach} size={112} zoom={0.85} />
-          </View>
-          <Text style={styles.when}>
-            {now.moment} · {readingMinutes(now)} min
-          </Text>
-          <Text style={styles.heroTitle}>{now.title}</Text>
-        </Press>
+        <TodayCardView size="large" onOpen={(id) => router.push(readHref(id, 'for-you'))} />
 
-        <View style={styles.upNext}>
+        <View style={styles.coaches}>
           <Text accessibilityRole="header" style={styles.heading}>
-            Up next
+            Your coaches
           </Text>
-          {upNext.map((read) => (
-            <ReadRow
-              key={read.id}
-              read={read}
-              sub={
-                read.moment === now.moment
-                  ? `${readingMinutes(read)} min`
-                  : `${read.moment} · ${readingMinutes(read)} min`
-              }
-              onPress={() => router.push(readHref(read.id, 'for-you'))}
-            />
+          {COACH_ORDER.map((coach) => (
+            <CoachRow key={coach} coach={coach} />
           ))}
+          {saved.length ? (
+            <Press
+              accessibilityRole="link"
+              accessibilityLabel={`Saved, ${saved.length}`}
+              onPress={() => router.push(savedHref)}
+              style={[styles.row, styles.savedRow]}>
+              <View style={styles.bookmark}>
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path
+                    d="M7 4h10v16l-5-3.5L7 20z"
+                    fill={colors.text}
+                    stroke={colors.text}
+                    strokeWidth={2}
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </View>
+              <Text style={[styles.name, styles.grow]}>Saved</Text>
+              <Text style={styles.count}>{saved.length}</Text>
+            </Press>
+          ) : null}
         </View>
-
-        <View style={styles.spacer} />
-
-        <Press
-          accessibilityRole="link"
-          onPress={() => router.push(allReadsHref)}
-          style={styles.all}>
-          <Text style={styles.allText}>All reads</Text>
-          <Svg width={18} height={18} viewBox="0 0 24 24">
-            <Path
-              d="M9 6l6 6-6 6"
-              fill="none"
-              stroke={colors.text}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </Press>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+/** A coach: what's next from them, and how far through their series you are. */
+function CoachRow({ coach }: { coach: CoachName }) {
+  const { progress, today } = useForYou();
+  const { total, done, next, fresh } = progress(coach);
+  if (!total) return null;
+
+  const name = COACH_NAMES[coach];
+  const area = COACH_AREAS[coach];
+  const finished = done === total;
+  // Today's read is theirs, wherever it sits in the series (Ask can pick a later one).
+  const isToday = today.kind === 'read' && !today.done && READS[today.id].coach === coach;
+  // Today's read is named in the card above, so its row just says so.
+  const line = finished
+    ? `All ${total} read`
+    : isToday
+      ? "Today's read"
+      : fresh
+        ? `New: ${READS[fresh].title}`
+        : `Next: ${READS[next!].title}`;
+  const label = `${name}, ${area}, ${finished ? `all ${total} read` : `${done} of ${total} read`}${
+    fresh ? ', new read' : ''
+  }`;
+
+  return (
+    <Press
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={() => router.push(coachHref(coach))}
+      style={styles.row}>
+      <CoachFace coach={coach} size={48} zoom={1.1} />
+      <View style={styles.grow}>
+        <View style={styles.nameLine}>
+          <Text style={styles.name}>
+            {name} <Text style={styles.area}>· {area}</Text>
+          </Text>
+          {fresh ? (
+            <Text
+              style={[
+                styles.newPill,
+                { backgroundColor: coachColors[coach].wash, color: coachColors[coach].text },
+              ]}>
+              New
+            </Text>
+          ) : null}
+        </View>
+        <Text numberOfLines={1} style={styles.line}>
+          {line}
+        </Text>
+      </View>
+      {finished ? (
+        <View style={styles.tick}>
+          <Svg width={15} height={15} viewBox="0 0 24 24">
+            <Path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              fill="none"
+              stroke={colors.onPrimary}
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        </View>
+      ) : (
+        <View style={styles.progress}>
+          <Text style={styles.count}>
+            {done} of {total}
+          </Text>
+          {/* No bar until there's progress, so a new series doesn't look like homework. */}
+          {done ? (
+            <View testID="progress-bar" style={styles.track}>
+              <View
+                style={[
+                  styles.fill,
+                  { width: `${(done / total) * 100}%`, backgroundColor: coachColors[coach].ink },
+                ]}
+              />
+            </View>
+          ) : null}
+        </View>
+      )}
+    </Press>
+  );
+}
+
 const styles = StyleSheet.create({
-  // Grows to the screen, so All reads sits at the bottom, and scrolls if text is large.
   content: {
-    flexGrow: 1,
     gap: 20,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 24,
+    paddingBottom: 32,
   },
   top: {
     gap: 4,
   },
-  hero: {
-    gap: 8,
-    paddingTop: 8,
-    paddingHorizontal: 8,
-    paddingBottom: 20,
-    borderRadius: 24,
-    borderWidth: 2,
-    borderBottomWidth: 6,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  art: {
-    height: 120,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  when: {
-    marginTop: 8,
-    paddingHorizontal: 10,
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  heroTitle: {
-    paddingHorizontal: 10,
-    fontFamily: fonts.headingHeavy,
-    fontSize: 26,
-    lineHeight: 30,
-    letterSpacing: -0.3,
-    color: colors.text,
-  },
-  upNext: {
-    gap: 4,
+  coaches: {
+    gap: 2,
   },
   heading: {
     marginHorizontal: 4,
@@ -141,24 +169,86 @@ const styles = StyleSheet.create({
     fontSize: 19,
     color: colors.text,
   },
-  spacer: {
-    flex: 1,
-  },
-  all: {
-    alignSelf: 'center',
-    minHeight: 48,
+  row: {
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    gap: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
   },
-  allText: {
+  grow: {
+    flex: 1,
+    gap: 2,
+  },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  name: {
     fontFamily: fonts.bodyExtraBold,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.text,
+  },
+  area: {
+    fontFamily: fonts.bodySemiBold,
+    color: colors.textSoft,
+  },
+  newPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 11.5,
+  },
+  line: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13.5,
+    color: colors.textSoft,
+  },
+  progress: {
+    width: 56,
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  count: {
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 13.5,
+    color: colors.textSoft,
+  },
+  track: {
+    width: 56,
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: colors.border,
+  },
+  fill: {
+    height: 6,
+    borderRadius: 3,
+  },
+  tick: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+    backgroundColor: colors.success,
+  },
+  savedRow: {
+    marginTop: 6,
+    paddingTop: 14,
+    borderTopWidth: 2,
+    borderTopColor: colors.surfaceMuted,
+  },
+  bookmark: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 24,
+    backgroundColor: colors.surfaceMuted,
   },
 });

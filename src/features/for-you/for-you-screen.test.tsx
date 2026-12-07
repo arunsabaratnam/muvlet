@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 
 import ForYouScreen from './for-you-screen';
-import { allReadsHref, readHref } from './links';
-import { READS, readingMinutes } from './reads';
+import { coachHref, readHref, savedHref } from './links';
+import { READ_IDS, type ReadId } from './reads';
+import { ForYouProvider, type Day } from './store';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
-  useLocalSearchParams: jest.fn(() => ({})),
 }));
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => ({
@@ -21,52 +21,92 @@ jest.mock(
 
 afterEach(() => {
   jest.clearAllMocks();
-  jest.mocked(useLocalSearchParams).mockReturnValue({});
 });
 
-const minutes = (id: keyof typeof READS) => readingMinutes(READS[id]);
+const monday: Day = { date: '2026-12-07', state: 'to-come', first: false };
+type Initial = Parameters<typeof ForYouProvider>[0]['initial'];
 
-test('shows the read for now, two up next and All reads', async () => {
-  jest.mocked(useLocalSearchParams).mockReturnValue({ picks: 'protein,rest-days,sore-or-hurt' });
-  await render(<ForYouScreen />);
+async function renderPage(initial: Initial = {}) {
+  await render(
+    <ForYouProvider initial={{ day: monday, ...initial }}>
+      <ForYouScreen />
+    </ForYouProvider>,
+  );
+}
+
+const readEach = (ids: readonly ReadId[], on = '2026-12-01') =>
+  Object.fromEntries(ids.map((id) => [id, on])) as Partial<Record<ReadId, string>>;
+
+test("today's read on top, then each coach's progress", async () => {
+  await renderPage();
 
   expect(screen.getByText('For you')).toBeOnTheScreen();
-  expect(screen.getByText('Protein, in plain numbers')).toBeOnTheScreen();
-  expect(screen.getByText(`For dinner · ${minutes('protein')} min`)).toBeOnTheScreen();
-  expect(screen.getByText('Up next')).toBeOnTheScreen();
-  expect(screen.getByText('What rest days do for your muscles')).toBeOnTheScreen();
-  expect(screen.getByText(`Rest day · ${minutes('rest-days')} min`)).toBeOnTheScreen();
-  expect(screen.getByText('Sore or hurt? How to tell')).toBeOnTheScreen();
-  expect(screen.getByText('All reads')).toBeOnTheScreen();
-  // Nothing else competes for attention.
-  expect(screen.queryByText('Add a little each week')).not.toBeOnTheScreen();
-  expect(screen.queryByText('3 quick high-protein breakfasts')).not.toBeOnTheScreen();
+  expect(screen.getByText('Your first session, step by step')).toBeOnTheScreen();
+  expect(screen.getByText('Your coaches')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Rex, Workouts, 0 of 4 read')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Axel, Form and setup, 0 of 3 read')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Luna, Rest and sleep, 0 of 4 read')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Sage, Food, 0 of 3 read')).toBeOnTheScreen();
+  // The card above already names it, so the row just says so.
+  expect(screen.getByText("Today's read")).toBeOnTheScreen();
+  // No bar until there's progress.
+  expect(screen.queryAllByTestId('progress-bar')).toHaveLength(0);
+  expect(screen.getByText('Next: How heavy should I start?')).toBeOnTheScreen();
+  // Nothing else competes with today's read.
+  expect(screen.queryByText('Up next')).not.toBeOnTheScreen();
+  expect(screen.queryByText('All reads')).not.toBeOnTheScreen();
+  expect(screen.queryByText('Saved')).not.toBeOnTheScreen();
 });
 
-test('falls back to the normal day without picks', async () => {
-  await render(<ForYouScreen />);
-  expect(screen.getByText('Add a little each week')).toBeOnTheScreen();
-  // Up next only names the moment when it differs from the read for now.
-  expect(screen.getAllByText(/Before your workout/)).toHaveLength(1);
-  expect(screen.getAllByText(`${minutes('bench-setup')} min`)).toHaveLength(2);
+test('opens today\'s read, a coach, and Saved', async () => {
+  await renderPage({ saved: ['protein'] });
 
-  jest.mocked(useLocalSearchParams).mockReturnValue({ picks: 'garbage' });
-  await render(<ForYouScreen />);
-  expect(screen.getByText('Add a little each week')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText(/^Your first session, step by step/));
+  expect(router.push).toHaveBeenCalledWith(readHref('first-session', 'for-you'));
+
+  await fireEvent.press(screen.getByLabelText('Axel, Form and setup, 0 of 3 read'));
+  expect(router.push).toHaveBeenCalledWith(coachHref('axel'));
+
+  await fireEvent.press(screen.getByLabelText('Saved, 1'));
+  expect(router.push).toHaveBeenCalledWith(savedHref);
 });
 
-test('opens a read, All reads, and goes back to Today', async () => {
-  await render(<ForYouScreen />);
+test('caught up: a calm card, and a tick on every coach', async () => {
+  await renderPage({ day: { ...monday, date: '2026-12-08' }, read: readEach(READ_IDS) });
 
-  await fireEvent.press(screen.getByLabelText('Add a little each week'));
-  expect(router.push).toHaveBeenCalledWith(readHref('add-a-little', 'for-you'));
+  expect(screen.getByText("You're all caught up")).toBeOnTheScreen();
+  expect(screen.getByText('New reads Monday')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Rex, Workouts, all 4 read')).toBeOnTheScreen();
+  expect(screen.getAllByText(/^All \d read$/)).toHaveLength(4);
+});
 
-  await fireEvent.press(screen.getByLabelText('Set up the bench the right way'));
-  expect(router.push).toHaveBeenCalledWith(readHref('bench-setup', 'for-you'));
+test("a new read shows on its coach's row", async () => {
+  const sageRead = readEach(['protein', 'around-training', 'breakfasts']);
+  await renderPage({ day: { ...monday, date: '2026-12-14', state: 'rest' }, read: sageRead });
 
-  await fireEvent.press(screen.getByText('All reads'));
-  expect(router.push).toHaveBeenCalledWith(allReadsHref);
+  expect(screen.getByLabelText('Sage, Food, 3 of 4 read, new read')).toBeOnTheScreen();
+  expect(screen.getByText('New')).toBeOnTheScreen();
+  expect(screen.getByText("Today's read")).toBeOnTheScreen();
+  expect(screen.getAllByTestId('progress-bar')).toHaveLength(1);
+});
 
+test("the first Monday drop shows even before a coach's earlier reads", async () => {
+  await renderPage({ day: { ...monday, date: '2026-12-14' } });
+
+  expect(screen.getByLabelText('Sage, Food, 0 of 4 read, new read')).toBeOnTheScreen();
+  expect(screen.getByText('New: Drinking enough water')).toBeOnTheScreen();
+});
+
+test("a coach's row says when today's read is theirs, even one Ask picked", async () => {
+  await renderPage({ queued: { date: '2026-12-06', id: 'sleep' } });
+
+  expect(screen.getByText('Sleep and your training')).toBeOnTheScreen();
+  expect(screen.getByText("Today's read")).toBeOnTheScreen();
+  expect(screen.queryByText('Next: Sore or hurt? How to tell')).not.toBeOnTheScreen();
+});
+
+test('the back link goes to Today', async () => {
+  await renderPage();
   await fireEvent.press(screen.getByText('Today'));
   expect(router.back).toHaveBeenCalledTimes(1);
 });

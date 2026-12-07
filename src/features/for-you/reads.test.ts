@@ -1,4 +1,13 @@
-import { isReadId, READ_IDS, readingMinutes, READS, type Read } from './reads';
+import {
+  COACH_ORDER,
+  isReadId,
+  LAUNCH,
+  READ_IDS,
+  readingMinutes,
+  READS,
+  seriesOf,
+  type Read,
+} from './reads';
 
 const COACHES = ['rex', 'axel', 'sage', 'luna'];
 // Placeholders, day-specific words, weights and "AI" don't belong in fixed reads.
@@ -24,8 +33,8 @@ function stub(count: number): Read {
 }
 
 test('every read is complete', () => {
-  expect(READ_IDS).toHaveLength(9);
-  expect(new Set(READ_IDS).size).toBe(9);
+  expect(READ_IDS).toHaveLength(16);
+  expect(new Set(READ_IDS).size).toBe(16);
   expect([...READ_IDS].sort()).toEqual(Object.keys(READS).sort());
 
   for (const id of READ_IDS) {
@@ -71,6 +80,18 @@ test('a stop says when to get help today, and when to call emergency services', 
   }
 });
 
+test('no supplement or caffeine advice, and dizziness means stop', () => {
+  for (const id of READ_IDS) {
+    for (const q of READS[id].questions) {
+      expect(q.question).not.toMatch(/coffee|caffeine|pre-?workout|supplement|shake/i);
+    }
+    const texts = [...READS[id].sections.map((s) => s.body), ...READS[id].questions.map((q) => q.answer)];
+    for (const text of texts) {
+      if (/dizz/i.test(text)) expect(text).toMatch(/stop/i);
+    }
+  }
+});
+
 test('pain is never answered with advice', () => {
   for (const id of READ_IDS) {
     for (const question of READS[id].questions) {
@@ -86,4 +107,39 @@ test('only real read ids count', () => {
   expect(isReadId('nope')).toBe(false);
   expect(isReadId(undefined)).toBe(false);
   expect(isReadId(3)).toBe(false);
+});
+
+test('each coach has a series of four, in order', () => {
+  expect(COACH_ORDER).toEqual(['rex', 'axel', 'luna', 'sage']);
+  expect(seriesOf('rex')).toEqual(['how-heavy', 'reps-and-stopping', 'add-a-little', 'missed-workout']);
+  expect(seriesOf('axel')).toEqual(['first-session', 'bench-setup', 'home-corner', 'machine-taken']);
+  expect(seriesOf('luna')).toEqual(['sore-or-hurt', 'rest-days', 'sleep', 'easy-stretch']);
+  expect(seriesOf('sage')).toEqual(['protein', 'around-training', 'breakfasts', 'water']);
+  for (const coach of COACH_ORDER) {
+    expect(seriesOf(coach).map((id) => READS[id].order)).toEqual([1, 2, 3, 4]);
+  }
+});
+
+test('where a read fits, and when it comes out', () => {
+  expect(READS['home-corner'].place).toBe('home');
+  expect(READS['machine-taken'].place).toBe('gym');
+  expect(READS.water.releasedOn).toBe('2026-12-14');
+  for (const id of READ_IDS) {
+    const { releasedOn } = READS[id];
+    expect(releasedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Number.isNaN(new Date(releasedOn).getTime())).toBe(false);
+    expect(releasedOn >= LAUNCH).toBe(true);
+    if (id !== 'water') expect(releasedOn).toBe(LAUNCH);
+  }
+});
+
+test('a question can only lead to another real read', () => {
+  const leads = READ_IDS.flatMap((id) =>
+    READS[id].questions.filter((q) => q.leadsTo).map((q) => ({ id, to: q.leadsTo! })),
+  );
+  expect(leads.length).toBeGreaterThan(0);
+  for (const { id, to } of leads) {
+    expect(isReadId(to)).toBe(true);
+    expect(to).not.toBe(id);
+  }
 });

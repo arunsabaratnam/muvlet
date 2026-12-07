@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { forYouHref, readHref } from '@/features/for-you/links';
+import { READS, readingMinutes } from '@/features/for-you/reads';
+import { ForYouProvider } from '@/features/for-you/store';
 
 import TodayScreen from './today-screen';
 
@@ -29,6 +31,15 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
+const renderToday = (props: { first?: boolean } = {}) =>
+  render(
+    <ForYouProvider>
+      <TodayScreen {...props} />
+    </ForYouProvider>,
+  );
+
+const minutes = (id: keyof typeof READS) => readingMinutes(READS[id]);
+
 async function wait(ms: number) {
   await act(async () => {
     jest.advanceTimersByTime(ms);
@@ -36,7 +47,7 @@ async function wait(ms: number) {
 }
 
 test('shows the day, the greeting and the level', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   expect(screen.getByText('Monday, Sept 28')).toBeOnTheScreen();
   expect(screen.getByText('Good evening, Arun')).toBeOnTheScreen();
@@ -46,7 +57,7 @@ test('shows the day, the greeting and the level', async () => {
 });
 
 test('lays the day out in sections, with breakfast already done', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   expect(screen.getByText('Morning')).toBeOnTheScreen();
   expect(screen.getByText('Breakfast · 28 g protein')).toBeOnTheScreen();
@@ -63,7 +74,7 @@ test('lays the day out in sections, with breakfast already done', async () => {
 });
 
 test('finishing the workout earns its points and folds it into the chip', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   await fireEvent.press(screen.getByText('Start workout'));
   expect(screen.getByText('Push Day A done')).toBeOnTheScreen();
@@ -82,7 +93,7 @@ test('finishing the workout earns its points and folds it into the chip', async 
 });
 
 test('logging dinner counts its protein', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
   expect(screen.getByText('58 g')).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByText('Snap your dinner'));
@@ -91,37 +102,32 @@ test('logging dinner counts its protein', async () => {
   expect(screen.getByText('20 g')).toBeOnTheScreen();
 });
 
-test('before the workout, For you is about the workout', async () => {
-  await render(<TodayScreen />);
+test('before the workout, For you shows one read from Axel', async () => {
+  await renderToday();
 
-  expect(screen.getByText('Add a little each week')).toBeOnTheScreen();
-  expect(screen.getByText('Set up the bench the right way')).toBeOnTheScreen();
-  // Reading time only, never cooking or stretching time. The minutes stay with the last word,
-  // so a wrapped label never leaves "min" alone on a line.
-  const asWritten = { normalizer: (text: string) => text };
-  expect(screen.getAllByText('Before your workout\u00a0·\u00a01\u00a0min', asWritten)).toHaveLength(
-    2,
-  );
+  expect(screen.getByText('Your first session, step by step')).toBeOnTheScreen();
+  expect(screen.getByText(`Axel · ${minutes('first-session')} min`)).toBeOnTheScreen();
+  // One card only.
+  expect(screen.queryByText('Set up the bench the right way')).not.toBeOnTheScreen();
+  expect(screen.queryByText('How heavy should I start?')).not.toBeOnTheScreen();
 });
 
-test('See all opens the For you page with all three reads', async () => {
-  await render(<TodayScreen />);
+test('See all opens the For you page', async () => {
+  await renderToday();
 
   await fireEvent.press(screen.getByText('See all'));
-  expect(router.push).toHaveBeenCalledWith(
-    forYouHref(['add-a-little', 'bench-setup', 'machine-taken']),
-  );
+  expect(router.push).toHaveBeenCalledWith(forYouHref());
 });
 
-test('a For you card opens its read', async () => {
-  await render(<TodayScreen />);
+test("the For you card opens today's read", async () => {
+  await renderToday();
 
-  await fireEvent.press(screen.getByLabelText('Add a little each week'));
-  expect(router.push).toHaveBeenCalledWith(readHref('add-a-little', 'today'));
+  await fireEvent.press(screen.getByLabelText(/^Your first session, step by step/));
+  expect(router.push).toHaveBeenCalledWith(readHref('first-session', 'today'));
 });
 
 test('a done step can be opened from its chip and undone', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   await fireEvent.press(screen.getByText('Breakfast · 28 g protein'));
   await fireEvent.press(screen.getByText('Breakfast logged'));
@@ -136,7 +142,7 @@ test('a done step can be opened from its chip and undone', async () => {
 });
 
 test('another step can be opened instead', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   await fireEvent.press(screen.getByText('Wind-down stretch'));
 
@@ -145,7 +151,7 @@ test('another step can be opened instead', async () => {
 });
 
 test('the workout can be looked over first, and started from there', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   await fireEvent.press(screen.getByText('Preview'));
   expect(screen.getByText('Workout · 45 min')).toBeOnTheScreen();
@@ -160,7 +166,7 @@ test('the workout can be looked over first, and started from there', async () =>
 });
 
 test('the stretch shows its moves', async () => {
-  await render(<TodayScreen />);
+  await renderToday();
 
   await fireEvent.press(screen.getByText('Wind-down stretch'));
   await fireEvent.press(screen.getByText('See 5 moves'));
@@ -171,7 +177,7 @@ test('the stretch shows its moves', async () => {
 
 // Development builds open Today on other days from a long press on the avatar.
 async function tryDay(name: string) {
-  await render(<TodayScreen />);
+  await renderToday();
   await fireEvent(screen.getByText('A'), 'longPress');
   await fireEvent.press(screen.getByText(name));
 }
@@ -229,7 +235,8 @@ test('a rest day has nothing to tick', async () => {
   expect(screen.getByText('Easy walk · optional')).toBeOnTheScreen();
   expect(screen.queryByText('Push Day A')).not.toBeOnTheScreen();
   expect(screen.getByText('5-week streak')).toBeOnTheScreen();
-  expect(screen.getByText('What rest days do for your muscles')).toBeOnTheScreen();
+  // A rest day is Sage's turn.
+  expect(screen.getByText('Protein, in plain numbers')).toBeOnTheScreen();
 });
 
 test('coming back after time away eases in', async () => {
@@ -255,7 +262,7 @@ test('on a break, meals are optional until the plan is back on', async () => {
 });
 
 test('straight after onboarding, Today opens on a first day', async () => {
-  await render(<TodayScreen first />);
+  await renderToday({ first: true });
 
   // Building the plan already earned the first points.
   expect(screen.getByText('Newcomer')).toBeOnTheScreen();
@@ -268,7 +275,9 @@ test('straight after onboarding, Today opens on a first day', async () => {
   expect(screen.getByText('0 of 3 workouts · first one tonight')).toBeOnTheScreen();
   expect(screen.getByText('Tomorrow')).toBeOnTheScreen();
   expect(screen.getByText('Rest day · next workout Wed')).toBeOnTheScreen();
-  expect(screen.queryByText('For you')).not.toBeOnTheScreen();
+  // One read before the first workout, and nothing else to browse yet.
+  expect(screen.getByText('How heavy should I start?')).toBeOnTheScreen();
+  expect(screen.queryByText('See all')).not.toBeOnTheScreen();
 
   await wait(700);
   expect(
@@ -277,7 +286,7 @@ test('straight after onboarding, Today opens on a first day', async () => {
 });
 
 test('the plan built in onboarding has no undo', async () => {
-  await render(<TodayScreen first />);
+  await renderToday({ first: true });
 
   await fireEvent.press(screen.getByText('Plan built · +50'));
   await fireEvent.press(screen.getByText('Plan built'));
@@ -286,7 +295,7 @@ test('the plan built in onboarding has no undo', async () => {
 });
 
 test('a first workout can move to the next workout day', async () => {
-  await render(<TodayScreen first />);
+  await renderToday({ first: true });
 
   await fireEvent.press(screen.getByText('Not tonight? Move it to Wednesday'));
   expect(screen.queryByText('Start workout')).not.toBeOnTheScreen();

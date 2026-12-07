@@ -11,6 +11,7 @@ import { CoachFace } from '@/features/today/coach-face';
 import { readHref } from './links';
 import { MissingRead } from './missing-read';
 import { COACH_NAMES, isReadId, READS, type Question, type ReadId } from './reads';
+import { useForYou } from './store';
 
 // How long the coach "types" before an answer shows.
 const TYPING_MS = 600;
@@ -32,6 +33,14 @@ function Ask({ id }: { id: ReadId }) {
   const read = READS[id];
   const name = COACH_NAMES[read.coach];
   const reduceMotion = useReducedMotion();
+  const { queue, isRead, today } = useForYou();
+  // A question can pick the next day's read, unless it's read or already today's.
+  const tomorrowFor = (question: Question) => {
+    const next = question.leadsTo;
+    if (!next || isRead(next)) return undefined;
+    if (today.kind === 'read' && today.id === next) return undefined;
+    return next;
+  };
   const [asked, setAsked] = useState<number[]>([]);
   const [choosing, setChoosing] = useState(true);
   const [typing, setTyping] = useState(false);
@@ -43,6 +52,8 @@ function Ask({ id }: { id: ReadId }) {
   const pick = (index: number) => {
     // A quick double tap asks once.
     setAsked((now) => (now.includes(index) ? now : [...now, index]));
+    const next = tomorrowFor(read.questions[index]);
+    if (next) queue(next);
     setChoosing(false);
     if (reduceMotion) return;
     setTyping(true);
@@ -103,7 +114,11 @@ function Ask({ id }: { id: ReadId }) {
                     {waiting ? (
                       <Typing name={name} />
                     ) : (
-                      <Reply id={id} question={question} />
+                      <Reply
+                        id={id}
+                        question={question}
+                        tomorrow={tomorrowFor(question)}
+                      />
                     )}
                   </View>
                 </View>
@@ -127,9 +142,14 @@ function Ask({ id }: { id: ReadId }) {
   );
 }
 
-type ReplyProps = { id: ReadId; question: Question };
+type ReplyProps = {
+  id: ReadId;
+  question: Question;
+  /** The read this question picked for the next day. */
+  tomorrow?: ReadId;
+};
 
-function Reply({ id, question }: ReplyProps) {
+function Reply({ id, question, tomorrow }: ReplyProps) {
   if (question.kind === 'stop') {
     return (
       <View style={styles.answer}>
@@ -148,6 +168,11 @@ function Reply({ id, question }: ReplyProps) {
         style={({ pressed }) => [styles.from, pressed && styles.pressed]}>
         <Text style={styles.fromText}>From the read: {question.from}</Text>
       </Pressable>
+      {tomorrow ? (
+        <Text style={styles.tomorrow}>
+          Tomorrow in For you: <Text style={styles.tomorrowTitle}>{READS[tomorrow].title}</Text>
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -277,6 +302,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 13,
     color: colors.textSoft,
+  },
+  // A quiet line, not a box.
+  tomorrow: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textMuted,
+  },
+  tomorrowTitle: {
+    fontFamily: fonts.bodyExtraBold,
+    color: colors.text,
   },
   stopTitle: {
     fontFamily: fonts.heading,

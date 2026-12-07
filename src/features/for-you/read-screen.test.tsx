@@ -8,7 +8,7 @@ import { contrastRatio } from '@/test/contrast';
 import { askHref } from './links';
 import ReadScreen from './read-screen';
 import { READS, readingMinutes } from './reads';
-import { SavedReadsProvider, useSavedReads } from './saved';
+import { ForYouProvider, useForYou } from './store';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
@@ -29,19 +29,26 @@ afterEach(() => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'bench-setup', from: 'for-you' });
 });
 
-/** Shows what's saved, to check the bookmark against. */
+/** Shows what's saved, read and today's, to check the screen against. */
 function SavedList() {
-  const { saved } = useSavedReads();
-  return <Text>{`Saved: ${saved.join(',') || 'none'}`}</Text>;
+  const { saved, today, isRead } = useForYou();
+  const card = today.kind === 'read' ? `${today.id}${today.done ? ' done' : ''}` : 'caught up';
+  return (
+    <>
+      <Text>{`Saved: ${saved.join(',') || 'none'}`}</Text>
+      <Text>{`Today: ${card}`}</Text>
+      <Text>{`Read: ${isRead('first-session') ? 'yes' : 'no'}`}</Text>
+    </>
+  );
 }
 
 async function renderRead(params: Record<string, string>) {
   jest.mocked(useLocalSearchParams).mockReturnValue(params);
   await render(
-    <SavedReadsProvider>
+    <ForYouProvider initial={{ day: { date: '2026-12-07', state: 'to-come', first: false } }}>
       <ReadScreen />
       <SavedList />
-    </SavedReadsProvider>,
+    </ForYouProvider>,
   );
 }
 
@@ -91,8 +98,11 @@ test('the back link names where the read was opened from', async () => {
   await renderRead({ id: 'protein', from: 'today' });
   expect(screen.getByText('Today')).toBeOnTheScreen();
 
-  await renderRead({ id: 'protein', from: 'all-reads' });
-  expect(screen.getByText('All reads')).toBeOnTheScreen();
+  await renderRead({ id: 'protein', from: 'coach' });
+  expect(screen.getByText('Sage')).toBeOnTheScreen();
+
+  await renderRead({ id: 'protein', from: 'saved' });
+  expect(screen.getByText('Saved')).toBeOnTheScreen();
 
   await renderRead({ id: 'protein' });
   expect(screen.getByText('For you')).toBeOnTheScreen();
@@ -107,4 +117,32 @@ test("an unknown read says so instead of breaking", async () => {
   const { color } = StyleSheet.flatten(line.props.style);
   expect(contrastRatio(color, colors.background)).toBeGreaterThanOrEqual(4.5);
   expect(screen.getByText('For you')).toBeOnTheScreen();
+});
+
+const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 390, height } } });
+
+test("a read counts once its remember box comes into view", async () => {
+  await renderRead({ id: 'first-session', from: 'today' });
+  const scroll = screen.getByTestId('read-scroll');
+  await fireEvent(scroll, 'layout', layout(0, 600));
+  await fireEvent(screen.getByTestId('remember'), 'layout', layout(900, 80));
+  expect(screen.getByText('Read: no')).toBeOnTheScreen();
+
+  await fireEvent.scroll(scroll, {
+    nativeEvent: {
+      contentOffset: { x: 0, y: 400 },
+      layoutMeasurement: { width: 390, height: 600 },
+      contentSize: { width: 390, height: 1500 },
+    },
+  });
+  expect(screen.getByText('Read: yes')).toBeOnTheScreen();
+  // It was today's read, so today's card now shows it done.
+  expect(screen.getByText('Today: first-session done')).toBeOnTheScreen();
+});
+
+test('a short read counts as soon as it opens', async () => {
+  await renderRead({ id: 'first-session', from: 'today' });
+  await fireEvent(screen.getByTestId('read-scroll'), 'layout', layout(0, 900));
+  await fireEvent(screen.getByTestId('remember'), 'layout', layout(500, 80));
+  expect(screen.getByText('Read: yes')).toBeOnTheScreen();
 });
