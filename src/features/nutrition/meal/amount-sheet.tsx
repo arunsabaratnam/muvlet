@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
@@ -11,17 +11,34 @@ import { TEXT_GROWTH } from '../styles';
 type AmountSheetProps = {
   visible: boolean;
   name: string;
-  grams: number;
+  /** Null for an item without a weight (a quick add): then it can only be removed. */
+  grams: number | null;
   onDone: (grams: number) => void;
+  /** When given, the sheet offers "Remove from meal". */
+  onRemove?: () => void;
   onClose: () => void;
 };
 
-/** Change how many grams of one food were eaten. */
-export function AmountSheet({ visible, name, grams, onDone, onClose }: AmountSheetProps) {
+/** Change how many grams of one food were eaten, or take it out of the meal. */
+export function AmountSheet({ visible, name, grams, onDone, onRemove, onClose }: AmountSheetProps) {
   return (
-    <Sheet visible={visible} onClose={onClose} header={<Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.title}>{name}</Text>}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      header={
+        <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.title}>
+          {name}
+        </Text>
+      }>
       {/* Remounts with each opening, so it starts from the item's current amount. */}
-      {visible ? <AmountForm grams={grams} onDone={onDone} /> : null}
+      {visible && grams !== null ? <AmountForm grams={grams} onDone={onDone} /> : null}
+      {visible && onRemove ? (
+        <Pressable accessibilityRole="button" onPress={onRemove} style={styles.remove}>
+          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.removeText}>
+            Remove from meal
+          </Text>
+        </Pressable>
+      ) : null}
     </Sheet>
   );
 }
@@ -75,6 +92,17 @@ const styles = StyleSheet.create({
     fontFamily: fonts.headingHeavy,
     fontSize: 36,
     color: colors.text,
+  },
+  remove: {
+    alignSelf: 'center',
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  removeText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 16,
+    color: colors.textMuted,
   },
   unit: {
     fontFamily: fonts.bodySemiBold,
