@@ -114,6 +114,12 @@ test("Food's Past meals button opens Past meals", async () => {
   expect(router.push).toHaveBeenCalledWith('/food/history');
 });
 
+test('Goal & diet opens from Food', async () => {
+  await renderFood(<FoodHome />);
+  await fireEvent.press(await screen.findByLabelText('Goal & diet'));
+  expect(router.push).toHaveBeenCalledWith('/food/goal');
+});
+
 test('Food offers daily targets without height, weight and age, and Add opens Your details', async () => {
   for (const answers of [{ goal: 'Get stronger' as const, sex: null, aboutDone: false, skippedAbout: true }, null]) {
     jest.mocked(router.push).mockClear();

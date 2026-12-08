@@ -53,6 +53,16 @@ function ClockIcon() {
   );
 }
 
+function SlidersIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke={colors.text} strokeWidth={2} strokeLinecap="round" />
+      <Circle cx={15} cy={7} r={2.2} fill="none" stroke={colors.text} strokeWidth={2} />
+      <Circle cx={9} cy={17} r={2.2} fill="none" stroke={colors.text} strokeWidth={2} />
+    </Svg>
+  );
+}
+
 /** The Food tab: how the day stands, ways to log, and the day's meals. */
 export default function FoodHome() {
   const today = useToday();
@@ -83,13 +93,22 @@ export default function FoodHome() {
               }}
             />
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Past meals"
-            onPress={() => router.push('/food/history')}
-            style={({ pressed }) => [styles.past, pressed && styles.pastPressed]}>
-            <ClockIcon />
-          </Pressable>
+          <View style={styles.headerButtons}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Goal & diet"
+              onPress={() => router.push('/food/goal')}
+              style={({ pressed }) => [styles.past, pressed && styles.pastPressed]}>
+              <SlidersIcon />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Past meals"
+              onPress={() => router.push('/food/history')}
+              style={({ pressed }) => [styles.past, pressed && styles.pastPressed]}>
+              <ClockIcon />
+            </Pressable>
+          </View>
         </View>
 
         <SummaryCard day={day} today={today} entries={dayLog.entries} />
@@ -137,6 +156,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: 8,
   },
   past: {
     width: 46,
