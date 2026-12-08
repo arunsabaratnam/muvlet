@@ -132,10 +132,21 @@ export default function SearchScreen() {
   const { hits, status } = useFoodSearch(typed);
   const { foods: yours, settled: yoursSettled } = useCustomFoods(typed);
   const { meals: savedMeals, settled: mealsSettled } = useSavedMeals(typed);
+  // The list follows the last query every part of Search has answered for, so it never empties
+  // while new results load. Clearing the box answers at once.
+  const answered =
+    typed === '' || (status !== 'searching' && yoursSettled && (addTo !== undefined || mealsSettled));
+  const [lastAnswered, setLastAnswered] = useState('');
+  if (answered && lastAnswered !== typed) setLastAnswered(typed);
+  const shown = answered ? typed : lastAnswered;
+  // Rows kept from an older query can't be logged until the new answer replaces them.
+  const stale = shown !== typed;
   const meals = addTo ? [] : savedMeals;
   const matching = addTo
     ? []
-    : recent.filter((entry) => entry.name.toLowerCase().includes(typed.toLowerCase()));
+    : recent.filter((entry) => entry.name.toLowerCase().includes(shown.toLowerCase()));
+  const shownFoods = shown ? yours : [];
+  const shownHits = shown ? hits : [];
   // Only once every part of Search has answered for what's typed, so No match never flashes.
   const noMatch =
     typed !== '' &&
@@ -270,8 +281,8 @@ export default function SearchScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Add ${entry.name}`}
-                      accessibilityState={{ disabled: busy }}
-                      disabled={busy}
+                      accessibilityState={{ disabled: busy || stale }}
+                      disabled={busy || stale}
                       onPress={() => relog(entry)}
                       style={({ pressed }) => [rowStyles.add, pressed && rowStyles.pressed]}>
                       <PlusIcon />
@@ -283,7 +294,7 @@ export default function SearchScreen() {
           </View>
         ) : null}
 
-        {addTo || (typed && !meals.length) ? null : (
+        {addTo || (shown && !meals.length) ? null : (
           <View style={styles.section}>
             <View style={styles.sectionTop}>
               <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
@@ -310,7 +321,7 @@ export default function SearchScreen() {
                     nutrients={perServing(meal)}
                     photo={meal.photoUri}
                     last={i === meals.length - 1}
-                    busy={busy}
+                    busy={busy || stale}
                     onOpen={() =>
                       router.push({
                         pathname: '/log/saved-meal/[id]',
@@ -325,21 +336,21 @@ export default function SearchScreen() {
           </View>
         )}
 
-        {yours.length ? (
+        {shownFoods.length ? (
           <View style={styles.section}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
               Your foods
             </Text>
             <View style={[food.card, styles.list]}>
-              {yours.map((saved, i) => (
+              {shownFoods.map((saved, i) => (
                 <FoodRow
                   key={saved.id}
                   name={saved.name}
                   amountLabel={saved.servingLabel}
                   nutrients={saved.perServing}
                   photo={saved.photoUri}
-                  last={i === yours.length - 1}
-                  busy={busy}
+                  last={i === shownFoods.length - 1}
+                  busy={busy || stale}
                   // Adding to a meal, a tap adds it too; otherwise it opens to log again.
                   onOpen={() =>
                     addTo
@@ -356,21 +367,21 @@ export default function SearchScreen() {
           </View>
         ) : null}
 
-        {hits.length ? (
+        {shownHits.length ? (
           <View style={styles.section}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
               Foods
             </Text>
             <View style={[food.card, styles.list]}>
-              {hits.map((hit, i) => (
+              {shownHits.map((hit, i) => (
                 <FoodRow
                   key={hit.id}
                   name={hit.name}
                   amountLabel={hit.portion.label}
                   nutrients={itemNutrients(hit.per100g, hit.portion.grams)}
-                  last={i === hits.length - 1}
+                  last={i === shownHits.length - 1}
                   // Rows left from the last query can't be added while the new one is searched.
-                  busy={busy || status === 'searching'}
+                  busy={busy || stale || status === 'searching'}
                   onOpen={() => openFood(hit.id)}
                   onAdd={() => addFood(hit)}
                 />
