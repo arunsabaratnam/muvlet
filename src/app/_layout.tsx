@@ -15,6 +15,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { AuthProvider } from '@/features/account/auth-provider';
 import { FoodsProvider } from '@/features/nutrition/foods/provider';
 import { FoodLogProvider } from '@/features/nutrition/log/store';
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
@@ -51,27 +52,30 @@ export default function RootLayout() {
 
   return (
     <CoachFiles value={coachFiles}>
-      <DbProvider>
-        {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
-        <NutritionSettingsProvider>
-          <FoodLogProvider>
-            <FoodsProvider>
-              <HideSplash />
-              <StatusBar style="dark" />
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="(tabs)" />
-                {/* Logging food covers the tabs, and closes back to where it was opened. */}
-                <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-                {/* A badge's moment covers everything, tab bar included. */}
-                <Stack.Screen
-                  name="badge/[id]"
-                  options={{ presentation: 'fullScreenModal', animation: 'fade' }}
-                />
-              </Stack>
-            </FoodsProvider>
-          </FoodLogProvider>
-        </NutritionSettingsProvider>
-      </DbProvider>
+      {/* Who's signed in; offline never signs anyone out. */}
+      <AuthProvider>
+        <DbProvider>
+          {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
+          <NutritionSettingsProvider>
+            <FoodLogProvider>
+              <FoodsProvider>
+                <HideSplash />
+                <StatusBar style="dark" />
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="(tabs)" />
+                  {/* Logging food covers the tabs, and closes back to where it was opened. */}
+                  <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+                  {/* A badge's moment covers everything, tab bar included. */}
+                  <Stack.Screen
+                    name="badge/[id]"
+                    options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+                  />
+                </Stack>
+              </FoodsProvider>
+            </FoodLogProvider>
+          </NutritionSettingsProvider>
+        </DbProvider>
+      </AuthProvider>
     </CoachFiles>
   );
 }
