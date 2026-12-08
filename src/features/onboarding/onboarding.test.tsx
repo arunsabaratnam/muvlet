@@ -77,6 +77,14 @@ async function pressContinue() {
   await fireEvent.press(screen.getAllByText('Continue').at(-1)!);
 }
 
+// Opens each of height, weight and age and keeps the value it starts on.
+async function pickDetails() {
+  for (const label of ['Height', 'Weight', 'Age']) {
+    await fireEvent.press(screen.getByRole('button', { name: `${label}, Choose` }));
+    await fireEvent.press(screen.getByText('Done'));
+  }
+}
+
 // From the intro to the last question, picking "Lose some fat".
 async function answerEverything() {
   await pressContinue();
@@ -89,6 +97,7 @@ async function answerEverything() {
   await pressContinue();
   await pressContinue();
   await fireEvent.press(screen.getByText('Female'));
+  await pickDetails();
   await pressContinue();
 }
 
@@ -224,6 +233,37 @@ test('About you needs Male or Female to continue, but can be skipped', async () 
   expect(app.pathname()).toBe('/onboarding/limits');
 });
 
+test('About you needs height, weight and age picked too', async () => {
+  const app = await start('about');
+  await fireEvent.press(screen.getByText('Male'));
+  await pressContinue();
+  expect(app.pathname()).toBe('/onboarding/about');
+  await pickDetails();
+  await pressContinue();
+  expect(app.pathname()).toBe('/onboarding/limits');
+});
+
+test('each detail reads Choose until it is picked, then shows its value', async () => {
+  await start('about');
+  for (const row of ['Height, Choose', 'Weight, Choose', 'Age, Choose']) {
+    expect(screen.getByRole('button', { name: row })).toBeOnTheScreen();
+  }
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, Choose' }));
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByRole('button', { name: 'Age, 28' })).toBeOnTheScreen();
+});
+
+test('coming back to About you keeps the details picked', async () => {
+  const app = await start('about');
+  await fireEvent.press(screen.getByText('Male'));
+  await pickDetails();
+  await pressContinue();
+  await act(async () => fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!));
+  expect(app.pathname()).toBe('/onboarding/about');
+  expect(screen.getAllByRole('button', { name: 'Age, 28' }).length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: 'Age, Choose' })).toBeNull();
+});
+
 test('nothing to go easy on is one tap, and clears any areas picked', async () => {
   const app = await start('limits');
   await pressContinue();
@@ -249,9 +289,9 @@ test('height, weight and age are picked on a wheel in a sheet', async () => {
   await start('about');
   // Units live in the sheets now, not on the screen.
   expect(screen.queryByText('kg')).not.toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Height, 5′ 9″' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Height, Choose' })).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Weight, 170 lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Weight, Choose' }));
   expect(screen.getByText('Your weight')).toBeOnTheScreen();
   await fireEvent(screen.getByRole('adjustable', { name: 'Weight' }), 'accessibilityAction', {
     nativeEvent: { actionName: 'increment' },
@@ -263,7 +303,7 @@ test('height, weight and age are picked on a wheel in a sheet', async () => {
 
 test('a flick of the wheel picks the row it stops on', async () => {
   await start('about');
-  await fireEvent.press(screen.getByRole('button', { name: 'Age, 28' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, Choose' }));
   // The wheel's rows run from 13, so the 22nd row is 35.
   await fireEvent(screen.getByTestId('wheel'), 'momentumScrollEnd', {
     nativeEvent: { contentOffset: { y: WHEEL_ROW * 22 } },
@@ -274,7 +314,7 @@ test('a flick of the wheel picks the row it stops on', async () => {
 
 test('tapping a value on the wheel picks it', async () => {
   await start('about');
-  await fireEvent.press(screen.getByRole('button', { name: 'Age, 28' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, Choose' }));
   // Rows run from 13, so a tap inside the 22nd row is 35.
   await fireEvent.press(screen.getByTestId('wheel-rows'), {
     nativeEvent: { locationY: WHEEL_ROW * 22 + 10 },
@@ -285,7 +325,7 @@ test('tapping a value on the wheel picks it', async () => {
 
 test('the sheet opens with the rows near the value, then fills in the rest', async () => {
   await start('about');
-  await fireEvent.press(screen.getByRole('button', { name: 'Weight, 170 lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Weight, Choose' }));
   expect(screen.getByText('165 lb')).toBeOnTheScreen();
   expect(screen.queryByText('80 lb')).not.toBeOnTheScreen();
   await waitFor(() => expect(screen.getByText('80 lb')).toBeOnTheScreen());
@@ -294,7 +334,7 @@ test('the sheet opens with the rows near the value, then fills in the rest', asy
 test('height switches between ft and cm, weight between lb and kg, each on its own', async () => {
   await start('about');
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Height, 5′ 9″' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Height, Choose' }));
   expect(screen.queryByText('lb')).not.toBeOnTheScreen();
   await fireEvent.press(screen.getByText('cm'));
   expect(screen.getByRole('adjustable', { name: 'Height' })).toHaveAccessibilityValue({
@@ -302,9 +342,9 @@ test('height switches between ft and cm, weight between lb and kg, each on its o
   });
   await fireEvent.press(screen.getByText('Done'));
   expect(screen.getByRole('button', { name: 'Height, 175 cm' })).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Weight, 170 lb' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Weight, Choose' })).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByRole('button', { name: 'Weight, 170 lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Weight, Choose' }));
   expect(screen.queryByText('cm')).not.toBeOnTheScreen();
   await fireEvent.press(screen.getByText('kg'));
   await fireEvent.press(screen.getByText('Done'));
@@ -329,7 +369,7 @@ const sheetCloses = () =>
 
 test('dragging the sheet down closes it', async () => {
   await start('about');
-  await fireEvent.press(screen.getByRole('button', { name: 'Weight, 170 lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Weight, Choose' }));
   expect(screen.getByText('Your weight')).toBeOnTheScreen();
 
   dragSheet(300, 1200);
@@ -339,7 +379,7 @@ test('dragging the sheet down closes it', async () => {
 
 test('a small, slow drag lets the sheet spring back', async () => {
   await start('about');
-  await fireEvent.press(screen.getByRole('button', { name: 'Weight, 170 lb' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Weight, Choose' }));
   dragSheet(40, 100);
   await expect(sheetCloses()).rejects.toThrow();
   expect(screen.getByText('Your weight')).toBeOnTheScreen();
@@ -347,7 +387,7 @@ test('a small, slow drag lets the sheet spring back', async () => {
 
 test('the age sheet has no units switch', async () => {
   await start('about');
-  await fireEvent.press(screen.getByRole('button', { name: 'Age, 28' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Age, Choose' }));
   expect(screen.getByText('Your age')).toBeOnTheScreen();
   for (const unit of ['ft', 'cm', 'lb', 'kg']) {
     expect(screen.queryByText(unit)).not.toBeOnTheScreen();
@@ -417,6 +457,8 @@ test('email sign-up checks the form before moving on', async () => {
   await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet1');
   expect(screen.getByText('Too short. Use 8 or more characters.')).toBeOnTheScreen();
   expect(create()).toBeDisabled();
+  // Tips are opt-in.
+  expect(isChecked('Send me gentle tips and reminders from the crew')).toBe(false);
 
   await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
   expect(screen.getByText('Good password.')).toBeOnTheScreen();
@@ -486,6 +528,7 @@ test('answering About you saves the details as real, so Food can set targets', a
   );
   await fireEvent.press(await screen.findByText('Female'));
   expect(screen.getByText('no details yet')).toBeOnTheScreen();
+  await pickDetails();
   await pressContinue();
   expect(await screen.findByText('details saved')).toBeOnTheScreen();
 });

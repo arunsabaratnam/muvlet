@@ -45,7 +45,8 @@ export function SignUpStep() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [tips, setTips] = useState(true);
+  // Tips are opt-in.
+  const [tips, setTips] = useState(false);
   const emailInput = useRef<TextInput>(null);
   const passwordInput = useRef<TextInput>(null);
 
