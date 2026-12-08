@@ -67,6 +67,16 @@ begin
     next_id := k.id;
   end loop;
 
+  -- A pull that reached the end has seen everything up to the counter. If the last row it saw is
+  -- below the counter (the newest versions were deletions since purged, or rewritten), move the
+  -- cursor up to it: nothing in between exists in this snapshot, and later writes are numbered
+  -- above it. Otherwise a finished pull could sit below min_cursor and reset every time.
+  if not more and next_version < state.version then
+    next_version := state.version;
+    next_kind := '';
+    next_id := '';
+  end if;
+
   return jsonb_build_object('changes', changes,
                             'next', jsonb_build_object('version', next_version, 'kind', next_kind, 'id', next_id),
                             'has_more', more, 'reset', false);

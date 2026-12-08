@@ -63,7 +63,9 @@ select is(jsonb_array_length(public.sync_pull(2, 'log_entry', 'e3', 500) -> 'cha
 select is(public.sync_pull(0, '', '', 500) ->> 'reset', 'false', 'pull from zero never resets');
 reset role;
 
--- one snapshot: sync_pull and everything it calls are STABLE
+-- one snapshot: sync_pull and everything it calls are STABLE. This stands in for spec §14's
+-- "single snapshot under a concurrent push", which one pgTAP session can't stage: Postgres gives a
+-- STABLE function's queries the calling statement's snapshot.
 select is((select provolatile from pg_proc where oid = 'public.sync_pull(bigint,text,text,integer)'::regprocedure), 's',
   'sync_pull is STABLE: one snapshot');
 select is((select provolatile from pg_proc where oid = 'private.record_json(uuid,text,text)'::regprocedure), 's',

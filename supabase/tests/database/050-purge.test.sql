@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(12);
 
 select tests.create_user('a@test.dev');
 select tests.create_user('b@test.dev');
@@ -46,6 +46,22 @@ select is((select min_cursor from public.sync_state where user_id = tests.uid('a
 
 select tests.as_user('a@test.dev');
 select throws_ok($$select private.purge_tombstones()$$, '42501', null, 'people cannot run the purge');
+reset role;
+
+-- Review Focus 1: when the person's last change was a deletion that's since been purged, a pull
+-- that runs to the end must leave a cursor at or above min_cursor, or every later pull resets.
+select tests.create_user('c@test.dev');
+select tests.as_user('c@test.dev');
+select tests.push(tests.entry('k1', '2026-12-01T10:00:00.000Z'), tests.entry('k2', '2026-12-01T10:00:00.000Z')); -- v1
+select tests.push(tests.entry('k2', '2026-12-01T11:00:00.000Z', 'Toast', '2026-12-01T11:00:00.000Z'));          -- v2 deletes k2
+reset role;
+update public.log_entry set server_updated_at = now() - interval '200 days' where user_id = tests.uid('c@test.dev') and id = 'k2';
+select private.purge_tombstones(); -- min_cursor = 2, and nothing left at version 2
+select tests.as_user('c@test.dev');
+select is(public.sync_pull((public.sync_pull(0, '', '', 500) -> 'next' ->> 'version')::bigint,
+                           public.sync_pull(0, '', '', 500) -> 'next' ->> 'kind',
+                           public.sync_pull(0, '', '', 500) -> 'next' ->> 'id', 500) ->> 'reset',
+          'false', 'a pull that ran to the end after a purge doesn''t reset next time');
 reset role;
 
 select * from finish();

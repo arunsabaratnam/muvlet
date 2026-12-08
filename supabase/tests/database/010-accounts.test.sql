@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(21);
 
 select tests.create_user('a@test.dev', '{"name":"  Ada  "}');
 select tests.create_user('b@test.dev', '{"full_name":"Grace Hopper"}');
@@ -18,6 +18,11 @@ select is((select char_length(display_name) from public.profiles where user_id =
 -- the role
 select is((select rolbypassrls from pg_roles where rolname = 'sync_writer'), false, 'sync_writer cannot bypass RLS');
 select is((select rolcanlogin from pg_roles where rolname = 'sync_writer'), false, 'sync_writer cannot log in');
+
+-- the sync counter: only sync_writer touches it
+select table_privs_are('public', 'sync_state', 'anon', array[]::text[], 'sync_state: anon has nothing');
+select table_privs_are('public', 'sync_state', 'authenticated', array[]::text[], 'sync_state: authenticated has nothing');
+select table_privs_are('public', 'sync_state', 'sync_writer', array['INSERT','SELECT','UPDATE'], 'sync_state: sync_writer reads and writes');
 
 -- profiles: own row only
 select tests.as_user('a@test.dev');
