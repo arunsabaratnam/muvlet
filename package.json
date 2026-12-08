@@ -41,6 +41,7 @@
     "eslint-config-expo": "~57.0.2",
     "jest": "~29.7.0",
     "jest-expo": "~57.0.6",
+    "supabase": "3.5.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -50,11 +51,18 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "foods:build": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-foods.ts"
+    "foods:build": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-foods.ts",
+    "db:start": "supabase start -x studio,imgproxy,realtime,storage-api,logflare,vector,supavisor",
+    "db:test": "supabase test db supabase/tests/database",
+    "test:integration": "node --test --test-concurrency=1 supabase/tests/integration/*.test.ts"
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/supabase/"
+    ]
   },
   "engines": {
     "node": ">=22"
