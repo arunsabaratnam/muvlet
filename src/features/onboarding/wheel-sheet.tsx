@@ -21,7 +21,6 @@ import type { Tint } from './controls';
 export const WHEEL_ROW = 48;
 // Rows showing at once; the middle one is the pick.
 const VISIBLE = 5;
-const PAD = WHEEL_ROW * Math.floor(VISIBLE / 2);
 // Rows either side of the value drawn on the first frame.
 const NEAR = 10;
 
@@ -76,19 +75,24 @@ export function WheelSheet({
   );
 }
 
-function Wheel({
+export function Wheel({
   label,
   options,
   index,
   tint,
   onChange,
+  compact = false,
 }: {
   label: string;
   options: string[];
   index: number;
   tint: Tint;
   onChange: (index: number) => void;
+  compact?: boolean;
 }) {
+  const rowHeight = compact ? 32 : WHEEL_ROW;
+  const visibleRows = compact ? 3 : VISIBLE;
+  const pad = rowHeight * Math.floor(visibleRows / 2);
   const scroller = useRef<ScrollView>(null);
   // The row the wheel is resting on, so a pick from outside (a row tap, a screen
   // reader) scrolls it there, but one the wheel settled on itself doesn't.
@@ -107,11 +111,11 @@ function Wheel({
   useEffect(() => {
     if (index === resting.current) return;
     resting.current = index;
-    scroller.current?.scrollTo({ y: index * WHEEL_ROW, animated: true });
-  }, [index]);
+    scroller.current?.scrollTo({ y: index * rowHeight, animated: true });
+  }, [index, rowHeight]);
 
   const settle = (y: number) => {
-    const next = Math.min(options.length - 1, Math.max(0, Math.round(y / WHEEL_ROW)));
+    const next = Math.min(options.length - 1, Math.max(0, Math.round(y / rowHeight)));
     resting.current = next;
     if (next !== index) onChange(next);
   };
@@ -138,24 +142,25 @@ function Wheel({
       accessibilityValue={{ text: options[index] }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(event) => step(event.nativeEvent.actionName === 'increment' ? 1 : -1)}
-      style={styles.wheel}>
+      style={{ height: rowHeight * visibleRows }}>
       <View
         pointerEvents="none"
-        style={[styles.band, { backgroundColor: tint.wash, borderColor: tint.ink }]}
+        style={[styles.band, { top: pad, height: rowHeight, backgroundColor: tint.wash, borderColor: tint.ink }]}
       />
       {/* A plain scroller with every row, and nothing that runs while it moves, so it glides. */}
       <ScrollView
         ref={scroller}
+        nestedScrollEnabled
         testID="wheel"
-        contentOffset={{ x: 0, y: index * WHEEL_ROW }}
+        contentOffset={{ x: 0, y: index * rowHeight }}
         // In case contentOffset is ignored (some Android versions), place it once it's laid out.
         onContentSizeChange={() => {
           if (placed.current) return;
           placed.current = true;
-          scroller.current?.scrollTo({ y: resting.current * WHEEL_ROW, animated: false });
+          scroller.current?.scrollTo({ y: resting.current * rowHeight, animated: false });
         }}
-        contentContainerStyle={styles.wheelContent}
-        snapToInterval={WHEEL_ROW}
+        contentContainerStyle={{ paddingVertical: pad }}
+        snapToInterval={rowHeight}
         decelerationRate="normal"
         showsVerticalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumScrollEnd}
@@ -164,29 +169,29 @@ function Wheel({
         <Pressable
           testID="wheel-rows"
           onPress={(event) => {
-            const row = Math.floor(event.nativeEvent.locationY / WHEEL_ROW);
+            const row = Math.floor(event.nativeEvent.locationY / rowHeight);
             if (row >= 0 && row < options.length && row !== index) onChange(row);
           }}>
-          <View style={{ height: first * WHEEL_ROW }} />
+          <View style={{ height: first * rowHeight }} />
           {options.slice(first, last).map((option) => (
-            <Text key={option} numberOfLines={1} style={styles.row}>
+            <Text key={option} numberOfLines={1} style={[styles.row, { height: rowHeight, lineHeight: rowHeight }, compact && styles.compactRow]}>
               {option}
             </Text>
           ))}
-          <View style={{ height: (options.length - last) * WHEEL_ROW }} />
+          <View style={{ height: (options.length - last) * rowHeight }} />
         </Pressable>
       </ScrollView>
-      <Fade edge="top" />
-      <Fade edge="bottom" />
+      <Fade edge="top" name={label} height={pad} />
+      <Fade edge="bottom" name={label} height={pad} />
     </View>
   );
 }
 
 /** Fades the rows out towards the top or bottom edge of the wheel. */
-function Fade({ edge }: { edge: 'top' | 'bottom' }) {
-  const id = `wheel-fade-${edge}`;
+function Fade({ edge, name, height }: { edge: 'top' | 'bottom'; name: string; height: number }) {
+  const id = `wheel-fade-${name.replace(/[^a-zA-Z0-9]/g, '-')}-${edge}`;
   return (
-    <View pointerEvents="none" style={[styles.fade, edge === 'top' ? styles.top : styles.bottom]}>
+    <View pointerEvents="none" style={[styles.fade, edge === 'top' ? styles.top : styles.bottom, { height }]}>
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -213,26 +218,17 @@ const styles = StyleSheet.create({
     fontSize: 24,
     color: colors.text,
   },
-  wheel: {
-    height: WHEEL_ROW * VISIBLE,
-  },
   band: {
     position: 'absolute',
-    top: PAD,
     left: 0,
     right: 0,
-    height: WHEEL_ROW,
     borderRadius: 14,
     borderWidth: 2,
-  },
-  wheelContent: {
-    paddingVertical: PAD,
   },
   fade: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: PAD,
   },
   top: {
     top: 0,
@@ -241,8 +237,6 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   row: {
-    height: WHEEL_ROW,
-    lineHeight: WHEEL_ROW,
     textAlign: 'center',
     textAlignVertical: 'center',
     fontFamily: fonts.headingHeavy,
@@ -250,4 +244,5 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.text,
   },
+  compactRow: { fontSize: 20 },
 });
