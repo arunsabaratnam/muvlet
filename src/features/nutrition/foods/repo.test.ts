@@ -21,9 +21,7 @@ const names = async (query: string) => (await searchFoods(foodsDb(), query)).map
 test('a query becomes a safe full-text match, word by word', () => {
   expect(toMatch('  Greek  yogurt! ')).toBe('("greek" OR "greek"*) AND ("yogurt" OR "yogurt"*)');
   expect(toMatch('🍌')).toBeNull();
-  // A plural also matches its singular, as a whole word; a few spellings become USDA's.
-  expect(toMatch('eggs')).toBe('("eggs" OR "eggs"* OR "egg")');
-  expect(toMatch('glass')).toBe('("glass" OR "glass"*)');
+  // A few spellings become USDA's.
   expect(toMatch('yoghurt')).toBe('("yogurt" OR "yogurt"*)');
   expect(toMatch('   ')).toBeNull();
 });
@@ -157,10 +155,12 @@ describe('plurals, spellings and everyday foods', () => {
     expect((await top('chicken wings'))[0]).toBe('Chicken wing, roasted');
   });
 
-  test("a plural's singular is only a whole word: peas brings no peanut butter or peaches", async () => {
-    const names = (await searchFoods(shippedFoodsDb(), 'peas')).map((hit) => hit.name.toLowerCase());
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.filter((name) => /peanut|peach/.test(name))).toEqual([]);
+  test('peas lists every pea food before any peanut or peach one', async () => {
+    const names = (await searchFoods(shippedFoodsDb(), 'peas', 200)).map((hit) => hit.name.toLowerCase());
+    const other = names.findIndex((name) => /peanut|peach/.test(name));
+    const lastPea = names.findLastIndex((name) => /\bpeas?\b/.test(name));
+    expect(lastPea).toBeGreaterThan(0);
+    if (other !== -1) expect(other).toBeGreaterThan(lastPea);
   });
 
   test('British spellings find what USDA calls them', async () => {
@@ -175,6 +175,13 @@ describe('plurals, spellings and everyday foods', () => {
     expect((await top('salad'))[0]).toBe('Green salad, no dressing');
     expect((await top('chips'))[0]).toBe('Potato chips');
     expect((await top('chicken thigh'))[0]).toBe('Chicken thigh, roasted');
+  });
+
+  test("a plural's singular lifts an everyday food only when it's what the food is", async () => {
+    // "Peanut butter" is butter, "Olive oil" is oil, "Green beans" are beans.
+    expect((await top('peanuts'))[0]).toMatch(/^Peanuts\b/);
+    expect((await top('olives'))[0]).toMatch(/^Olives\b/);
+    expect((await top('greens'))[0]).toMatch(/^Greens\b/);
   });
 
   test('chicken lists the everyday cuts first', async () => {

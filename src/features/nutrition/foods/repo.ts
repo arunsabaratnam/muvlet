@@ -34,19 +34,20 @@ function singular(word: string): string | null {
 const forms = (word: string) => [word, singular(word) ?? word];
 
 /**
- * A query as an FTS5 match: every word must appear, whole or as the start of a word; a plural
- * also matches its singular, as a whole word only ("peas" finds "pea", never "peanut"). Only
- * letters and digits get through, so nothing typed can break the match syntax.
+ * A word as typed anywhere in what a food is, or its singular as the last word there: "eggs"
+ * lifts "Egg, boiled" and "chicken wings" lifts "Chicken wing, roasted", but "peanuts" doesn't
+ * lift "Peanut butter", which is butter.
+ */
+const headForms = (word: string) => [`% ${word} %`, `% ${singular(word) ?? word} `];
+
+/**
+ * A query as an FTS5 match: every word must appear, whole or as the start of a word. The table
+ * stems words (porter), so "eggs" already matches "egg"; plurals matter in the ranking below.
+ * Only letters and digits get through, so nothing typed can break the match syntax.
  */
 export function toMatch(query: string): string | null {
   const list = words(query);
-  if (!list.length) return null;
-  return list
-    .map((w) => {
-      const one = singular(w);
-      return one ? `("${w}" OR "${w}"* OR "${one}")` : `("${w}" OR "${w}"*)`;
-    })
-    .join(' AND ');
+  return list.length ? list.map((w) => `("${w}" OR "${w}"*)`).join(' AND ') : null;
 }
 
 type FoodRow = {
@@ -93,10 +94,11 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
   const hasWords = list.map(() => `(${NAME_WORDS} LIKE ? OR ${NAME_WORDS} LIKE ?)`).join(' AND ');
   const headHasOne = list.map(() => `${HEAD_WORDS} LIKE ? OR ${HEAD_WORDS} LIKE ?`).join(' OR ');
   const whole = list.flatMap((w) => forms(w).map((form) => `% ${form} %`));
+  const head = list.flatMap(headForms);
   const tailIsQuery = `(instr(f.name, ',') > 0 AND ${asWords("trim(substr(f.name, instr(f.name, ',') + 1))")} = ?)`;
-  // Any food whose own name has words starting with what's typed beats one that matched only
-  // on USDA's wording (or a stem of it).
-  const nameStarts = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
+  // Any food whose own name has words starting with what's typed (or holds its singular whole,
+  // "Split pea soup" for "peas") beats one that matched only on USDA's wording or a stem of it.
+  const nameStarts = list.map(() => `(${NAME_WORDS} LIKE ? OR ${NAME_WORDS} LIKE ?)`).join(' AND ');
   const rows = await db.getAllAsync<FoodRow>(
     `SELECT f.id, f.name, f.calories, f.protein, f.carbs, f.fat, f.fruit_veg, p.label, p.grams
       FROM food_fts
@@ -123,11 +125,11 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
     raw,
     startsWith,
     ...whole,
-    ...whole,
+    ...head,
     ` ${list.join(' ')} `,
     startsWith,
     ...whole,
-    ...list.map((w) => `% ${w}%`),
+    ...list.flatMap((w) => [`% ${w}%`, `% ${singular(w) ?? w} %`]),
     limit,
   );
   return rows.map((row) => ({
