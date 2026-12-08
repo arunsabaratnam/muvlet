@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Alert, Pressable, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
@@ -8,6 +8,8 @@ import { addEntry, addItem, getDay, getEntry } from '../log/repo';
 import { entryTotals } from '../log/totals';
 import { entryForSavedMeal, listSavedMeals, perServing, saveSavedMeal } from '../meals/saved-meals';
 import { useFoodLog } from '../log/store';
+import type { Db } from '@/lib/db/types';
+
 import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import LoggedMealScreen from './logged-meal-screen';
@@ -105,6 +107,87 @@ test("a save that fails puts the screen back and says so, and stays", async () =
   expect(screen.getByText('470 kcal')).toBeOnTheScreen();
   expect(router.back).not.toHaveBeenCalled();
   alert.mockRestore();
+});
+
+/** The same database, with its reads and its writes each held while asked. */
+function gated(db: Db) {
+  const held: Record<'reads' | 'writes', { wait: Promise<void>; open: () => void } | null> = { reads: null, writes: null };
+  const pass = async (kind: 'reads' | 'writes') => {
+    while (held[kind]) await held[kind]!.wait;
+  };
+  const gatedDb: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: async (sql, ...params) => (await pass('writes'), db.runAsync(sql, ...params)),
+    getAllAsync: async (sql, ...params) => (await pass('reads'), db.getAllAsync(sql, ...params)),
+    getFirstAsync: async (sql, ...params) => (await pass('reads'), db.getFirstAsync(sql, ...params)),
+    withTransactionAsync: async (task) => (await pass('writes'), db.withTransactionAsync(task)),
+  };
+  return {
+    db: gatedDb,
+    hold: (kind: 'reads' | 'writes') => {
+      let open = () => {};
+      const wait = new Promise<void>((resolve) => (open = resolve));
+      held[kind] = { wait, open };
+    },
+    open: async (kind: 'reads' | 'writes') => {
+      const gate = held[kind];
+      held[kind] = null;
+      await act(async () => gate?.open());
+    },
+  };
+}
+
+test('two quick changes never show the first again while the second saves', async () => {
+  const base = await foodDb({ seed: [bowl] });
+  const [entry] = await getDay(base, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  const gate = gated(base);
+  await renderFood(<LoggedMealScreen />, { db: gate.db });
+  await screen.findByLabelText('Half');
+  // Half saves, but its read-back waits.
+  gate.hold('reads');
+  await fireEvent.press(screen.getByLabelText('Half'));
+  // Three quarters waits to be written; meanwhile Half's read-back lands.
+  gate.hold('writes');
+  await fireEvent.press(screen.getByLabelText('Three quarters'));
+  await gate.open('reads');
+  // Three quarters is written; its read-back waits.
+  gate.hold('reads');
+  await gate.open('writes');
+  expect(screen.getByLabelText('Three quarters')).toBeChecked();
+  await gate.open('reads');
+  expect(screen.getByLabelText('Three quarters')).toBeChecked();
+  expect((await getEntry(base, entry.id))?.portion).toBe(0.75);
+});
+
+test('Done on a food whose grams are unchanged writes nothing', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(screen.getByText('Done'));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect((await getEntry(db, id))?.items[0].nutrients.calories).toBe(210);
+});
+
+test('a remove that fails takes its Undo away', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const base = await foodDb({ seed: [bowl] });
+  const [entry] = await getDay(base, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db: failing(base, 'writes') });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Remove White rice' }));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't save that", expect.any(String)));
+  expect(screen.getByText('White rice')).toBeOnTheScreen();
+  expect(screen.queryByText('White rice removed')).toBeNull();
+  alert.mockRestore();
+});
+
+test('Log again sits at the end of the page, after Add item', async () => {
+  await openBowl();
+  await screen.findByRole('button', { name: 'Log again' });
+  const buttons = screen.getAllByRole('button');
+  const at = (label: string) => buttons.findIndex((button) => within(button).queryByText(label) !== null);
+  expect(at('Log again')).toBeGreaterThan(at('Add item'));
 });
 
 test('tapping the portion already chosen writes nothing', async () => {

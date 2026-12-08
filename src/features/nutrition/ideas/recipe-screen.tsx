@@ -139,7 +139,6 @@ function RecipeBody({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
         </View>
       </ScrollView>
 
-      {/* Sits just above the tab bar, so no bottom safe area here. */}
       {/* The tab bar steps aside here, so the footer clears the home indicator itself. */}
       <View style={[styles.footer, { paddingBottom: FOOTER_PAD + insets.bottom }]}>
         {line ? (

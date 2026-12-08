@@ -41,7 +41,9 @@ export function MealItems({
   const remove = (item: LogItem) =>
     onRemove ? onRemove(item) : onChange(items.filter((i) => i.id !== item.id));
 
+  // The same amount changes nothing, and mustn't re-work its numbers.
   const setGrams = (item: LogItem, grams: number) =>
+    grams !== item.grams &&
     onChange(
       items.map((i) =>
         i.id === item.id && i.per100g ? { ...i, grams, nutrients: itemNutrients(i.per100g, grams) } : i,

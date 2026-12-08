@@ -79,10 +79,10 @@ function Radio({ checked }: { checked: boolean }) {
   );
 }
 
-/** Goal & diet: the goal, what Food shows first, daily targets, and what people eat or avoid. */
 /** Space above and below the footer's button. */
 const FOOTER_PAD = 12;
 
+/** Goal & diet: the goal, what Food shows first, daily targets, and what people eat or avoid. */
 export default function GoalScreen() {
   const insets = useSafeAreaInsets();
   const { answers, overrides, prefs, saveGoalAndDiet } = useNutritionSettings();
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  // Sits just above the tab bar, so no bottom safe area here.
+  // The tab bar steps aside on this page, so the footer adds the home-indicator inset itself.
   footer: {
     paddingHorizontal: 16,
     paddingTop: FOOTER_PAD,

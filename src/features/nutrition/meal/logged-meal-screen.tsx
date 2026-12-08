@@ -127,6 +127,11 @@ export default function LoggedMealScreen() {
   }, [db, stored]);
 
   const entry = stored && pending && (saving > 0 || pending.over === stored) ? pending.entry : stored;
+  // The meal as last read, for a save that lands after a newer read than the one it was made over.
+  const latestStored = useRef(stored);
+  useEffect(() => {
+    latestStored.current = stored;
+  }, [stored]);
 
   const flash = (message: string) => {
     setStatus(message);
@@ -145,11 +150,15 @@ export default function LoggedMealScreen() {
     log.save(next).then(
       () => {
         setSaving((n) => n - 1);
+        // Shown until the meal is read again after this save, not after an earlier one.
+        setPending((was) => was && { ...was, over: latestStored.current ?? was.over });
         flash('Saved');
       },
       () => {
         setSaving((n) => n - 1);
         setPending(null);
+        // A removal that didn't stick has nothing to undo.
+        setRemoved((was) => (was && stored.items.some((i) => i.id === was.item.id) ? null : was));
         Alert.alert("Couldn't save that", 'The meal is as it was. Check your phone has space, then try again.');
       },
     );
@@ -174,6 +183,7 @@ export default function LoggedMealScreen() {
     if (!removed || !entry) return;
     clearTimeout(undoTimer.current);
     setRemoved(null);
+    if (entry.items.some((i) => i.id === removed.item.id)) return;
     const items = [...entry.items];
     items.splice(Math.min(removed.index, items.length), 0, removed.item);
     apply({ items });
@@ -337,8 +347,6 @@ export default function LoggedMealScreen() {
           )}
 
           <MealTotals totals={totals} />
-          {/* The one button: most visits to a past meal are to have it again. */}
-          <Button title="Log again" variant="secondary" disabled={busy} onPress={logAgain} />
 
           <MealItems
             items={isSaved ? extras : entry.items}
@@ -350,6 +358,9 @@ export default function LoggedMealScreen() {
             onRemove={removeItem}
             swipeToRemove
           />
+
+          {/* After the meal it repeats, where the thumb is; Search's Recent re-logs in one tap too. */}
+          <Button title="Log again" variant="secondary" disabled={busy} onPress={logAgain} />
         </ScrollView>
 
 

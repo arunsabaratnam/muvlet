@@ -34,10 +34,10 @@ type Picker = keyof typeof PICKERS;
 
 const TINT = { ink: colors.primary, shade: colors.primaryPressed, wash: '#E4ECFF' };
 
-/** Height, weight and age, added after skipping About you, so Food can set daily targets. */
 /** Space above and below the footer's button. */
 const FOOTER_PAD = 12;
 
+/** Height, weight and age, added after skipping About you, so Food can set daily targets. */
 export default function DetailsScreen() {
   const insets = useSafeAreaInsets();
   const { answers, saveDetails } = useNutritionSettings();
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   units: {
     width: 140,
   },
-  // Sits just above the tab bar, so no bottom safe area here.
+  // The tab bar steps aside on this page, so the footer adds the home-indicator inset itself.
   footer: {
     paddingHorizontal: 16,
     paddingTop: FOOTER_PAD,
