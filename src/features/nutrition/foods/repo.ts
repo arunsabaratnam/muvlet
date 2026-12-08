@@ -52,11 +52,13 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
   const list = words(query);
   const startsWith = `${list.join(' ')}%`;
   const raw = list.some((w) => RAW_WORDS.includes(w)) ? 1 : 0;
-  // An everyday food ranks up only when what it is (its name before any comma) has every word
-  // typed, whole: "bread" lifts "White bread" but not "Shrimp, breaded", and "milk" doesn't lift
-  // "Oatmeal, made with milk" over the milks.
-  const hasWords = list.map(() => `${HEAD_WORDS} LIKE ?`).join(' AND ');
-  const hasWordsLater = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
+  // An everyday food ranks up when its own name has every word typed, whole, and either one of
+  // them is what it is (before any comma) or what follows the comma is just what was typed:
+  // "bread" lifts "White bread" but not "Shrimp, breaded"; "fried egg" and "fried" lift "Egg,
+  // fried"; "whey" lifts "Protein powder, whey"; "milk" doesn't lift "Oatmeal, made with milk".
+  const hasWords = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
+  const headHasOne = list.map(() => `${HEAD_WORDS} LIKE ?`).join(' OR ');
+  const tailIsQuery = `(instr(f.name, ',') > 0 AND ${asWords("trim(substr(f.name, instr(f.name, ',') + 1))")} = ?)`;
   // Any food whose own name has words starting with what's typed beats one that matched only
   // on USDA's wording (or a stem of it).
   const nameStarts = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
@@ -70,9 +72,9 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
         CASE WHEN ? = 1 THEN f.source <> 'sr' ELSE 0 END,
         CASE
           WHEN f.rank IS NOT NULL AND lower(f.name) LIKE ? THEN 0
-          WHEN f.rank IS NOT NULL AND ${hasWords} THEN 1
+          WHEN f.rank IS NOT NULL AND (${hasWords}) AND (${headHasOne} OR ${tailIsQuery}) THEN 1
           WHEN lower(f.name) LIKE ? THEN 2
-          WHEN f.rank IS NOT NULL AND ${hasWordsLater} THEN 3
+          WHEN f.rank IS NOT NULL AND ${hasWords} THEN 3
           WHEN ${nameStarts} THEN 4
           ELSE 5
         END,
@@ -86,6 +88,8 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
     raw,
     startsWith,
     ...list.map((w) => `% ${w} %`),
+    ...list.map((w) => `% ${w} %`),
+    ` ${list.join(' ')} `,
     startsWith,
     ...list.map((w) => `% ${w} %`),
     ...list.map((w) => `% ${w}%`),

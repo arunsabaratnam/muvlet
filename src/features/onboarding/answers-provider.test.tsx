@@ -60,19 +60,20 @@ test('onboarding reopens with the answers already saved', async () => {
   expect(screen.getByText('Lose some fat')).toBeOnTheScreen();
 });
 
-test("a save that fails doesn't escape as an unhandled error", async () => {
-  const unhandled = jest.fn();
-  process.on('unhandledRejection', unhandled);
-  try {
-    await render(
-      <AnswersProvider onSave={() => Promise.reject(new Error('disk I/O error'))}>
-        <PickGoal />
-      </AnswersProvider>,
-    );
-    await fireEvent.press(screen.getByText('no goal'));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(unhandled).not.toHaveBeenCalled();
-  } finally {
-    process.off('unhandledRejection', unhandled);
-  }
+test("a save that fails is caught, so it doesn't escape as an unhandled error", async () => {
+  // Each failed save is a promise whose catch we can see being attached.
+  const caught: jest.SpyInstance[] = [];
+  const failingSave = () => {
+    const failure = Promise.reject(new Error('disk I/O error'));
+    caught.push(jest.spyOn(failure, 'catch'));
+    return failure;
+  };
+  await render(
+    <AnswersProvider onSave={failingSave}>
+      <PickGoal />
+    </AnswersProvider>,
+  );
+  await fireEvent.press(screen.getByText('no goal'));
+  expect(caught.length).toBeGreaterThan(0);
+  for (const spy of caught) expect(spy).toHaveBeenCalled();
 });

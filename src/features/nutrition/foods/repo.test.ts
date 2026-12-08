@@ -122,3 +122,18 @@ test('milk lists foods named Milk before foods that only add milk', async () => 
   expect((await searchFoods(shippedFoodsDb(), 'rice'))[0].name).toBe('White rice, cooked');
   expect((await searchFoods(shippedFoodsDb(), 'oil'))[0].name).toBe('Olive oil');
 });
+
+test('everyday foods still lead in natural word order and when the query is what follows the comma', async () => {
+  const first = async (query: string) => (await searchFoods(shippedFoodsDb(), query))[0].name;
+  expect(await first('fried egg')).toBe('Egg, fried');
+  expect(await first('fried')).toBe('Egg, fried');
+  expect(await first('baked')).toBe('Potato, baked');
+  expect(await first('baked potato')).toBe('Potato, baked');
+  expect(await first('frozen')).toBe('Cheese pizza, frozen');
+  expect(await first('whey')).toBe('Protein powder, whey');
+  expect(await first('milk')).toMatch(/^Milk/);
+  expect(await first('rice')).toBe('White rice, cooked');
+  expect(await first('bread')).toBe('Whole-wheat bread');
+  expect(await first('oil')).toBe('Olive oil');
+  expect(await first('chicken')).toBe('Chicken breast, roasted');
+});
