@@ -70,3 +70,34 @@ test('makes the PKCE verifier from secure random bytes on a runtime without Web 
   // Web Crypto's random bytes give 112 hex characters; the Math.random fallback gives 56 others.
   expect(JSON.parse(storage.items.get(key ?? '') ?? 'null')).toMatch(/^[0-9a-f]{112}$/);
 });
+
+describe('a rate-limited token refresh', () => {
+  const STORAGE_KEY = 'sb-127-auth-token';
+  const savedFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = savedFetch;
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  test('keeps the session instead of signing the person out', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const network = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: RequestInit) => ({ ok: false, status: 429, statusText: '', headers: { get: () => null }, json: async () => ({ error_code: 'over_request_rate_limit', msg: 'Too many requests' }) }) as unknown as Response);
+    globalThis.fetch = network;
+    const storage = memoryStorage();
+    const expired = Math.floor(Date.now() / 1000) - 60;
+    storage.items.set(STORAGE_KEY, JSON.stringify({
+      access_token: 'old-access-token', refresh_token: 'refresh-1', token_type: 'bearer', expires_in: 3600, expires_at: expired,
+      user: { id: 'user-1', email: 'ada@example.com', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T00:00:00Z' },
+    }));
+    const reading = createSupabase(storage).auth.getSession();
+    await jest.advanceTimersByTimeAsync(31_000);
+    const { data, error } = await reading;
+    expect(data.session).toBeNull();
+    expect(error?.name).toBe('AuthRetryableFetchError');
+    expect(storage.items.has(STORAGE_KEY)).toBe(true);
+    // Supabase's retries waited on the phone instead of asking again.
+    expect(network.mock.calls.filter(([url]) => String(url).includes('grant_type=refresh_token'))).toHaveLength(1);
+  });
+});

@@ -6,6 +6,7 @@ import type { SessionStorage } from '@/lib/auth/session-storage';
 import { env } from '@/lib/env';
 
 import type { Database } from './database.types';
+import { refreshRateLimitGuard } from './refresh-guard';
 import { installWebCrypto } from './web-crypto';
 
 /** A Supabase client keeping its session in `storage`. */
@@ -21,6 +22,8 @@ export function createSupabase(storage: SessionStorage): SupabaseClient<Database
       detectSessionInUrl: false,
       flowType: 'pkce',
     },
+    // Looked up on each call, so it's the fetch in place then.
+    global: { fetch: refreshRateLimitGuard((input, init) => globalThis.fetch(input, init)) },
   });
 }
 
