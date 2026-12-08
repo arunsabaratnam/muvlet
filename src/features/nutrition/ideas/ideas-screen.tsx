@@ -14,7 +14,7 @@ import { SLOT_LABELS, useToday } from '../log/dates';
 import { useDayLog, useFoodLog } from '../log/store';
 import { dayTotals } from '../log/totals';
 import type { Slot } from '../log/types';
-import { useNutritionSettings } from '../settings-store';
+import { useNutritionSettings, useShowCalories } from '../settings-store';
 import { food, plateColors, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
@@ -32,14 +32,16 @@ const SLOTS = Object.keys(SLOT_LABELS) as Slot[];
 const isSlot = (value: string | undefined): value is Slot => SLOTS.includes(value as Slot);
 
 function IdeaRow({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
-  const meta = recipeMeta(recipe, useNutritionSettings().settings.showCalories);
+  const meta = recipeMeta(recipe, useShowCalories());
+  // With the meal filter off, a recipe for another meal logs for a meal it suits.
+  const forSlot = recipe.slots.includes(slot) ? slot : recipe.slots[0];
   const protein = `${Math.round(recipe.totals.protein)} g protein`;
   return (
     <Pressable
       testID="idea-row"
       accessibilityRole="button"
       accessibilityLabel={`${recipe.name}, ${meta}, ${protein}`}
-      onPress={() => router.push({ pathname: '/food/recipe/[id]', params: { id: recipe.id, slot } })}
+      onPress={() => router.push({ pathname: '/food/recipe/[id]', params: { id: recipe.id, slot: forSlot } })}
       style={({ pressed }) => [food.card, styles.row, pressed && styles.pressed]}>
       <View style={styles.plate}>
         <PlateArt art={recipe.art} size={72} />
@@ -65,6 +67,7 @@ export default function IdeasScreen() {
   const nextMeal = useIdeaSlot();
   const slot = isSlot(params.slot) ? params.slot : nextMeal;
   const { settings, prefs } = useNutritionSettings();
+  const showCalories = useShowCalories();
   const today = useToday();
   const eaten = dayTotals(useDayLog(today).entries);
   const log = useFoodLog();
@@ -84,7 +87,7 @@ export default function IdeasScreen() {
         fitsPrefs(r, prefs) &&
         (!bySlot || r.slots.includes(slot)) &&
         (!highProtein || r.totals.protein >= HIGH_PROTEIN) &&
-        (!fast || r.minutes <= QUICK_MINUTES) &&
+        (!fast || r.minutes < QUICK_MINUTES) &&
         (!vegetarian || r.kind === 'vegetarian' || r.kind === 'vegan'),
     ),
     settings,
@@ -171,7 +174,7 @@ export default function IdeasScreen() {
                             {`${item.name}, ${item.ingredients[0].label}`}
                           </Text>
                           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={food.muted}>
-                            {settings.showCalories
+                            {showCalories
                               ? `${withCommas(Math.round(item.totals.calories))} kcal · ${grams}`
                               : grams}
                           </Text>

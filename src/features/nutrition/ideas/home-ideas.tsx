@@ -10,7 +10,7 @@ import { useNutritionSettings } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 
 import { IdeaCard } from './idea-card';
-import { homeIdeas } from './pick';
+import { fitsPrefs, homeIdeas } from './pick';
 import { useIdeaSlot } from './use-idea-slot';
 import { useRecipes } from './use-recipes';
 
@@ -20,13 +20,15 @@ import { useRecipes } from './use-recipes';
  */
 export function HomeIdeas({ entries }: { entries: LogEntry[] }) {
   const { settings, prefs } = useNutritionSettings();
-  const { recipes, status } = useRecipes();
+  const { recipes, quick, status } = useRecipes();
   const slot = useIdeaSlot();
   if (status !== 'ready') return null;
   const ideas = homeIdeas(recipes, { slot, settings, prefs, eaten: dayTotals(entries) });
   const openIdeas = () => router.push({ pathname: '/food/ideas', params: { slot } });
 
   if (!ideas) {
+    // Only when Ideas has something for this person: an empty page is no help.
+    if (!recipes.some((r) => fitsPrefs(r, prefs)) && !quick.some((q) => fitsPrefs(q, prefs))) return null;
     return (
       <Pressable
         accessibilityRole="button"

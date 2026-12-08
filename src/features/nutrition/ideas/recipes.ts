@@ -59,7 +59,7 @@ export const RECIPES: Recipe[] = [
       'Slice the banana on top.',
       'Stir in the peanut butter.',
     ],
-    art: '<circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#E3DACB" stroke-width="2"></circle><circle cx="50" cy="50" r="37" fill="#E6D7BA"></circle><circle cx="38" cy="42" r="2.5" fill="#CDB68A"></circle><circle cx="46" cy="62" r="2.5" fill="#CDB68A"></circle><circle cx="60" cy="38" r="5" fill="#46498F"></circle><circle cx="66" cy="48" r="5" fill="#545AA8"></circle><circle cx="58" cy="60" r="5.5" fill="#E0505B"></circle>',
+    art: '<circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#E3DACB" stroke-width="2"></circle><circle cx="50" cy="50" r="37" fill="#E6D7BA"></circle><circle cx="38" cy="42" r="2.5" fill="#CDB68A"></circle><circle cx="46" cy="64" r="2.5" fill="#CDB68A"></circle><circle cx="58" cy="40" r="7" fill="#FBEFB4" stroke="#EAD889" stroke-width="1.5"></circle><circle cx="66" cy="52" r="7" fill="#FBEFB4" stroke="#EAD889" stroke-width="1.5"></circle><circle cx="56" cy="58" r="6.5" fill="#FBEFB4" stroke="#EAD889" stroke-width="1.5"></circle><path d="M34 52c4-4 10-4 14 0" stroke="#B5793A" stroke-width="4" fill="none" stroke-linecap="round"></path>',
   },
   {
     id: 'avocado-toast-egg',
@@ -447,7 +447,7 @@ export const RECIPES: Recipe[] = [
       'Spoon the yogurt into a bowl.',
       'Drizzle with honey and add the almonds.',
     ],
-    art: '<circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#E3DACB" stroke-width="2"></circle><circle cx="50" cy="50" r="37" fill="#FBF9F4"></circle><path d="M36 52c4-10 20-12 26-4c4 6-2 12-8 10" fill="none" stroke="#E6DDCB" stroke-width="3" stroke-linecap="round"></path>',
+    art: '<circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#E3DACB" stroke-width="2"></circle><circle cx="50" cy="50" r="37" fill="#FBF9F4"></circle><path d="M36 52c4-10 20-12 26-4c4 6-2 12-8 10" fill="none" stroke="#E6DDCB" stroke-width="3" stroke-linecap="round"></path><path d="M34 40c6 4 12-2 18 2s12-2 16 2" stroke="#E9B13A" stroke-width="3.5" fill="none" stroke-linecap="round"></path><ellipse cx="44" cy="64" rx="5" ry="3" fill="#B9773B" transform="rotate(-20 44 64)"></ellipse><ellipse cx="56" cy="66" rx="5" ry="3" fill="#A9692F" transform="rotate(15 56 66)"></ellipse><ellipse cx="64" cy="58" rx="5" ry="3" fill="#B9773B" transform="rotate(-35 64 58)"></ellipse>',
   },
   {
     id: 'eggs-cottage-cheese-toast',

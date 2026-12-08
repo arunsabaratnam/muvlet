@@ -8,6 +8,7 @@ import { shippedFoodsDb } from '../test-utils';
 import { FOOD_TAGS } from './food-tags';
 import { svgOf } from './plate-art';
 import { readyRecipe, type ReadyRecipe } from './recipe';
+import { QUICK_PROTEIN } from './quick-protein';
 import { RECIPES } from './recipes';
 
 const shipped = shippedFoodsDb;
@@ -114,5 +115,19 @@ test('plant recipes reach High protein: a vegan lunch and dinner, and a vegetari
 test('every drawing parses', () => {
   for (const recipe of RECIPES) {
     expect({ name: recipe.name, parsed: parse(svgOf(recipe.art)) !== null }).toEqual({ name: recipe.name, parsed: true });
+  }
+});
+
+test('Quick protein foods are in the food database and tagged', async () => {
+  const foods = await getFoodsById(shippedFoodsDb(), QUICK_PROTEIN.map((q) => q.foodId));
+  for (const { foodId, name } of QUICK_PROTEIN) {
+    expect({ name, inDatabase: foods.has(foodId), tagged: foodId in FOOD_TAGS }).toEqual({ name, inDatabase: true, tagged: true });
+  }
+});
+
+test('the tag table holds together: vegan foods hold no dairy or eggs, shellfish is fish', () => {
+  for (const [id, tag] of Object.entries(FOOD_TAGS)) {
+    if (tag.kind === 'vegan') expect({ id, contains: (tag.contains ?? []).filter((c) => c === 'Dairy' || c === 'Eggs') }).toEqual({ id, contains: [] });
+    if (tag.contains?.includes('Shellfish')) expect({ id, kind: tag.kind }).toEqual({ id, kind: 'fish' });
   }
 });

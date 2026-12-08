@@ -72,7 +72,7 @@ test('turning the slot off shows every meal; High protein and Under 20 min narro
   expect([...rowNames()].sort()).toEqual(all.filter((r) => r.totals.protein >= 30).map((r) => r.name).sort());
   await fireEvent.press(screen.getByRole('button', { name: 'Under 20 min' }));
   expect([...rowNames()].sort()).toEqual(
-    all.filter((r) => r.totals.protein >= 30 && r.minutes <= 20).map((r) => r.name).sort(),
+    all.filter((r) => r.totals.protein >= 30 && r.minutes < 20).map((r) => r.name).sort(),
   );
 });
 
@@ -138,4 +138,22 @@ test('all of Ideas grows with the text size, but only so far', async () => {
   await renderFood(<IdeasScreen />, { foods: 'real', overrides: { targets }, seed: [lunchSoFar] });
   await screen.findAllByTestId('idea-row');
   expect(uncappedText()).toEqual([]);
+});
+
+test('a recipe for another meal opens for a meal it suits', async () => {
+  await renderFood(<IdeasScreen />, { foods: 'real' });
+  await screen.findAllByTestId('idea-row');
+  // The Dinner chip off shows every meal; oats are breakfast only.
+  await fireEvent.press(screen.getByRole('button', { name: 'Dinner' }));
+  await fireEvent.press(screen.getByLabelText(/^Oats, banana & peanut butter,/));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/food/recipe/[id]',
+    params: { id: 'oats-banana-peanut-butter', slot: 'breakfast' },
+  });
+});
+
+test('under 18, Ideas shows no kcal', async () => {
+  await renderFood(<IdeasScreen />, { foods: 'real', answers: { goal: 'Get stronger', age: 16 } });
+  expect(await screen.findByText('Quick protein')).toBeOnTheScreen();
+  expect(screen.queryByText(/kcal/)).toBeNull();
 });
