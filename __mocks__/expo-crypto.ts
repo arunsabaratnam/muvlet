@@ -2,7 +2,7 @@
  * A stand-in for expo-crypto in Jest: real random bytes and SHA-256 from Node. AES is native-only,
  * so it throws here; tests that need a cipher pass their own.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomFillSync } from 'node:crypto';
 
 export enum CryptoDigestAlgorithm {
   SHA256 = 'SHA-256',
@@ -17,6 +17,15 @@ export function getRandomBytes(byteCount: number) {
 export async function digestStringAsync(algorithm: CryptoDigestAlgorithm, data: string) {
   if (algorithm !== CryptoDigestAlgorithm.SHA256) throw new Error(`Unsupported in tests: ${algorithm}`);
   return createHash('sha256').update(data).digest('hex');
+}
+export function getRandomValues<T extends ArrayBufferView>(array: T): T {
+  randomFillSync(new Uint8Array(array.buffer, array.byteOffset, array.byteLength));
+  return array;
+}
+export async function digest(algorithm: CryptoDigestAlgorithm, data: ArrayBuffer | ArrayBufferView) {
+  if (algorithm !== CryptoDigestAlgorithm.SHA256) throw new Error(`Unsupported in tests: ${algorithm}`);
+  const bytes = ArrayBuffer.isView(data) ? Buffer.from(data.buffer, data.byteOffset, data.byteLength) : Buffer.from(data);
+  return new Uint8Array(createHash('sha256').update(bytes).digest()).buffer;
 }
 export enum AESKeySize {
   AES256 = 256,

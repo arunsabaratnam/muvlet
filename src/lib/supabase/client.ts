@@ -6,9 +6,11 @@ import type { SessionStorage } from '@/lib/auth/session-storage';
 import { env } from '@/lib/env';
 
 import type { Database } from './database.types';
+import { installWebCrypto } from './web-crypto';
 
 /** A Supabase client keeping its session in `storage`. */
 export function createSupabase(storage: SessionStorage): SupabaseClient<Database> {
+  installWebCrypto();
   const { supabaseUrl, supabaseKey } = env();
   return createClient<Database>(supabaseUrl, supabaseKey, {
     auth: {
