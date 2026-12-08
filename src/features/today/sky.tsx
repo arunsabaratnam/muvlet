@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { coachColors, colors, fonts, skyColors } from '@/constants/theme';
+import { COACH_NAMES } from '@/features/for-you/reads';
 import { Coach, type CoachHandle, type CoachName } from '@/features/welcome/coach';
 
 import type { SkyPhase } from './day';
@@ -43,12 +44,6 @@ const SUN: Record<SkyPhase, { x: number; y: number; r: number }> = {
   day: { x: 284, y: 28, r: 12 },
   sunset: { x: 232, y: 100, r: 20 },
   night: { x: 284, y: 28, r: 12 },
-};
-const COACH_NAMES: Record<CoachName, string> = {
-  rex: 'Rex',
-  axel: 'Axel',
-  sage: 'Sage',
-  luna: 'Luna',
 };
 const STARS = [
   [232, 64],

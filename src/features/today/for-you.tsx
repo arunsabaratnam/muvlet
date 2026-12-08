@@ -1,33 +1,32 @@
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { coachColors, colors, fonts } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
+import { forYouHref, readHref } from '@/features/for-you/links';
+import { useForYou } from '@/features/for-you/store';
+import { TodayCardView } from '@/features/for-you/today-card';
 
-import { CoachStill } from './coach-face';
-import type { Read } from './day';
-
-/** Two short reads from the coaches about today. They don't open anything yet. */
-export function ForYou({ reads }: { reads: Read[] }) {
+/** Today's one read from the coaches. A first day has just the read, with nothing to browse. */
+export function ForYou() {
+  const { day } = useForYou();
   return (
     <View style={styles.section}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={styles.title}>
           For you
         </Text>
-        <Text style={styles.label}>About today</Text>
+        {day.first ? null : (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="See all reads for you"
+            onPress={() => router.push(forYouHref())}
+            hitSlop={8}
+            style={({ pressed }) => [styles.seeAll, pressed && styles.pressed]}>
+            <Text style={styles.seeAllText}>See all</Text>
+          </Pressable>
+        )}
       </View>
-      <View style={styles.cards}>
-        {reads.map((read) => (
-          // A new read fades in when the day moves on.
-          <Animated.View key={read.title} entering={FadeIn.duration(300)} style={styles.card}>
-            <View style={[styles.art, { backgroundColor: coachColors[read.coach].wash }]}>
-              <CoachStill coach={read.coach} size={78} zoom={0.9} />
-            </View>
-            <Text style={styles.kind}>{read.kind}</Text>
-            <Text style={styles.cardTitle}>{read.title}</Text>
-          </Animated.View>
-        ))}
-      </View>
+      <TodayCardView size="small" onOpen={(id) => router.push(readHref(id, 'today'))} />
     </View>
   );
 }
@@ -37,9 +36,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   header: {
+    minHeight: 44,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 2,
   },
@@ -48,50 +48,17 @@ const styles = StyleSheet.create({
     fontSize: 19,
     color: colors.text,
   },
-  label: {
+  seeAll: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingLeft: 8,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  seeAllText: {
     fontFamily: fonts.bodyExtraBold,
-    fontSize: 12,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  cards: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  card: {
-    flex: 1,
-    gap: 4,
-    paddingTop: 8,
-    paddingHorizontal: 8,
-    paddingBottom: 12,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  art: {
-    height: 84,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  kind: {
-    marginTop: 4,
-    paddingHorizontal: 4,
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 11,
-    lineHeight: 15,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  cardTitle: {
-    paddingHorizontal: 4,
-    fontFamily: fonts.heading,
-    fontSize: 16,
-    lineHeight: 19,
-    color: colors.text,
+    fontSize: 15,
+    color: colors.primaryPressed,
   },
 });

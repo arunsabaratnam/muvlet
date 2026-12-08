@@ -14,6 +14,8 @@ export const colors = {
   text: '#1E2A3A',
   textMuted: '#667487',
   textFaint: '#AEB5C3',
+  /** Muted text that stays readable on the grey page background. */
+  textSoft: '#56627A',
   border: '#E0E6EE',
   disabled: '#E5E8EF',
   disabledEdge: '#D5DAE4',
@@ -24,13 +26,20 @@ export const colors = {
 
 /**
  * Each coach's colours: `wash` is the splash background and the tint behind picked answers,
- * `ink` its text and buttons, `shade` the darker edge under its buttons.
+ * `ink` its text and buttons, `shade` the darker edge under its buttons, and `text` small text
+ * that stays readable on its wash.
  */
 export const coachColors = {
-  rex: { wash: '#E4ECFF', ink: '#3F6FF0', shade: '#2C54C9' },
-  axel: { wash: '#FFE9DA', ink: '#EE6A14', shade: '#C9560C' },
-  sage: { wash: '#D8F5EC', ink: '#16A383', shade: '#0F8269' },
-  luna: { wash: '#ECE6FF', ink: '#7A5CE6', shade: '#5E42C7' },
+  rex: { wash: '#E4ECFF', ink: '#3F6FF0', shade: '#2C54C9', text: '#2C54C9' },
+  axel: { wash: '#FFE9DA', ink: '#EE6A14', shade: '#C9560C', text: '#A9460A' },
+  sage: { wash: '#D8F5EC', ink: '#16A383', shade: '#0F8269', text: '#0B6B56' },
+  luna: { wash: '#ECE6FF', ink: '#7A5CE6', shade: '#5E42C7', text: '#5E42C7' },
+} as const;
+
+/** A coach's answer that sends you to a professional: the warm box with when to get help. */
+export const stopColors = {
+  wash: '#FFF4E5',
+  ink: '#4A2A00',
 } as const;
 
 /** The level card's badge and progress bar; `glass` is the badge and bar on the purple card. */
@@ -121,4 +130,71 @@ export const radius = {
 export const tabColors = {
   active: 'rgba(63, 109, 243, 0.12)',
   formCheck: '#FF9254',
+} as const;
+
+/**
+ * Progress: each kind of workout keeps one colour in the 16-week grid and its key, `empty`
+ * is a day with nothing and `ahead` a day still to come this week.
+ */
+export const workoutColors = {
+  push: '#3F6DF3',
+  pull: '#F2711F',
+  legs: '#14A07F',
+  stretch: '#CDBDFB',
+  empty: '#EEF1F6',
+  ahead: '#F7F9FC',
+} as const;
+
+/** The key chip behind each workout's name: `wash` behind, `ink` for the text. */
+export const workoutChipColors = {
+  push: { wash: '#E3EAFF', ink: '#2C54C9' },
+  pull: { wash: '#FFE8D8', ink: '#A9460A' },
+  legs: { wash: '#DDF5EC', ink: '#0B6B56' },
+  stretch: { wash: '#F1ECFF', ink: '#5E42C7' },
+} as const;
+
+/**
+ * The barbell's plates by metal, heaviest first. Metals keep the plates clear of the colours
+ * already used for buttons, PRs and warnings.
+ */
+export const plateColors = {
+  iron: '#2F3747',
+  steel: '#74829B',
+  bronze: '#D08A4A',
+  gold: '#F0C24E',
+  /** Writing on a gold plate, where white wouldn't show. */
+  goldInk: '#5C4300',
+  bar: '#AEB5C3',
+  collar: '#667487',
+  end: '#9AA4B4',
+} as const;
+
+/**
+ * Badges are weight plates seen face on. An earned plate has its metal's `face`, a darker
+ * `shade` ledge, a raised `rim` and the number stamped in `ink`; a locked one is a grey outline.
+ * `halo` is the soft circle behind a badge as it's earned.
+ */
+export const badgeColors = {
+  iron: { face: '#2F3747', shade: '#1A202B', rim: '#232A37', ink: '#FFFFFF' },
+  steel: { face: '#74829B', shade: '#56637A', rim: '#62708A', ink: '#FFFFFF' },
+  bronze: { face: '#D08A4A', shade: '#A86A33', rim: '#B8763C', ink: '#FFFFFF' },
+  gold: { face: '#F0C24E', shade: '#C99A22', rim: '#DDAE36', ink: '#5C4300' },
+  locked: {
+    face: '#FFFFFF',
+    shade: '#E5E8EF',
+    rim: '#EEF1F6',
+    edge: '#D5DAE4',
+    hole: '#F7F9FC',
+    ink: '#AEB5C3',
+  },
+  hole: '#FFFFFF',
+  holeEdge: 'rgba(0, 0, 0, 0.22)',
+  shine: 'rgba(255, 255, 255, 0.35)',
+  halo: { iron: '#E6E9EF', steel: '#E8ECF3', bronze: '#FBEBDD', gold: '#FDF3D0' },
+} as const;
+
+/** PRs: the green arrow and its chip. */
+export const prColors = {
+  ink: '#1F8F55',
+  wash: '#E3F5EC',
 } as const;
