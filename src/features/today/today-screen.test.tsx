@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
 
@@ -8,7 +8,7 @@ import { forYouHref, readHref } from '@/features/for-you/links';
 import { READS, readingMinutes } from '@/features/for-you/reads';
 import { ForYouProvider } from '@/features/for-you/store';
 import { useFoodLog } from '@/features/nutrition/log/store';
-import { failing, foodDb, mealOn, quickItem, renderFood } from '@/features/nutrition/test-utils';
+import { failing, foodDb, mealOn, quickItem, readsFailUntilRecovered, renderFood, slowReads } from '@/features/nutrition/test-utils';
 
 import TodayScreen from './today-screen';
 
@@ -368,4 +368,62 @@ test('a first workout can move to the next workout day', async () => {
   expect(screen.getByText('Rex: No problem. Your first workout is Wednesday.')).toBeOnTheScreen();
   // With no training tonight, dinner is just dinner.
   expect(screen.getByText('Snap a photo to log it')).toBeOnTheScreen();
+});
+
+test('deleting a meal in Food updates the tile', async () => {
+  function DeleteLunch() {
+    const log = useFoodLog();
+    return (
+      <Pressable onPress={async () => log.remove((await log.add(lunch)).id, 'Lunch')}>
+        <Text>log and delete lunch</Text>
+      </Pressable>
+    );
+  }
+  await renderToday({}, { overrides: { targets: { protein: 140 } } }, <DeleteLunch />);
+  expect(await screen.findByText('140 g')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('log and delete lunch'));
+  await wait(10);
+  expect(await screen.findByText('140 g')).toBeOnTheScreen();
+});
+
+test('the tile moves to the new day just after midnight', async () => {
+  jest.setSystemTime(new Date(2026, 8, 28, 23, 59, 30));
+  const nextDay = mealOn('Breakfast', [quickItem('Eggs', 300, 25)], { day: '2026-09-29' });
+  await renderToday({}, { overrides: { targets: { protein: 140 } }, seed: [lunch, nextDay] });
+  expect(await screen.findByText('100 g')).toBeOnTheScreen();
+  // A couple of seconds past midnight: before the minute ticks over on Today's own clock.
+  await wait(32_000);
+  expect(await screen.findByText('115 g')).toBeOnTheScreen();
+});
+
+test("before the log is read the tile shows a dash, not the whole target", async () => {
+  const base = await foodDb({ overrides: { targets: { protein: 140 } }, seed: [lunch] });
+  const { db, open } = slowReads(base, 'log_entry');
+  await renderToday({}, { db });
+  expect(screen.getByText('–')).toBeOnTheScreen();
+  expect(screen.queryByText('140 g')).toBeNull();
+  await act(async () => open());
+  expect(await screen.findByText('100 g')).toBeOnTheScreen();
+});
+
+test('coming back to Today after a failed read tries again', async () => {
+  const base = await foodDb({ overrides: { targets: { protein: 140 } }, seed: [lunch] });
+  const { db, recover } = readsFailUntilRecovered(base, 'log_entry');
+  function Tabs() {
+    const [focused, setFocused] = useState(true);
+    return (
+      <ForYouProvider>
+        <TodayScreen focused={focused} />
+        <Pressable onPress={() => setFocused(!focused)}>
+          <Text>switch tab</Text>
+        </Pressable>
+      </ForYouProvider>
+    );
+  }
+  await renderFood(<Tabs />, { db });
+  expect(await screen.findByLabelText("Protein left today isn't available")).toBeOnTheScreen();
+  recover();
+  await fireEvent.press(screen.getByText('switch tab'));
+  await fireEvent.press(screen.getByText('switch tab'));
+  expect(await screen.findByText('100 g')).toBeOnTheScreen();
 });

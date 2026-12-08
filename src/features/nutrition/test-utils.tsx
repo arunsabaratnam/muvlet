@@ -176,15 +176,19 @@ export function slowReads(db: Db, table: string) {
   return { db: slow, open: () => open() };
 }
 
-/** The same database with reads failing until `recover()`: a startup read that failed. */
-export function readsFailUntilRecovered(db: Db) {
+/**
+ * The same database with reads failing until `recover()`: a startup read that failed. With
+ * `table`, only reads of that table fail.
+ */
+export function readsFailUntilRecovered(db: Db, table?: string) {
   let failing = true;
+  const fails = (sql: string) => failing && (!table || new RegExp(`\\b${table}\\b`).test(sql));
   const broken = () => Promise.reject(new Error('disk I/O error'));
   const flaky: Db = {
     execAsync: (sql) => db.execAsync(sql),
     runAsync: (sql, ...params) => db.runAsync(sql, ...params),
-    getAllAsync: (sql, ...params) => (failing ? broken() : db.getAllAsync(sql, ...params)),
-    getFirstAsync: (sql, ...params) => (failing ? broken() : db.getFirstAsync(sql, ...params)),
+    getAllAsync: (sql, ...params) => (fails(sql) ? broken() : db.getAllAsync(sql, ...params)),
+    getFirstAsync: (sql, ...params) => (fails(sql) ? broken() : db.getFirstAsync(sql, ...params)),
     withTransactionAsync: (task) => db.withTransactionAsync(task),
   };
   return { db: flaky, recover: () => (failing = false) };

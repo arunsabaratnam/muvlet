@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
@@ -18,6 +18,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { colors, fonts } from '@/constants/theme';
 import { dayKey, dayStateOf } from '@/features/for-you/pick';
 import { useForYou } from '@/features/for-you/store';
+import { useToday } from '@/features/nutrition/log/dates';
 import { proteinTile } from '@/features/nutrition/log/protein-today';
 import { useLoggedProtein } from '@/features/nutrition/log/store';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
@@ -110,14 +111,25 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
   // The real day (on the phone's own clock) counts what the food log says was eaten today,
   // against Food's protein target. Days tried from the list keep the mockup's numbers.
   const { settings } = useNutritionSettings();
-  const logged = useLoggedProtein(date);
-  const protein =
-    start.at === undefined
-      ? logged.error
-        ? null
+  const real = start.at === undefined;
+  // Food's own idea of today, which moves at midnight rather than on Today's next minute tick.
+  const foodToday = useToday();
+  const logged = useLoggedProtein(real ? foodToday : date);
+  // Back on Today after a read that failed: try again.
+  const retryIfFailed = useEffectEvent(() => {
+    if (logged.error) logged.retry();
+  });
+  useEffect(() => {
+    if (focused) retryIfFailed();
+  }, [focused]);
+  const protein = real
+    ? logged.error
+      ? null
+      : !logged.loaded
+        ? 'loading'
         : proteinTile(logged.eaten, settings.targets?.protein ?? null)
-      : // A first day starts in the evening, so it asks only for dinner's protein.
-        proteinToday(day.steps, start.protein, start.first ? FIRST_DAY_PROTEIN : undefined);
+    : // A first day starts in the evening, so it asks only for dinner's protein.
+      proteinToday(day.steps, start.protein, start.first ? FIRST_DAY_PROTEIN : undefined);
   const scrollRef = useAnimatedRef();
   const offset = useScrollOffset(scrollRef);
   const workoutRef = useAnimatedRef();

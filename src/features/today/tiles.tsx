@@ -27,6 +27,7 @@ type TilesProps = {
 /** What the protein tile says to VoiceOver. */
 function proteinLabel(protein: TileProtein) {
   if (protein === null) return "Protein left today isn't available";
+  if (protein === 'loading') return 'Protein left today, still loading';
   return 'left' in protein
     ? `${protein.left} grams of protein left today`
     : `${protein.eaten} grams of protein today`;
@@ -40,12 +41,14 @@ export function Tiles({ protein, week }: TilesProps) {
         accessible
         accessibilityLabel={proteinLabel(protein)}
         style={[styles.tile, styles.protein]}>
-        <ProteinRing share={protein && 'share' in protein ? protein.share : 0} />
+        <ProteinRing share={typeof protein === 'object' && protein && 'share' in protein ? protein.share : 0} />
         <Text style={styles.big}>
-          {protein === null ? '–' : `${'left' in protein ? protein.left : protein.eaten} g`}
+          {typeof protein === 'object' && protein
+            ? `${'left' in protein ? protein.left : protein.eaten} g`
+            : '–'}
         </Text>
         <Text style={styles.small}>
-          {protein && 'eaten' in protein ? 'protein today' : 'protein left'}
+          {typeof protein === 'object' && protein && 'eaten' in protein ? 'protein today' : 'protein left'}
         </Text>
       </View>
       <View
