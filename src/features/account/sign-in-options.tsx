@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
-import { TextButton } from '@/features/onboarding/controls';
 import { AppleIcon, GoogleIcon, MailIcon, TickIcon } from '@/features/onboarding/icons';
 import { useBusy } from '@/lib/use-busy';
 
@@ -20,19 +19,18 @@ export const CONSENT_TEXT =
 
 /**
  * Apple, Google and email sign-in. With `consentRequired`, they wait for the unticked consent
- * box, and Apple and Google record the consent as they sign in. "Later" always works. Without
- * `onEmail` there's no email button (Sign in has its own email and password fields).
+ * box, and Apple and Google record the consent as they sign in. There's no "Later": an account is
+ * required (sign-in-required design). Without `onEmail` there's no email button (Sign in has its
+ * own email and password fields).
  */
 export function SignInOptions({
   consentRequired,
   onSignedIn,
   onEmail,
-  onLater,
 }: {
   consentRequired: boolean;
   onSignedIn?(result: { consent: Consent }): void;
   onEmail?: () => void;
-  onLater?: () => void;
 }) {
   const auth = useAuth();
   const [consent, setConsent] = useState(false);
@@ -83,7 +81,6 @@ export function SignInOptions({
           {error}
         </Text>
       ) : null}
-      {onLater ? <TextButton title="Later" onPress={onLater} /> : null}
     </View>
   );
 }

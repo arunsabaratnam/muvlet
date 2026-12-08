@@ -10,47 +10,20 @@ import { useBusy } from '@/lib/use-busy';
 import { AuthFrame, authText } from './auth-frame';
 import { useAuth } from './auth-provider';
 import { ERROR_TEXT } from './errors';
-import { SignInOptions } from './sign-in-options';
 
 /**
- * Who's signed in, and signing out or deleting the account (spec §12, D12, D13). A guest is
- * offered an account; a session that ended by itself is offered Sign in.
+ * Who's signed in, and signing out or deleting the account (spec §12, D12, D13). Only someone
+ * signed in reaches it (the gate); signing out or deleting lands on Welcome.
  */
 export function AccountScreen() {
   const auth = useAuth();
 
   return (
     <AuthFrame title="Account">
-      {auth.status === 'signedIn' ? (
-        <SignedIn name={auth.user.name} email={auth.user.email} />
-      ) : auth.status === 'expired' ? (
-        <>
-          <Text style={authText.body}>
-            {auth.email ? `You've been signed out of ${auth.email}.` : "You've been signed out."} Sign in again to
-            keep your account up to date.
-          </Text>
-          <Button title="Sign in" onPress={() => router.push('/sign-in')} />
-        </>
-      ) : auth.status === 'guest' ? (
-        <>
-          <Text style={authText.body}>Create an account to back up your data</Text>
-          <SignInOptions
-            consentRequired
-            // Signed in here, the screen shows the account.
-            onSignedIn={() => {}}
-            onEmail={() => router.push({ pathname: '/onboarding/sign-up', params: { consent: '1', from: 'account' } })}
-          />
-          <Text accessibilityRole="link" onPress={() => router.push('/sign-in')} style={authText.link}>
-            I already have an account
-          </Text>
-        </>
-      ) : null}
-      {/* A guest already has it beside the consent box. */}
-      {auth.status !== 'guest' ? (
-        <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={authText.link}>
-          Privacy Policy
-        </Text>
-      ) : null}
+      {auth.status === 'signedIn' ? <SignedIn name={auth.user.name} email={auth.user.email} /> : null}
+      <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={authText.link}>
+        Privacy Policy
+      </Text>
     </AuthFrame>
   );
 }

@@ -242,7 +242,7 @@ export function AuthProvider({
     return afterSignIn(await client.signInWithIdToken(provider, answer.token, answer.rawNonce, answer.name), opts);
   }
 
-  /** Ends with a guest; the "signed out" event this causes is expected, not an expiry. */
+  /** Ends signed out; the "signed out" event this causes is expected, not an expiry. */
   async function leave(action: () => Promise<AuthResult>): Promise<AuthResult> {
     signingOut.current = true;
     let result: AuthResult;

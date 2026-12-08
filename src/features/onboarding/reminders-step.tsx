@@ -1,5 +1,4 @@
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
@@ -48,10 +47,9 @@ export function RemindersStep() {
   const play = usePlayCoach();
   const { finish } = useOnboardingFinished();
 
-  /** The end of onboarding: remembered on this phone, then Today, with no way back. */
+  /** The end of onboarding: remembered on this phone, and the gate opens Today, with no way back. */
   async function leave() {
     await finish();
-    router.replace('/today');
   }
   const [asking, setAsking] = useState(false);
   const firstWorkout = buildPlan(answers).week.find((day) => day.kind === 'workout')?.label;

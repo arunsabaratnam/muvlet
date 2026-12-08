@@ -7,6 +7,7 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import * as Reanimated from 'react-native-reanimated';
 
 import { AuthProvider } from '@/features/account/auth-provider';
+import { RootStack } from '@/features/account/root-stack';
 import { ERROR_TEXT } from '@/features/account/errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from '@/features/account/fake-auth';
 import { CodeStep } from './code-step';
@@ -36,6 +37,7 @@ import { SignUpStep } from './sign-up-step';
 import { WHEEL_ROW } from './wheel-sheet';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(), hideAsync: jest.fn(async () => {}) }));
 // Rive is native code that doesn't run in Jest.
 jest.mock('@/features/welcome/coach', () => ({ Coach: () => null }));
 
@@ -65,13 +67,19 @@ async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), 
         <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
           <DbContext value={db}>
             <OnboardingFinishedProvider>
-              <Stack screenOptions={{ headerShown: false }} />
+              <RootStack />
             </OnboardingFinishedProvider>
           </DbContext>
         </AuthProvider>
       ),
       index: () => <Text>Welcome</Text>,
-      '(tabs)/today': TodayStub,
+      '(tabs)/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      '(tabs)/today/index': TodayStub,
+      consent: () => <Text>Consent</Text>,
+      'log/index': () => <Text>Log</Text>,
+      'badge/[id]': () => <Text>Badge</Text>,
+      privacy: () => <Text>Privacy</Text>,
+      'sign-in/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
       'onboarding/_layout': OnboardingLayout,
       'onboarding/intro': IntroStep,
       'onboarding/goal': GoalStep,
@@ -94,6 +102,13 @@ async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), 
   );
   await app;
   return { fake, db, pathname: () => app.getPathname(), params: () => app.getSearchParams() };
+}
+
+/** Someone who made their account on Save your plan. */
+function signedIn() {
+  const fake = fakeAuth();
+  fake.signedInAs('new@example.com', { consent: 1 });
+  return fake;
 }
 
 const tickConsent = () =>
@@ -422,7 +437,7 @@ test('the age sheet has no units switch', async () => {
 });
 
 test('the whole flow ends on Today, with no way back into it', async () => {
-  const app = await start();
+  const app = await start('intro', fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
   await answerEverything();
   expect(app.pathname()).toBe('/onboarding/limits');
 
@@ -434,8 +449,10 @@ test('the whole flow ends on Today, with no way back into it', async () => {
 
   await fireEvent.press(screen.getByText('Looks good'));
   expect(app.pathname()).toBe('/onboarding/save');
-  await fireEvent.press(screen.getByText('Later'));
-  expect(app.pathname()).toBe('/onboarding/reminders');
+  // An account is required here: Apple, with the consent box ticked.
+  await tickConsent();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
   await fireEvent.press(screen.getByText('Not now'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
   // Today opens on a new member's first day, and the phone remembers onboarding is done.
@@ -482,11 +499,10 @@ test('Apple on Save your plan signs in with consent and moves on', async () => {
   expect(app.fake.users.get('ada@example.com')?.consent).toBe(1);
 });
 
-test('Later on Save your plan moves on as a guest', async () => {
-  const app = await start('save');
-  await fireEvent.press(screen.getByText('Later'));
-  expect(app.pathname()).toBe('/onboarding/reminders');
-  expect(app.fake.calls).toEqual([]);
+test('Save your plan has no Later: an account is required', async () => {
+  await start('save');
+  expect(await screen.findByText('Save your plan')).toBeOnTheScreen();
+  expect(screen.queryByText('Later')).toBeNull();
 });
 
 test('email sign-up checks the form, then the emailed code signs up and goes to Reminders', async () => {
@@ -559,7 +575,8 @@ test('an email that has an account says so and offers Sign in', async () => {
 });
 
 test('turning on reminders asks the phone first', async () => {
-  const app = await start('reminders');
+  // Reminders comes after an account is made on Save your plan.
+  const app = await start('reminders', fakeNativeSignIn(), signedIn());
   expect(screen.getByText('Push day at 6 PM. Ready when you are.')).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByText('Turn on reminders'));
@@ -568,7 +585,8 @@ test('turning on reminders asks the phone first', async () => {
 });
 
 test('with reminders off there is nothing to ask', async () => {
-  const app = await start('reminders');
+  // Reminders comes after an account is made on Save your plan.
+  const app = await start('reminders', fakeNativeSignIn(), signedIn());
   mockRequestPermissions.mockClear();
   await fireEvent.press(screen.getByText('Off'));
   expect(screen.queryByText(/Ready when you are/)).toBeNull();

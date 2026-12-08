@@ -24,7 +24,6 @@ async function setup(native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth(
           consentRequired
           onSignedIn={() => calls.push('signedIn')}
           onEmail={() => calls.push('email')}
-          onLater={() => calls.push('later')}
         />
       ),
       privacy: () => <Text>Privacy page</Text>,
@@ -44,16 +43,13 @@ test('the sign-in buttons wait for the consent box', async () => {
   for (const name of ['Continue with Apple', 'Continue with Google', 'Continue with email']) {
     expect(button(name)).toBeDisabled();
   }
-  await fireEvent.press(button('Later'));
-  expect(calls).toEqual(['later']);
-
   await fireEvent.press(consentBox());
   expect(consentBox()).toBeChecked();
   for (const name of ['Continue with Apple', 'Continue with Google', 'Continue with email']) {
     expect(button(name)).toBeEnabled();
   }
   await fireEvent.press(button('Continue with email'));
-  expect(calls).toEqual(['later', 'email']);
+  expect(calls).toEqual(['email']);
 });
 
 test('Apple with consent signs in and records consent first', async () => {

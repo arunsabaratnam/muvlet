@@ -194,11 +194,8 @@ export function SaveStep() {
   const auth = useAuth();
 
   // Apple and Google create or sign into an account in one step, with the consent box ticked
-  // first (spec §12). Email goes to the sign-up form, carrying that consent; Later stays a guest.
-  function moveOn() {
-    play('jump');
-    goOn('save');
-  }
+  // first (spec §12). Email goes to the sign-up form, carrying that consent. An account is
+  // required: there's no Later (sign-in-required design).
 
   // Signed in, here or before onboarding reached this step: the account is saved, so on to Reminders.
   if (auth.status === 'signedIn') return <Redirect href="/onboarding/reminders" />;
@@ -213,7 +210,6 @@ export function SaveStep() {
             play('jump');
             router.push({ pathname: '/onboarding/sign-up', params: { consent: '1' } });
           }}
-          onLater={moveOn}
         />
       }>
       <PlanCard plan={buildPlan(answers)} mini />

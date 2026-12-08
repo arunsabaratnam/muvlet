@@ -40,7 +40,7 @@ const STRENGTH_COLORS = [colors.danger, colors.warning, colors.success];
 export function SignUpStep() {
   const insets = useSafeAreaInsets();
   const auth = useAuth();
-  const { consent, from } = useLocalSearchParams<{ consent?: string; from?: string }>();
+  const { consent } = useLocalSearchParams<{ consent?: string }>();
   const { busy, run } = useBusy();
   const [error, setError] = useState<AuthErrorCode | null>(null);
   const [name, setName] = useState('');
@@ -61,7 +61,7 @@ export function SignUpStep() {
       const address = email.trim();
       const result = await auth.signUp(address, password, name.trim() || null);
       if (result.ok) {
-        router.push({ pathname: '/onboarding/verify', params: { email: address, consent: consent ?? '', from: from ?? '' } });
+        router.push({ pathname: '/onboarding/verify', params: { email: address, consent: consent ?? '' } });
       }
       else setError(result.error);
     });

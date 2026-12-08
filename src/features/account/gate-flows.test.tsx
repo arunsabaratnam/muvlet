@@ -183,6 +183,14 @@ test('consent needed shows only the consent screen, even after Back', async () =
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
 });
 
+test('the consent screen has no Back', async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com');
+  const app = await start({ fake, lastUser: memoryLastUser(ada), finished: true });
+  await waitFor(() => expect(app.pathname()).toBe('/consent'));
+  expect(screen.queryByLabelText('Back')).toBeNull();
+});
+
 test('giving consent opens the app', async () => {
   const fake = fakeAuth();
   fake.signedInAs('ada@example.com');

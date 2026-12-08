@@ -13,7 +13,8 @@ import { ConsentCheckbox } from './sign-in-options';
 
 /**
  * Asked once, after a sign-in that hasn't recorded consent (an account made from Sign in, or an
- * older consent version; spec §12). "Not now" signs out: no consent, no backup, a guest again.
+ * older consent version; spec §12). It's the only screen open until it's answered (the gate), so
+ * it has no Back. "Not now" signs out, back to Welcome: an account needs consent.
  */
 export function ConsentScreen() {
   const auth = useAuth();
@@ -33,7 +34,7 @@ export function ConsentScreen() {
     });
 
   return (
-    <AuthFrame title="Back up your details?">
+    <AuthFrame title="Back up your details?" back={false}>
       <Text style={authText.body}>
         Your account keeps a copy of your plan, details and food log, so they&apos;re safe and follow you to a new
         phone. Some of it is about your health, so we only store it with your OK.
