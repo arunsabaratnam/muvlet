@@ -1,1 +1,1 @@
-export { ForgotCodeScreen as default } from '@/features/account/forgot-screens';
+export { SignInCodeScreen as default } from '@/features/account/forgot-screens';

@@ -110,7 +110,9 @@ export function fakeAuth() {
     signIn(email, password) {
       return run('signIn', () => {
         const user = users.get(email);
-        if (!user || !user.confirmed || user.password !== password) return fail('invalid_credentials');
+        if (!user || user.password !== password) return fail('invalid_credentials');
+        // Supabase says so only once the password is right.
+        if (!user.confirmed) return fail('not_confirmed');
         startSession(user);
         return OK;
       });
