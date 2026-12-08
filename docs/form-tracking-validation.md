@@ -53,6 +53,6 @@ Still requiring device evidence:
 
 ## Remaining scope limits
 
-The detector is iOS-only; Android and web show an explicit unsupported state. Counts and timing use initial 2D heuristics. Squats measure visible pelvis displacement, not sagittal depth; curls assess only the selected visible arm; planks measure approximate visible alignment, not core engagement. Results are temporary, do not persist to workout history, and do not establish overall safety or medical correctness.
+The detector is iOS-only; Android and web now use a simulated preview without live detection. See [device setup](form-check-device-setup.md). Counts and timing use initial 2D heuristics. Squats measure visible pelvis displacement, not sagittal depth; curls assess only the selected visible arm; planks measure approximate visible alignment, not core engagement. Results are temporary, do not persist to workout history, and do not establish overall safety or medical correctness.
 
 Before pushing, review all files, confirm no real personal identifiers or credentials are staged, obtain the user's approval, and decide whether to complete the physical test before opening the PR. Remote `ci` and `pr-title` checks are not run until a PR exists; passing local checks does not claim remote CI passed. Merge only by squash after the required checks pass.

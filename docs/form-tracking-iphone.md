@@ -1,6 +1,6 @@
 # Try on-device form tracking on an iPhone
 
-The Form check tab now has a first iPhone implementation. It uses real front-camera frames with Apple's Vision body-pose detector. Video is processed in memory on the phone; this feature has no recording, photo capture, media upload, or backend calls. Landmarks and session totals are temporary. Android and web explicitly show that detection is unavailable.
+The Form check tab now has a first iPhone implementation. It uses real front-camera frames with Apple's Vision body-pose detector. Video is processed in memory on the phone; this feature has no recording, photo capture, media upload, or backend calls. Landmarks and session totals are temporary. Android and web use a simulated Form Check flow. See [device setup](form-check-device-setup.md).
 
 ## Implementation and limits
 
