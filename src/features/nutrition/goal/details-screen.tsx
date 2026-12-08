@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
@@ -35,7 +35,11 @@ type Picker = keyof typeof PICKERS;
 const TINT = { ink: colors.primary, shade: colors.primaryPressed, wash: '#E4ECFF' };
 
 /** Height, weight and age, added after skipping About you, so Food can set daily targets. */
+/** Space above and below the footer's button. */
+const FOOTER_PAD = 12;
+
 export default function DetailsScreen() {
+  const insets = useSafeAreaInsets();
   const { answers, saveDetails } = useNutritionSettings();
   const base = answers ?? DEFAULT_ANSWERS;
   const [details, setDetails] = useState<Details>(base);
@@ -106,7 +110,8 @@ export default function DetailsScreen() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      {/* The tab bar steps aside here, so the footer clears the home indicator itself. */}
+      <View style={[styles.footer, { paddingBottom: FOOTER_PAD + insets.bottom }]}>
         <Button title="Save" disabled={!details.sex || !ageChosen || busy} onPress={save} />
       </View>
 
@@ -172,8 +177,7 @@ const styles = StyleSheet.create({
   // Sits just above the tab bar, so no bottom safe area here.
   footer: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: FOOTER_PAD,
     borderTopWidth: 1,
     borderTopColor: colors.surfaceMuted,
     backgroundColor: colors.surface,

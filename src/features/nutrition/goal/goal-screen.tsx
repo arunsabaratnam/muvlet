@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Button } from '@/components/ui/button';
@@ -80,7 +80,11 @@ function Radio({ checked }: { checked: boolean }) {
 }
 
 /** Goal & diet: the goal, what Food shows first, daily targets, and what people eat or avoid. */
+/** Space above and below the footer's button. */
+const FOOTER_PAD = 12;
+
 export default function GoalScreen() {
+  const insets = useSafeAreaInsets();
   const { answers, overrides, prefs, saveGoalAndDiet } = useNutritionSettings();
   const [goal, setGoal] = useState<Goal | null>(answers?.goal ?? null);
   const [showFirst, setShowFirst] = useState<Mode | undefined>(overrides.showFirst);
@@ -210,7 +214,8 @@ export default function GoalScreen() {
         </Section>
       </ScrollView>
 
-      <View style={styles.footer}>
+      {/* The tab bar steps aside here, so the footer clears the home indicator itself. */}
+      <View style={[styles.footer, { paddingBottom: FOOTER_PAD + insets.bottom }]}>
         <Button title="Save" disabled={busy} onPress={save} />
       </View>
 
@@ -291,8 +296,7 @@ const styles = StyleSheet.create({
   // Sits just above the tab bar, so no bottom safe area here.
   footer: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: FOOTER_PAD,
     borderTopWidth: 1,
     borderTopColor: colors.surfaceMuted,
     backgroundColor: colors.surface,
