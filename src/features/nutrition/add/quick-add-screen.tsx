@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,13 +26,7 @@ import { useBusy } from '../use-busy';
 import { BackButton } from './back-button';
 import { CloseButton } from './close-button';
 import { Field } from './field';
-import { parseNumber } from './parse';
-
-/** Above these, a typed number is a slip of the thumb, not a meal. */
-const MAX_KCAL = 10000;
-const MAX_GRAMS = 1000;
-
-const within = (value: number | null, max: number) => (value !== null && value <= max ? value : null);
+import { MAX_GRAMS, MAX_KCAL, parseNumber, within } from './parse';
 
 /** Log a meal by its numbers: calories (unless Just meals), optionally protein, carbs, fat and a name. */
 export default function QuickAddScreen() {
@@ -50,6 +45,7 @@ export default function QuickAddScreen() {
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
   const [name, setName] = useState(params.name ?? '');
+  const caloriesBox = useRef<TextInput>(null);
 
   const kcal = showCalories ? within(parseNumber(calories), MAX_KCAL) : null;
   const grams = {
@@ -66,7 +62,7 @@ export default function QuickAddScreen() {
   const canAdd =
     !busy && !typedButWrong && (kcal !== null || grams.protein !== null || name.trim().length > 0);
 
-  const add = () =>
+  const save = () =>
     run(async () => {
       const label = name.trim() || 'Quick add';
       try {
@@ -102,6 +98,17 @@ export default function QuickAddScreen() {
       // Back to Food, closing Search too.
       router.dismissTo('/food');
     });
+  // An empty Calories box counts as 0 kcal, so ask before logging it that way.
+  const add = () => {
+    if (showCalories && calories.trim() === '') {
+      Alert.alert('Log without calories?', 'This counts as 0 kcal toward today.', [
+        { text: 'Add calories', style: 'cancel', onPress: () => caloriesBox.current?.focus() },
+        { text: 'Log anyway', onPress: save },
+      ]);
+      return;
+    }
+    return save();
+  };
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={food.screen}>
@@ -126,13 +133,31 @@ export default function QuickAddScreen() {
           </View>
 
           {showCalories ? (
-            <Field label="Calories" value={calories} onChangeText={setCalories} unit="kcal" numeric big />
+            <Field
+              ref={caloriesBox}
+              label="Calories"
+              value={calories}
+              onChangeText={setCalories}
+              unit="kcal"
+              numeric
+              big
+              autoFocus
+            />
           ) : null}
 
           <View style={styles.optional}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.optionalLabel}>Optional</Text>
             <View style={styles.macros}>
-              <Field label="Protein" value={protein} onChangeText={setProtein} unit="g" numeric style={styles.macro} />
+              <Field
+                label="Protein"
+                value={protein}
+                onChangeText={setProtein}
+                unit="g"
+                numeric
+                // In Just meals there's no Calories box, so Protein comes first.
+                autoFocus={!showCalories}
+                style={styles.macro}
+              />
               {showCalories ? (
                 <>
                   <Field label="Carbs" value={carbs} onChangeText={setCarbs} unit="g" numeric style={styles.macro} />

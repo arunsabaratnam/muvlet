@@ -174,6 +174,36 @@ test('an item without a weight can be removed too', async () => {
   expect((await getEntry(db, id))?.items.map((i) => i.name)).toEqual(['Grilled chicken']);
 });
 
+test("a quick add's numbers can be changed and saved", async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  await fireEvent.changeText(screen.getByLabelText('Calories'), '310');
+  await fireEvent.changeText(screen.getByLabelText('Protein'), '6');
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByText('520 kcal')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  await fireEvent.press(screen.getByText('Save changes'));
+  const rice = (await getEntry(db, id))?.items.find((i) => i.name === 'White rice');
+  expect(rice?.nutrients).toEqual({ calories: 310, protein: 6, carbs: 0, fat: 0 });
+});
+
+test("a quick add's numbers refuse what can't be real", async () => {
+  await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  await fireEvent.changeText(screen.getByLabelText('Calories'), '99999');
+  expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+});
+
+test("in Just meals, a quick add's numbers are protein only", async () => {
+  const db = await foodDb({ seed: [bowl], overrides: { showFirst: 'meals' } });
+  const [entry] = await getDay(db, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  expect(screen.getByLabelText('Protein')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Calories')).toBeNull();
+});
+
 const chili = {
   name: 'My turkey chili',
   photoUri: null,

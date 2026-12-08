@@ -9,3 +9,10 @@ export function parseNumber(text: string): number | null {
     : trimmed.replace(',', '.');
   return /^(\d+(\.\d*)?|\.\d+)$/.test(normalized) ? Number(normalized) : null;
 }
+
+/** Above these, a typed number is a slip of the thumb, not a meal. */
+export const MAX_KCAL = 10000;
+export const MAX_GRAMS = 1000;
+
+/** The number when it's at most `max`, otherwise null. */
+export const within = (value: number | null, max: number) => (value !== null && value <= max ? value : null);

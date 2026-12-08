@@ -76,6 +76,12 @@ export function MealItems({
         visible={editing !== null}
         name={editing?.name ?? ''}
         grams={editing && editing.per100g !== null ? editing.grams : null}
+        // A quick add (no food behind it, no weight) changes by its numbers.
+        nutrients={editing && editing.foodId === null && editing.per100g === null ? editing.nutrients : undefined}
+        onNumbers={(nutrients) => {
+          if (editing) onChange(items.map((i) => (i.id === editing.id ? { ...i, nutrients } : i)));
+          setEditing(null);
+        }}
         onClose={() => setEditing(null)}
         onDone={(grams) => {
           if (editing) setGrams(editing, grams);

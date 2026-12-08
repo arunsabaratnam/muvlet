@@ -107,6 +107,12 @@ test('Quick add carries what you typed', async () => {
   });
 });
 
+test('Just meals says Quick add, not Quick add calories', async () => {
+  await renderFood(<SearchScreen />, { overrides: { showFirst: 'meals' } });
+  expect(await screen.findByText('Quick add')).toBeOnTheScreen();
+  expect(screen.queryByText('Quick add calories')).toBeNull();
+});
+
 test('re-logging while looking at yesterday logs it to yesterday', async () => {
   jest.mocked(useLocalSearchParams).mockReturnValue({ day: yesterday });
   const { db } = await renderFood(<SearchScreen />, { seed });
