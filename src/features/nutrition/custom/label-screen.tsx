@@ -42,22 +42,38 @@ const typed = (text: string) => text.trim() !== '';
 export default function LabelScreen() {
   const { food: savedId } = useLocalSearchParams<Params>();
   const db = useDb();
-  const [saved, setSaved] = useState<CustomFood | null | undefined>(savedId ? undefined : null);
+  const [saved, setSaved] = useState<{ food: CustomFood | null; failed?: true } | undefined>(
+    savedId ? undefined : { food: null },
+  );
 
   useEffect(() => {
     if (!savedId) return;
     let live = true;
     getCustomFood(db, savedId).then(
-      (found) => live && setSaved(found),
-      () => live && setSaved(null),
+      (food) => live && setSaved({ food }),
+      () => live && setSaved({ food: null, failed: true }),
     );
     return () => {
       live = false;
     };
   }, [db, savedId]);
 
-  if (saved === undefined) return <SafeAreaView style={[foodStyles.screen, styles.screen]} />;
-  return <LabelForm saved={saved} />;
+  // While a saved food loads, and if it's gone, there's always a way back.
+  if (saved === undefined || (savedId && !saved.food)) {
+    return (
+      <SafeAreaView edges={['top']} style={[foodStyles.screen, styles.screen]}>
+        <View style={foodStyles.content}>
+          <BackButton />
+          {saved === undefined ? null : (
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={foodStyles.muted}>
+              {saved.failed ? "Couldn't load this food" : "This food isn't saved any more"}
+            </Text>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+  return <LabelForm saved={saved.food} />;
 }
 
 function LabelForm({ saved }: { saved: CustomFood | null }) {

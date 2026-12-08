@@ -6,7 +6,7 @@ import 'react-native-gesture-handler/jestSetup';
 
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { getDay } from '../log/repo';
-import { failingTransaction, foodDb, renderFood, slowWrites } from '../test-utils';
+import { failingTransaction, foodDb, renderFood, slowReads, slowWrites } from '../test-utils';
 
 import { saveCustomFood, searchCustomFoods } from './custom-foods';
 import LabelScreen from './label-screen';
@@ -194,4 +194,23 @@ test('a retry after a failed log saves the food once, and leaving keeps its phot
   await fireEvent.press(screen.getByText(addLabel()));
   expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
   expect(await getDay(base, today())).toHaveLength(1);
+});
+
+test("a saved food that can't be found says so", async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ food: 'nope' });
+  await renderFood(<LabelScreen />);
+  expect(await screen.findByText("This food isn't saved any more")).toBeOnTheScreen();
+  expect(screen.getByLabelText('Back')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Food name')).toBeNull();
+});
+
+test('while a saved food loads there is a way back', async () => {
+  const base = await foodDb();
+  const saved = await saveCustomFood(base, { name: 'Bar', servingLabel: '1 bar', servingGrams: 60, perServing: { calories: 240, protein: 20, carbs: 22, fat: 8 }, photoUri: null });
+  jest.mocked(useLocalSearchParams).mockReturnValue({ food: saved.id });
+  const { db, open } = slowReads(base, 'custom_food');
+  await renderFood(<LabelScreen />, { db });
+  expect(await screen.findByLabelText('Back')).toBeOnTheScreen();
+  await act(async () => open());
+  expect(await screen.findByDisplayValue('Bar')).toBeOnTheScreen();
 });

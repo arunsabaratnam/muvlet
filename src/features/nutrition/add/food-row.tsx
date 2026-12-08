@@ -18,12 +18,14 @@ type FoodRowProps = {
   nutrients: Nutrients;
   last: boolean;
   busy: boolean;
+  /** A saved food's or meal's own photo, shown instead of the plate. */
+  photo?: string | null;
   onOpen: () => void;
   onAdd: () => void;
 };
 
 /** A food in Search: its usual amount and calories (protein in Just meals), and "+" to log it. */
-export function FoodRow({ name, amountLabel, nutrients, last, busy, onOpen, onAdd }: FoodRowProps) {
+export function FoodRow({ name, amountLabel, nutrients, last, busy, photo = null, onOpen, onAdd }: FoodRowProps) {
   const showCalories = useShowCalories();
   const amount = showCalories
     ? `${withCommas(Math.round(nutrients.calories))} kcal`
@@ -35,7 +37,7 @@ export function FoodRow({ name, amountLabel, nutrients, last, busy, onOpen, onAd
         accessibilityRole="button"
         onPress={onOpen}
         style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
-        <MealThumb uri={null} size={50} />
+        <MealThumb uri={photo} size={50} />
         <View style={styles.middle}>
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.name} numberOfLines={2}>
             {name}

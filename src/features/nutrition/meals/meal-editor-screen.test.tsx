@@ -9,7 +9,7 @@ import type { Db } from '@/lib/db/types';
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { addEntry, getDay } from '../log/repo';
 import { useMealDraft } from '../photos/meal-draft';
-import { failingTransaction, foodDb, quickItem, renderFood } from '../test-utils';
+import { failing, failingTransaction, foodDb, quickItem, renderFood } from '../test-utils';
 import { pickPhoto } from '../photos/photos';
 
 import MealEditorScreen from './meal-editor-screen';
@@ -209,4 +209,38 @@ test('the Makes steppers say when they can go no further', async () => {
   await renderFood(<MealEditorScreen />, { db });
   expect(await screen.findByRole('button', { name: 'More servings' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Fewer servings' })).toBeEnabled();
+});
+
+test("a saved meal that can't be read says Couldn't load", async () => {
+  const db = await foodDb();
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db: failing(db, 'reads') });
+  expect(await screen.findByText("Couldn't load this meal")).toBeOnTheScreen();
+  expect(screen.queryByText("This meal isn't saved any more")).toBeNull();
+});
+
+test('a delete that fails says so and stays', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  alert.mockClear();
+  const db = await foodDb();
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db: failing(db, 'writes') });
+  await fireEvent.press(await screen.findByText('Delete this meal'));
+  const remove = alert.mock.calls[0][2]!.find((b) => b.style === 'destructive')!;
+  await act(async () => remove.onPress!());
+  expect(alert).toHaveBeenLastCalledWith("Couldn't delete that", 'Check your phone has space, then try again.');
+  expect(router.dismissTo).not.toHaveBeenCalled();
+  expect(await getSavedMeal(db, saved.id)).not.toBeNull();
+  alert.mockRestore();
+});
+
+test('Just meals shows no calories in the meal editor', async () => {
+  const db = await foodDb({ overrides: { showFirst: 'meals' } });
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db });
+  expect(await screen.findByDisplayValue('My turkey chili')).toBeOnTheScreen();
+  expect(screen.queryByText(/kcal/)).toBeNull();
 });

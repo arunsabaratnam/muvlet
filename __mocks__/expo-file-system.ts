@@ -22,7 +22,8 @@ export class Directory {
   get exists() {
     return folders.has(this.uri);
   }
-  create(_options?: { intermediates?: boolean; idempotent?: boolean }) {
+  create(options?: { intermediates?: boolean; idempotent?: boolean }) {
+    if (folders.has(this.uri) && !options?.idempotent) throw new Error(`Already exists: ${this.uri}`);
     folders.add(this.uri);
   }
   /** The files and folders directly inside. */

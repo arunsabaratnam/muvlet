@@ -246,3 +246,14 @@ test('Save to my meals saves what was eaten: a half portion saves half', async (
   const [saved] = await listSavedMeals(db);
   expect(perServing(saved).calories).toBeCloseTo((210 + 260) / 2);
 });
+
+test("Just meals shows a logged saved meal's servings by protein, not calories", async () => {
+  const db = await foodDb({ overrides: { showFirst: 'meals' } });
+  const meal = await saveSavedMeal(db, chili);
+  const entry = await addEntry(db, entryForSavedMeal(meal, 1, { day: today(), slot: 'dinner', time: '18:30' }));
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  await screen.findByDisplayValue('My turkey chili');
+  expect(screen.getByRole('button', { name: /^1 serving, \d+ grams? of protein$|^1 serving, \d+ g protein$/ })).toBeOnTheScreen();
+  expect(screen.queryByText(/kcal/)).toBeNull();
+});

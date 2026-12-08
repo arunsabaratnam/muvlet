@@ -78,3 +78,17 @@ test("a library that fails to open gives failed, not \"no camera\"", async () =>
   picker.launchImageLibraryAsync.mockRejectedValue(new Error('picker error'));
   expect(await pickPhoto('library')).toEqual({ status: 'failed' });
 });
+
+test('a PNG from the library keeps its .png name', async () => {
+  new File('file:///tmp/library/shot.PNG').create();
+  picker.launchImageLibraryAsync.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///tmp/library/shot.PNG' }] } as never);
+  const result = await pickPhoto('library');
+  expect(result).toEqual({ status: 'picked', name: expect.stringMatching(/^[a-z0-9-]+\.png$/) });
+});
+
+test('the file stand-in refuses a second create without idempotent, as the real one does', () => {
+  const folder = new Directory(Paths.document, 'twice');
+  folder.create();
+  expect(() => folder.create()).toThrow();
+  expect(() => folder.create({ idempotent: true })).not.toThrow();
+});

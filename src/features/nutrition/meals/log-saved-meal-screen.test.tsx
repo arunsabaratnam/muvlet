@@ -4,7 +4,7 @@ import 'react-native-gesture-handler/jestSetup';
 
 import { addDays, today } from '../log/dates';
 import { getDay } from '../log/repo';
-import { foodDb, quickItem, renderFood } from '../test-utils';
+import { failing, foodDb, quickItem, renderFood } from '../test-utils';
 
 import LogSavedMealScreen from './log-saved-meal-screen';
 import { saveSavedMeal } from './saved-meals';
@@ -118,4 +118,12 @@ test('Just meals shows protein on the tiles, not calories', async () => {
   await renderFood(<LogSavedMealScreen />, { db });
   expect(await screen.findByRole('button', { name: '1 serving, 42 g protein' })).toBeOnTheScreen();
   expect(screen.queryByText(/kcal/)).toBeNull();
+});
+
+test("a saved meal that can't be read says Couldn't load", async () => {
+  const db = await foodDb();
+  const meal = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: meal.id });
+  await renderFood(<LogSavedMealScreen />, { db: failing(db, 'reads') });
+  expect(await screen.findByText("Couldn't load this meal")).toBeOnTheScreen();
 });

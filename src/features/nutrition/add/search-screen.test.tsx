@@ -367,3 +367,15 @@ test('No match waits for Your foods to be read', async () => {
   expect(await screen.findByText('Your foods')).toBeOnTheScreen();
   expect(screen.queryByText('No match for “zzbar”')).toBeNull();
 });
+
+test('Your foods and Your meals rows show their photo', async () => {
+  const db = await foodDb();
+  await saveCustomFood(db, { ...savedBar, photoUri: 'bar.jpg' });
+  await saveSavedMeal(db, { name: 'Protein bowl', photoUri: 'bowl.jpg', makes: 1, items: [quickItem('Bowl', 500, 40)] });
+  await renderFood(<SearchScreen />, { db });
+  await type('protein');
+  expect(await screen.findByText('Your foods')).toBeOnTheScreen();
+  const photos = screen.getAllByTestId('meal-photo').map((p) => JSON.stringify(p.props.source));
+  expect(photos.some((uri) => uri.includes('bar.jpg'))).toBe(true);
+  expect(photos.some((uri) => uri.includes('bowl.jpg'))).toBe(true);
+});

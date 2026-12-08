@@ -45,13 +45,18 @@ export default function MealEditorScreen() {
   const { id } = useLocalSearchParams<Params>();
   const db = useDb();
   const [saved, setSaved] = useState<SavedMeal | null | undefined>(id ? undefined : null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     let live = true;
     getSavedMeal(db, id).then(
       (meal) => live && setSaved(meal),
-      () => live && setSaved(null),
+      () => {
+        if (!live) return;
+        setFailed(true);
+        setSaved(null);
+      },
     );
     return () => {
       live = false;
@@ -65,7 +70,7 @@ export default function MealEditorScreen() {
         <View style={foodStyles.content}>
           <BackButton />
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={foodStyles.muted}>
-            This meal isn&apos;t saved any more
+            {failed ? "Couldn't load this meal" : "This meal isn't saved any more"}
           </Text>
         </View>
       </SafeAreaView>
@@ -146,7 +151,12 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
         style: 'destructive',
         onPress: () =>
           run(async () => {
-            await deleteSavedMeal(db, saved!.id);
+            try {
+              await deleteSavedMeal(db, saved!.id);
+            } catch {
+              Alert.alert("Couldn't delete that", 'Check your phone has space, then try again.');
+              return;
+            }
             done.current = true;
             draft.clear();
             router.dismissTo('/food');

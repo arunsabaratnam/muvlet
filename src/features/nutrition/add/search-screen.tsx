@@ -308,6 +308,7 @@ export default function SearchScreen() {
                     name={meal.name}
                     amountLabel="1 serving"
                     nutrients={perServing(meal)}
+                    photo={meal.photoUri}
                     last={i === meals.length - 1}
                     busy={busy}
                     onOpen={() =>
@@ -336,6 +337,7 @@ export default function SearchScreen() {
                   name={saved.name}
                   amountLabel={saved.servingLabel}
                   nutrients={saved.perServing}
+                  photo={saved.photoUri}
                   last={i === yours.length - 1}
                   busy={busy}
                   // Adding to a meal, a tap adds it too; otherwise it opens to log again.
