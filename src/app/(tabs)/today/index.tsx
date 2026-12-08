@@ -1,9 +1,10 @@
-import { useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 
+import { useOnboardingFinished } from '@/features/onboarding/finished';
 import TodayScreen from '@/features/today/today-screen';
 
 export default function Today() {
-  // Onboarding opens Today with `first=1`, for a new member's first day.
-  const { first } = useLocalSearchParams<{ first?: string }>();
-  return <TodayScreen focused={useIsFocused()} first={first === '1'} />;
+  // Straight after onboarding, Today opens on a new member's first day.
+  const { justFinished } = useOnboardingFinished();
+  return <TodayScreen focused={useIsFocused()} first={justFinished} />;
 }

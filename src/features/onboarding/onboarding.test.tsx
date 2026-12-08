@@ -14,8 +14,10 @@ import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutr
 import type { NativeSignIn } from '@/lib/auth/native-sign-in';
 import { DbContext } from '@/lib/db/context';
 import { migrate } from '@/lib/db/migrate';
+import { getJson } from '@/lib/db/kv';
 import { createTestDb } from '@/lib/db/test-db';
 
+import { FINISHED_KEY, OnboardingFinishedProvider, useOnboardingFinished } from './finished';
 import OnboardingLayout from './onboarding-layout';
 import { BuildStep, PlanStep, SaveStep } from './plan-steps';
 import {
@@ -49,16 +51,27 @@ jest.mock('expo-notifications', () => ({
 // With reduced motion Rex's hello shows at once, so nothing types in the background.
 Object.assign(Reanimated, { useReducedMotion: () => true });
 
+/** Today as the app opens it after onboarding: on a new member's first day. */
+function TodayStub() {
+  return <Text>{useOnboardingFinished().justFinished ? 'Today, first day' : 'Today'}</Text>;
+}
+
 async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth()) {
+  const db = await createTestDb();
+  await migrate(db);
   const app = renderRouter(
     {
       _layout: () => (
         <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <DbContext value={db}>
+            <OnboardingFinishedProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </OnboardingFinishedProvider>
+          </DbContext>
         </AuthProvider>
       ),
       index: () => <Text>Welcome</Text>,
-      '(tabs)/today': () => <Text>Today</Text>,
+      '(tabs)/today': TodayStub,
       'onboarding/_layout': OnboardingLayout,
       'onboarding/intro': IntroStep,
       'onboarding/goal': GoalStep,
@@ -80,7 +93,7 @@ async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), 
     { initialUrl: `/onboarding/${step}` },
   );
   await app;
-  return { fake, pathname: () => app.getPathname(), params: () => app.getSearchParams() };
+  return { fake, db, pathname: () => app.getPathname(), params: () => app.getSearchParams() };
 }
 
 const tickConsent = () =>
@@ -424,9 +437,10 @@ test('the whole flow ends on Today, with no way back into it', async () => {
   await fireEvent.press(screen.getByText('Later'));
   expect(app.pathname()).toBe('/onboarding/reminders');
   await fireEvent.press(screen.getByText('Not now'));
-  expect(app.pathname()).toBe('/today');
-  // Today opens on a new member's first day.
-  expect(app.params()).toEqual({ first: '1' });
+  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  // Today opens on a new member's first day, and the phone remembers onboarding is done.
+  expect(screen.getByText('Today, first day')).toBeOnTheScreen();
+  expect(await getJson(app.db, FINISHED_KEY)).toBe(true);
   expect(router.canGoBack()).toBe(false);
 });
 

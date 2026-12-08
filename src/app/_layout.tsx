@@ -19,6 +19,7 @@ import { AuthProvider } from '@/features/account/auth-provider';
 import { FoodsProvider } from '@/features/nutrition/foods/provider';
 import { FoodLogProvider } from '@/features/nutrition/log/store';
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
+import { OnboardingFinishedProvider } from '@/features/onboarding/finished';
 import { CoachFiles, useLoadCoachFiles } from '@/features/welcome/coach';
 import { DbProvider } from '@/lib/db/provider';
 
@@ -55,28 +56,31 @@ export default function RootLayout() {
       {/* Who's signed in; offline never signs anyone out. */}
       <AuthProvider>
         <DbProvider>
-          {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
-          <NutritionSettingsProvider>
-            <FoodLogProvider>
-              <FoodsProvider>
-                <HideSplash />
-                <StatusBar style="dark" />
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="(tabs)" />
-                  {/* Sign in and Forgot password; consent asked once after a sign-in that needs it. */}
-                  <Stack.Screen name="sign-in" />
-                  <Stack.Screen name="consent" options={{ presentation: 'modal' }} />
-                  {/* Logging food covers the tabs, and closes back to where it was opened. */}
-                  <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-                  {/* A badge's moment covers everything, tab bar included. */}
-                  <Stack.Screen
-                    name="badge/[id]"
-                    options={{ presentation: 'fullScreenModal', animation: 'fade' }}
-                  />
-                </Stack>
-              </FoodsProvider>
-            </FoodLogProvider>
-          </NutritionSettingsProvider>
+          {/* Whether onboarding finished on this phone; renders once it's read. */}
+          <OnboardingFinishedProvider>
+            {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
+            <NutritionSettingsProvider>
+              <FoodLogProvider>
+                <FoodsProvider>
+                  <HideSplash />
+                  <StatusBar style="dark" />
+                  <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="(tabs)" />
+                    {/* Sign in and Forgot password; consent asked once after a sign-in that needs it. */}
+                    <Stack.Screen name="sign-in" />
+                    <Stack.Screen name="consent" options={{ presentation: 'modal' }} />
+                    {/* Logging food covers the tabs, and closes back to where it was opened. */}
+                    <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+                    {/* A badge's moment covers everything, tab bar included. */}
+                    <Stack.Screen
+                      name="badge/[id]"
+                      options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+                    />
+                  </Stack>
+                </FoodsProvider>
+              </FoodLogProvider>
+            </NutritionSettingsProvider>
+          </OnboardingFinishedProvider>
         </DbProvider>
       </AuthProvider>
     </CoachFiles>
