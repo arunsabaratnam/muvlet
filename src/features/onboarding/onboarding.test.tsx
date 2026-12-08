@@ -499,6 +499,14 @@ test('Apple on Save your plan signs in with consent and moves on', async () => {
   expect(app.fake.users.get('ada@example.com')?.consent).toBe(1);
 });
 
+test('Save your plan and the sign-up form both ask for agreement to the terms', async () => {
+  const agreement = "By continuing you agree to the Terms of Use and Muvlet's Privacy Policy.";
+  await start('save');
+  expect(await screen.findByText(agreement)).toBeOnTheScreen();
+  await start('sign-up');
+  expect(await screen.findByText(agreement)).toBeOnTheScreen();
+});
+
 test('Save your plan has no Later: an account is required', async () => {
   await start('save');
   expect(await screen.findByText('Save your plan')).toBeOnTheScreen();

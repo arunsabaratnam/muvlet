@@ -54,7 +54,9 @@ export function RootStack() {
         <Stack.Protected guard={open.signIn || open.newPassword}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
+        {/* Open to everyone: they're linked from Save your plan and the sign-up form. */}
         <Stack.Screen name="privacy" />
+        <Stack.Screen name="terms" />
       </Stack>
     </>
   );

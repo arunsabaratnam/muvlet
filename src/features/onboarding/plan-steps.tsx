@@ -14,6 +14,7 @@ import Animated, {
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import { useAuth } from '@/features/account/auth-provider';
+import { AgreeFinePrint } from '@/features/account/fine-print';
 import { SignInOptions } from '@/features/account/sign-in-options';
 import type { CoachName } from '@/features/welcome/coach';
 
@@ -203,14 +204,17 @@ export function SaveStep() {
   return (
     <StepScreen
       footer={
-        <SignInOptions
-          consentRequired
-          onSignedIn={() => play('jump')}
-          onEmail={() => {
-            play('jump');
-            router.push({ pathname: '/onboarding/sign-up', params: { consent: '1' } });
-          }}
-        />
+        <>
+          <SignInOptions
+            consentRequired
+            onSignedIn={() => play('jump')}
+            onEmail={() => {
+              play('jump');
+              router.push({ pathname: '/onboarding/sign-up', params: { consent: '1' } });
+            }}
+          />
+          <AgreeFinePrint />
+        </>
       }>
       <PlanCard plan={buildPlan(answers)} mini />
     </StepScreen>
