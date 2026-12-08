@@ -7,7 +7,7 @@
  */
 import type { AuthChangeEvent, Session as SupabaseSession, SupabaseClient } from '@supabase/supabase-js';
 
-import type { AuthClient, AuthErrorCode, AuthEvent, AuthResult, Session } from './types';
+import type { AuthClient, AuthErrorCode, AuthEvent, AuthResult, Session, SessionRead } from './types';
 
 /** Apple's web flow returns here (spec D5); the URL is allow-listed in the Supabase dashboard. */
 export const AUTH_REDIRECT = 'muvlet://auth/callback';
@@ -78,8 +78,12 @@ export function createAuthClient(supabase: AnySupabase, openAuthSession?: OpenAu
   const userId = async () => (await supabase.auth.getSession()).data.session?.user.id ?? null;
 
   return {
-    async getSession() {
-      return toSession((await supabase.auth.getSession()).data.session);
+    async getSession(): Promise<SessionRead> {
+      const { data, error } = await supabase.auth.getSession();
+      const session = toSession(data.session);
+      if (session) return { status: 'session', session };
+      // A refresh that couldn't reach Supabase leaves the session stored, to try again (spec D7).
+      return error && authErrorCode(error) === 'network' ? { status: 'offline' } : { status: 'none' };
     },
 
     onChange(listener) {

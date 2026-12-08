@@ -47,7 +47,7 @@ test('a signed-in person sees their email and can sign out', async () => {
   expect(screen.getByText('Ada')).toBeOnTheScreen();
   await fireEvent.press(button('Sign out'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
-  expect(await fake.client.getSession()).toBeNull();
+  expect(await fake.client.getSession()).toEqual({ status: 'none' });
 });
 
 test('deleting asks first, then deletes', async () => {

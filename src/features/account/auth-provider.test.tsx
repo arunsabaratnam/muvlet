@@ -71,6 +71,46 @@ test('a network failure keeps the person signed in', async () => {
   await waitFor(() => expect(shown()).toBe('signedIn ada@example.com consent:false'));
 });
 
+const ada = { id: 'user-1', email: 'ada@example.com' };
+
+test('opening the app offline with a session that needs refreshing stays signed in', async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com', { consent: 1 });
+  fake.goOffline();
+  renderAuth({ fake, lastUser: memoryLastUser(ada) });
+  await waitFor(() => expect(shown()).toBe('signedIn ada@example.com consent:false'));
+});
+
+test("an offline launch doesn't wait out Supabase's retries", async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com', { consent: 1 });
+  fake.goOffline('hangs');
+  renderAuth({ fake, lastUser: memoryLastUser(ada) });
+  await waitFor(() => expect(shown()).toBe('signedIn ada@example.com consent:false'), { timeout: 4000 });
+});
+
+test('back online, consent is read again', async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com');
+  fake.goOffline();
+  renderAuth({ fake, lastUser: memoryLastUser(ada) });
+  await waitFor(() => expect(shown()).toBe('signedIn ada@example.com consent:false'));
+  await act(async () => fake.backOnline());
+  await settle();
+  await waitFor(() => expect(shown()).toBe('signedIn ada@example.com consent:true'));
+});
+
+test('offline with no one remembered recovers when the session refreshes', async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com', { consent: 1 });
+  fake.goOffline();
+  renderAuth({ fake });
+  await waitFor(() => expect(shown()).toBe('expired null'));
+  await act(async () => fake.backOnline());
+  await settle();
+  await waitFor(() => expect(shown()).toBe('signedIn ada@example.com consent:false'));
+});
+
 test('a new account with no consent needs it', async () => {
   const { auth } = renderAuth({ native: fakeNativeSignIn({ apple: tokenFor('new@example.com') }) });
   await waitFor(() => expect(shown()).toBe('guest'));

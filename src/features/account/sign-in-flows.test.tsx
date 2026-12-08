@@ -86,7 +86,7 @@ test('declining consent signs out and stays a guest', async () => {
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
   await fireEvent.press(button('Not now'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
-  expect(await fake.client.getSession()).toBeNull();
+  expect(await fake.client.getSession()).toEqual({ status: 'none' });
   expect(fake.users.get('new@example.com')?.consent).toBeNull();
 });
 
