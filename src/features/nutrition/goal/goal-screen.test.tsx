@@ -9,13 +9,19 @@ import { loadAnswers } from '@/features/onboarding/saved-answers';
 import { getJson } from '@/lib/db/kv';
 
 import { deriveSettings, OVERRIDES_KEY, PREFS_KEY, type Overrides } from '../settings';
-import { failing, foodDb, renderFood, uncappedText } from '../test-utils';
+import { failing, foodDb, renderFood, tryToLeave, uncappedText } from '../test-utils';
 
 import GoalScreen from './goal-screen';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+  useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
 }));
+jest.mock('expo-router/react-navigation', () => ({
+  usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
+    jest.requireActual<typeof import('../test-utils')>('../test-utils').usePreventRemoveStandIn(prevent, callback),
+}));
+
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -195,4 +201,41 @@ test('all of Goal & diet grows with the text size, but only so far', async () =>
   await screen.findByText('Goal & diet');
   // Save is the app-wide button, sized for the whole app.
   expect(uncappedText()).toEqual([]);
+});
+
+describe('leaving with changes', () => {
+  let alert: jest.SpyInstance;
+  beforeEach(() => (alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})));
+  afterEach(() => alert.mockRestore());
+
+  test('opened and left untouched, it asks nothing', async () => {
+    await renderFood(<GoalScreen />, { overrides: { targets } });
+    await screen.findByRole('radio', { name: 'Get stronger' });
+    expect(await tryToLeave()).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  test('a chip turned on and off again is no change', async () => {
+    await renderFood(<GoalScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Vegan' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Vegan' }));
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('with a change, it asks before discarding it', async () => {
+    await renderFood(<GoalScreen />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Lose some fat' }));
+    expect(await tryToLeave()).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Discard changes?', expect.any(String), expect.any(Array));
+  });
+
+  test('after a save that worked, it leaves without asking', async () => {
+    await renderFood(<GoalScreen />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Lose some fat' }));
+    await fireEvent.press(screen.getByText('Save'));
+    expect(router.back).toHaveBeenCalled();
+    // Saved, nothing's left to lose: leaving goes ahead without asking.
+    expect(await tryToLeave()).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
+  });
 });

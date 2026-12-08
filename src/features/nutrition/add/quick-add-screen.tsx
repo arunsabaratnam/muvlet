@@ -21,6 +21,7 @@ import { useFoodLog } from '../log/store';
 import { WhenSheet, type When } from '../meal/when-sheet';
 import { useShowCalories } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
+import { useLeaveGuard } from '../leave-guard';
 import { useBusy } from '../use-busy';
 
 import { BackButton } from './back-button';
@@ -45,6 +46,14 @@ export default function QuickAddScreen() {
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
   const [name, setName] = useState(params.name ?? '');
+  const [startedAt] = useState(when);
+  // Leaving asks first once anything's typed or the meal or time changed (a name carried from
+  // Search isn't something typed here).
+  const changed =
+    [calories, protein, carbs, fat].some((text) => text.trim() !== '') ||
+    name.trim() !== (params.name ?? '').trim() ||
+    JSON.stringify(when) !== JSON.stringify(startedAt);
+  const { allowLeave } = useLeaveGuard(changed);
   const caloriesBox = useRef<TextInput>(null);
   // While the question is up, more taps on Add don't ask again (and can't log twice).
   const asking = useRef(false);
@@ -98,6 +107,7 @@ export default function QuickAddScreen() {
         return;
       }
       // Back to Food, closing Search too.
+      allowLeave();
       router.dismissTo('/food');
     });
   // An empty Calories box counts as 0 kcal, so ask before logging it that way.

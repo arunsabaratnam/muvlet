@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
 
 import { addDays, slotFor, SLOT_LABELS, today } from '../log/dates';
 import { getDay } from '../log/repo';
-import { failing, foodDb, renderFood, uncappedText } from '../test-utils';
+import { failing, foodDb, renderFood, tryToLeave, uncappedText } from '../test-utils';
 
 import QuickAddScreen from './quick-add-screen';
 
@@ -18,6 +18,11 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
+  useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+}));
+jest.mock('expo-router/react-navigation', () => ({
+  usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
+    jest.requireActual<typeof import('../test-utils')>('../test-utils').usePreventRemoveStandIn(prevent, callback),
 }));
 jest.mock(
   'react-native-safe-area-context',
@@ -189,4 +194,39 @@ test('Quick add grows with the text size, but only so far', async () => {
   await renderFood(<QuickAddScreen />);
   await screen.findByText('Quick add');
   expect(uncappedText()).toEqual([]);
+});
+
+describe('leaving with something typed', () => {
+  let alert: jest.SpyInstance;
+  beforeEach(() => (alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})));
+  afterEach(() => alert.mockRestore());
+
+  test('opened and left untouched, it asks nothing', async () => {
+    await renderFood(<QuickAddScreen />);
+    await screen.findByLabelText('Calories');
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('a name carried from Search is no change', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ name: 'pad thai' });
+    await renderFood(<QuickAddScreen />);
+    await screen.findByDisplayValue('pad thai');
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('with calories typed, it asks before discarding them', async () => {
+    await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Calories'), '450');
+    expect(await tryToLeave()).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Discard changes?', expect.any(String), expect.any(Array));
+  });
+
+  test('once logged, it leaves without asking', async () => {
+    await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Calories'), '450');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    expect(router.dismissTo).toHaveBeenCalledWith('/food');
+    await tryToLeave();
+    expect(alert).not.toHaveBeenCalled();
+  });
 });

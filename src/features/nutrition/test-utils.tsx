@@ -1,7 +1,8 @@
 /// <reference types="node" />
-import { render, screen } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { DatabaseSync } from 'node:sqlite';
-import type { ReactElement } from 'react';
+import { Alert } from 'react-native';
+import { useEffect, useEffectEvent, type ReactElement } from 'react';
 
 import { DEFAULT_ANSWERS, type Answers } from '@/features/onboarding/answers';
 import { saveAnswers } from '@/features/onboarding/saved-answers';
@@ -203,4 +204,62 @@ export function uncappedText(ignore: string[] = []) {
     .queryAll((node) => node.type === 'Text' && node.props.maxFontSizeMultiplier !== TEXT_GROWTH)
     .map(textOf)
     .filter((text) => text && !ignore.includes(text));
+}
+
+/** What a screen hears as it's about to go; stopping it is how a screen asks first. */
+type LeaveEvent = { preventDefault: () => void; data: { action: { type: string } } };
+type Listener = (event: LeaveEvent) => void;
+
+/**
+ * The navigation a screen gets in these tests (mock expo-router's `useNavigation` to return
+ * it): every listener it adds, and what it was told to do.
+ */
+export const testNavigation = {
+  listeners: new Map<string, Set<Listener>>(),
+  addListener(event: string, listener: Listener) {
+    const set = testNavigation.listeners.get(event) ?? new Set<Listener>();
+    set.add(listener);
+    testNavigation.listeners.set(event, set);
+    return () => {
+      set.delete(listener);
+    };
+  },
+  dispatch: jest.fn(),
+};
+
+/** Leaves the screen as Back would. True when the screen stopped it to ask first. */
+export async function tryToLeave() {
+  let stopped = false;
+  const event: LeaveEvent = {
+    preventDefault: () => {
+      stopped = true;
+    },
+    data: { action: { type: 'GO_BACK' } },
+  };
+  await act(async () => {
+    for (const listener of [...(testNavigation.listeners.get('beforeRemove') ?? [])]) listener(event);
+  });
+  return stopped;
+}
+
+/**
+ * Stands in for react-navigation's `usePreventRemove`, which needs a real navigator (the guard
+ * itself is tested against one in leave-guard.test). Mock 'expo-router/react-navigation' with it.
+ */
+export function usePreventRemoveStandIn(
+  prevent: boolean,
+  callback: (options: { data: LeaveEvent['data'] }) => void,
+) {
+  const onLeave = useEffectEvent((event: LeaveEvent) => {
+    if (!prevent) return;
+    event.preventDefault();
+    callback({ data: event.data });
+  });
+  useEffect(() => testNavigation.addListener('beforeRemove', (event) => onLeave(event)), []);
+}
+
+/** Taps `text` on the last alert shown. Alert.alert must be spied on. */
+export async function pressAlertButton(text: string) {
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
+  await act(async () => buttons.find((button) => button.text === text)?.onPress?.());
 }

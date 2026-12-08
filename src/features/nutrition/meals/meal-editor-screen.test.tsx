@@ -9,13 +9,12 @@ import type { Db } from '@/lib/db/types';
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { addEntry, getDay } from '../log/repo';
 import { useMealDraft } from '../photos/meal-draft';
-import { failing, failingTransaction, foodDb, quickItem, renderFood } from '../test-utils';
+import { failing, failingTransaction, foodDb, pressAlertButton, quickItem, renderFood, tryToLeave } from '../test-utils';
 import { pickPhoto } from '../photos/photos';
 
 import MealEditorScreen from './meal-editor-screen';
 import { entryForSavedMeal, getSavedMeal, listSavedMeals, saveSavedMeal } from './saved-meals';
 
-const mockListeners: Record<string, () => void> = {};
 
 jest.mock('expo-router', () => ({
   router: {
@@ -27,12 +26,11 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
-  useNavigation: jest.fn(() => ({
-    addListener: (event: string, listener: () => void) => {
-      mockListeners[event] = listener;
-      return () => delete mockListeners[event];
-    },
-  })),
+  useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+}));
+jest.mock('expo-router/react-navigation', () => ({
+  usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
+    jest.requireActual<typeof import('../test-utils')>('../test-utils').usePreventRemoveStandIn(prevent, callback),
 }));
 jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
 jest.mock(
@@ -194,7 +192,8 @@ test('a retry after a failed log saves the meal once', async () => {
 
 test('leaving after a failed log keeps the saved meal its photo', async () => {
   const base = await saveWithFailingLog();
-  await act(async () => mockListeners.beforeRemove());
+  await tryToLeave();
+  await pressAlertButton('Discard');
   expect(photoFile('m1.jpg').exists).toBe(true);
   expect((await listSavedMeals(base))[0].photoUri).toBe('m1.jpg');
 });
@@ -243,4 +242,47 @@ test('Just meals shows no calories in the meal editor', async () => {
   await renderFood(<MealEditorScreen />, { db });
   expect(await screen.findByDisplayValue('My turkey chili')).toBeOnTheScreen();
   expect(screen.queryByText(/kcal/)).toBeNull();
+});
+
+describe('leaving with changes', () => {
+  let alert: jest.SpyInstance;
+  beforeEach(() => (alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})));
+  afterEach(() => alert.mockRestore());
+
+  const openSaved = async () => {
+    const db = await foodDb();
+    const saved = await saveSavedMeal(db, chili);
+    jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+    await renderFood(<MealEditorScreen />, { db });
+    await screen.findByDisplayValue('My turkey chili');
+    await screen.findByText('Kidney beans');
+  };
+
+  test('a new meal left untouched asks nothing', async () => {
+    await openNew();
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('a new meal with a name asks before discarding it', async () => {
+    await openNew();
+    await fireEvent.changeText(screen.getByLabelText('Meal name'), 'Chili');
+    expect(await tryToLeave()).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Discard this meal?', expect.any(String), expect.any(Array));
+  });
+
+  test('a saved meal left untouched asks nothing', async () => {
+    await openSaved();
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('a saved meal changed asks; once saved, it leaves without asking', async () => {
+    await openSaved();
+    await fireEvent.changeText(screen.getByLabelText('Meal name'), 'Turkey chili');
+    expect(await tryToLeave()).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Discard changes?', expect.any(String), expect.any(Array));
+    alert.mockClear();
+    await fireEvent.press(screen.getByText('Save changes'));
+    await tryToLeave();
+    expect(alert).not.toHaveBeenCalled();
+  });
 });
