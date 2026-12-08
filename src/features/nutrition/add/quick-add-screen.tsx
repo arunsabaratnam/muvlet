@@ -46,6 +46,8 @@ export default function QuickAddScreen() {
   const [fat, setFat] = useState('');
   const [name, setName] = useState(params.name ?? '');
   const caloriesBox = useRef<TextInput>(null);
+  // While the question is up, more taps on Add don't ask again (and can't log twice).
+  const asking = useRef(false);
 
   const kcal = showCalories ? within(parseNumber(calories), MAX_KCAL) : null;
   const grams = {
@@ -101,9 +103,24 @@ export default function QuickAddScreen() {
   // An empty Calories box counts as 0 kcal, so ask before logging it that way.
   const add = () => {
     if (showCalories && calories.trim() === '') {
+      if (asking.current) return;
+      asking.current = true;
       Alert.alert('Log without calories?', 'This counts as 0 kcal toward today.', [
-        { text: 'Add calories', style: 'cancel', onPress: () => caloriesBox.current?.focus() },
-        { text: 'Log anyway', onPress: save },
+        {
+          text: 'Add calories',
+          style: 'cancel',
+          onPress: () => {
+            asking.current = false;
+            caloriesBox.current?.focus();
+          },
+        },
+        {
+          text: 'Log anyway',
+          onPress: () => {
+            asking.current = false;
+            return save();
+          },
+        },
       ]);
       return;
     }

@@ -114,6 +114,27 @@ describe('an empty Calories box', () => {
     expect(await getDay(db, today())).toEqual([]);
   });
 
+  test('a double tap on Add asks once', async () => {
+    await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    const add = screen.getByRole('button', { name: addLabel() });
+    const tap = { nativeEvent: {}, isDefaultPrevented: () => false, preventDefault() {}, stopPropagation() {} };
+    await act(async () => {
+      add.props.onClick(tap);
+      add.props.onClick(tap);
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  test('after answering, Add asks again', async () => {
+    await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    await act(async () => alert.mock.calls[0][2][0].onPress());
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    expect(alert).toHaveBeenCalledTimes(2);
+  });
+
   test('Just meals never asks', async () => {
     const { db } = await renderFood(<QuickAddScreen />, { overrides: { showFirst: 'meals' } });
     await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
