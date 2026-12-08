@@ -142,6 +142,13 @@ test('an unknown food says so', async () => {
   expect(screen.getByLabelText('Back')).toBeOnTheScreen();
 });
 
+test("a food page whose database didn't open says it can't look the food up", async () => {
+  open({ id: '1004' });
+  await renderFood(<FoodDetailScreen />, { foods: 'unavailable' });
+  expect(await screen.findByText("This food can't be looked up right now")).toBeOnTheScreen();
+  expect(screen.queryByText("This food isn't in the database")).toBeNull();
+});
+
 test('the food page grows with the text size, but only so far', async () => {
   await renderFood(<FoodDetailScreen />);
   await screen.findByText('Banana');

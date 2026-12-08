@@ -1,3 +1,4 @@
+import { Directory, File, Paths } from 'expo-file-system';
 import { importDatabaseFromAssetAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -6,7 +7,7 @@ import type { Db } from '@/lib/db/types';
 import { FoodsContext } from './context';
 
 /** The data version inside the bundled database (`meta.version`), written by build-foods.ts. */
-const FOODS_VERSION = 'fdc-2024';
+export const FOODS_VERSION = 'fdc-2024';
 const FOODS_DB = `foods-${FOODS_VERSION}.db`;
 const FOODS_ASSET = require('../../../../assets/foods/foods-fdc-2024.db');
 
@@ -41,6 +42,29 @@ async function openFoodsDb() {
 }
 
 /**
+ * Deletes copies left by earlier versions of the app (foods-<older version>.db and its -wal,
+ * -shm or -journal files), once this version's copy has opened. Never throws: a stray old copy
+ * is better than a crash.
+ */
+function removeOldCopies() {
+  try {
+    const folder = new Directory(Paths.document, 'SQLite');
+    if (!folder.exists) return;
+    for (const item of folder.list()) {
+      if (
+        item instanceof File &&
+        /^foods-.+\.db(-wal|-shm|-journal)?$/.test(item.name) &&
+        !item.name.startsWith(FOODS_DB)
+      ) {
+        item.delete();
+      }
+    }
+  } catch {
+    // Left for next time.
+  }
+}
+
+/**
  * Opens the bundled food database for search. Opened directly, not with a second
  * SQLiteProvider: expo-sqlite keeps one database for those, so a second would close the app's
  * own.
@@ -58,6 +82,7 @@ export function FoodsProvider({ children }: { children: ReactNode }) {
         else {
           opened = ready;
           setDb(ready);
+          removeOldCopies();
         }
       },
       // Search still offers recent meals and Quick add without it.

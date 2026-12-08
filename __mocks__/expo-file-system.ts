@@ -25,6 +25,14 @@ export class Directory {
   create(_options?: { intermediates?: boolean; idempotent?: boolean }) {
     folders.add(this.uri);
   }
+  /** The files and folders directly inside. */
+  list(): (File | Directory)[] {
+    const inside = (uri: string) => uri.startsWith(this.uri) && uri !== this.uri && !uri.slice(this.uri.length).replace(/\/$/, '').includes('/');
+    return [
+      ...[...folders].filter(inside).map((uri) => new Directory(uri)),
+      ...[...files].filter(inside).map((uri) => new File(uri)),
+    ];
+  }
 }
 
 export class File {
@@ -34,6 +42,9 @@ export class File {
   }
   get exists() {
     return files.has(this.uri);
+  }
+  get name() {
+    return this.uri.slice(this.uri.lastIndexOf('/') + 1);
   }
   create() {
     files.add(this.uri);

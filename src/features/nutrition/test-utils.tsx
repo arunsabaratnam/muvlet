@@ -155,6 +155,27 @@ export function slowWrites(db: Db) {
   return { db: slow, open: () => open() };
 }
 
+/** The same database with reads of `table` held until `open()`: a slow part of a screen. */
+export function slowReads(db: Db, table: string) {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const held = (sql: string) => new RegExp(`\\b${table}\\b`).test(sql);
+  const slow: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: (sql, ...params) => db.runAsync(sql, ...params),
+    getAllAsync: async (sql, ...params) => {
+      if (held(sql)) await gate;
+      return db.getAllAsync(sql, ...params);
+    },
+    getFirstAsync: async (sql, ...params) => {
+      if (held(sql)) await gate;
+      return db.getFirstAsync(sql, ...params);
+    },
+    withTransactionAsync: (task) => db.withTransactionAsync(task),
+  };
+  return { db: slow, open: () => open() };
+}
+
 /** The same database with reads failing until `recover()`: a startup read that failed. */
 export function readsFailUntilRecovered(db: Db) {
   let failing = true;

@@ -5,6 +5,8 @@ import { wrapSqlite } from '@/lib/db/test-db';
 
 import { writeFoodsDb } from '../../../../scripts/foods/build';
 
+import { shippedFoodsDb } from '../test-utils';
+
 import { FIXTURE_FOODS } from './fixtures';
 import { getFood, getFoodsById, searchFoods, toMatch } from './repo';
 
@@ -108,4 +110,15 @@ test('foods by id come back in one read, missing ones left out', async () => {
     fruitVeg: false,
   });
   expect((await getFoodsById(foodsDb(), [])).size).toBe(0);
+});
+
+test('milk lists foods named Milk before foods that only add milk', async () => {
+  const names = (await searchFoods(shippedFoodsDb(), 'milk')).map((hit) => hit.name);
+  const oatmeal = names.indexOf('Oatmeal, made with milk');
+  const milks = names.filter((name) => /^milk\b/i.test(name)).map((name) => names.indexOf(name));
+  expect(milks.length).toBeGreaterThan(3);
+  if (oatmeal !== -1) expect(Math.max(...milks)).toBeLessThan(oatmeal);
+  // Everyday foods whose own names hold the word still lead.
+  expect((await searchFoods(shippedFoodsDb(), 'rice'))[0].name).toBe('White rice, cooked');
+  expect((await searchFoods(shippedFoodsDb(), 'oil'))[0].name).toBe('Olive oil');
 });

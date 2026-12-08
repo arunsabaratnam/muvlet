@@ -106,3 +106,11 @@ test('makes goes up and down in whole servings, never below 1 or above 50', () =
   expect(stepMakes(1, -1)).toBe(1);
   expect(stepMakes(50, 1)).toBe(50);
 });
+
+test('list finds meals whatever their accents and capitals', async () => {
+  const db = await freshDb();
+  await saveSavedMeal(db, { ...chili, name: 'Crème brûlée' });
+  for (const query of ['crème', 'creme', 'BRÛLÉE', 'brulee']) {
+    expect((await listSavedMeals(db, query)).map((m) => m.name)).toEqual(['Crème brûlée']);
+  }
+});

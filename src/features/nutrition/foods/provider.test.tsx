@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react-native';
 import { importDatabaseFromAssetAsync, openDatabaseAsync } from 'expo-sqlite';
+import { Directory, File, Paths } from 'expo-file-system';
 import { Text } from 'react-native';
 
 import { useFoodsDb } from './context';
-import { FoodsProvider } from './provider';
+import { FOODS_VERSION, FoodsProvider } from './provider';
 
 jest.mock('../../../../assets/foods/foods-fdc-2024.db', () => 1);
 jest.mock('expo-sqlite', () => ({
@@ -98,4 +99,29 @@ test('a database that finishes opening after the app let go of it is closed', as
   finish(late);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(late.closeAsync).toHaveBeenCalled();
+});
+
+test('once the new copy opens, older copies are deleted, never the current one', async () => {
+  const folder = new Directory(Paths.document, 'SQLite');
+  folder.create();
+  const file = (name: string) => new File(folder, name);
+  for (const name of ['foods-fdc-2023.db', 'foods-fdc-2023.db-wal', 'foods-fdc-2024.db', 'muvlet.db']) file(name).create();
+  opens(handle('fdc-2024'));
+  await render(
+    <FoodsProvider>
+      <Probe />
+    </FoodsProvider>,
+  );
+  expect(await screen.findByText('ready')).toBeOnTheScreen();
+  expect(file('foods-fdc-2023.db').exists).toBe(false);
+  expect(file('foods-fdc-2023.db-wal').exists).toBe(false);
+  expect(file('foods-fdc-2024.db').exists).toBe(true);
+  expect(file('muvlet.db').exists).toBe(true);
+});
+
+test("the app's food version is the shipped database's", () => {
+  const { DatabaseSync } = jest.requireActual<typeof import('node:sqlite')>('node:sqlite');
+  const shipped = new DatabaseSync('assets/foods/foods-fdc-2024.db', { readOnly: true });
+  const row = shipped.prepare("SELECT value FROM meta WHERE key = 'version'").get() as { value: string };
+  expect(row.value).toBe(FOODS_VERSION);
 });

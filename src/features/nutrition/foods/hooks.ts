@@ -36,7 +36,8 @@ export function useFoodSearch(query: string): { hits: FoodHit[]; status: SearchS
   }, [db, trimmed, searchable]);
 
   if (db === null || (found.query === trimmed && found.failed)) return { hits: [], status: 'unavailable' };
-  if (!searchable) return { hits: [], status: 'idle' };
+  // Emoji or punctuation alone can't be searched, but they were typed: nothing matches them.
+  if (!searchable) return { hits: [], status: trimmed ? 'done' : 'idle' };
   // While a new search runs, the last results stay up rather than flashing empty.
   return { hits: found.hits, status: found.query === trimmed ? 'done' : 'searching' };
 }

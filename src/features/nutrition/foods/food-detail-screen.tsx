@@ -19,6 +19,7 @@ import { useNutritionSettings } from '../settings-store';
 import { food as foodStyles, nutrientColors, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
+import { useFoodsDb } from './context';
 import { useFood } from './hooks';
 import { PlateFigure } from './plate-figure';
 import { foodItem, handGuide, leavesLine, portionTiles } from './portions';
@@ -43,6 +44,7 @@ function startingAmount(food: Food, tiles: Portion[], grams?: string): Portion {
 export default function FoodDetailScreen() {
   const { id } = useLocalSearchParams<Params>();
   const food = useFood(id);
+  const foodsDb = useFoodsDb();
 
   if (food === undefined) return <SafeAreaView style={[foodStyles.screen, styles.screen]} />;
   if (food === null) {
@@ -51,7 +53,7 @@ export default function FoodDetailScreen() {
         <View style={foodStyles.content}>
           <BackButton />
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={foodStyles.muted}>
-            This food isn&apos;t in the database
+            {foodsDb === null ? "This food can't be looked up right now" : "This food isn't in the database"}
           </Text>
         </View>
       </SafeAreaView>
