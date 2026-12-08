@@ -8,14 +8,14 @@ import { isEmail } from '@/features/onboarding/sign-up-step';
 import { useBusy } from '@/lib/use-busy';
 
 import { AuthFrame, authText } from './auth-frame';
-import { useAuth } from './auth-provider';
+import { useAuth, type Consent } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 import { SignInOptions } from './sign-in-options';
 import { TextField } from './text-field';
 
 /** After signing in: consent first if it hasn't been given (spec §12), otherwise Today. */
-export function leaveSignIn({ needsConsent }: { needsConsent: boolean }) {
-  router.replace(needsConsent ? '/consent' : '/today');
+export function leaveSignIn({ consent }: { consent: Consent }) {
+  router.replace(consent === 'needed' ? '/consent' : '/today');
 }
 
 /** "I already have an account": Apple, Google, or email and password (spec §12). */

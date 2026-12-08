@@ -77,7 +77,7 @@ export function NewPasswordScreen() {
       setError('');
       const result = await auth.setPassword(password);
       if (!result.ok) return setError(ERROR_TEXT[result.error]);
-      leaveSignIn({ needsConsent: auth.status === 'signedIn' && auth.needsConsent });
+      leaveSignIn({ consent: auth.status === 'signedIn' ? auth.consent : 'unknown' });
     });
   }
 

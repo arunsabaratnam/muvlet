@@ -8,7 +8,7 @@ import { TextButton } from '@/features/onboarding/controls';
 import { AppleIcon, GoogleIcon, MailIcon, TickIcon } from '@/features/onboarding/icons';
 import { useBusy } from '@/lib/use-busy';
 
-import { useAuth, type SignInResult } from './auth-provider';
+import { useAuth, type Consent, type SignInResult } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 
 /** Apple's own button colours (its guidelines ask for black or white). */
@@ -30,7 +30,7 @@ export function SignInOptions({
   onLater,
 }: {
   consentRequired: boolean;
-  onSignedIn(result: { needsConsent: boolean }): void;
+  onSignedIn(result: { consent: Consent }): void;
   onEmail?: () => void;
   onLater?: () => void;
 }) {
@@ -45,7 +45,7 @@ export function SignInOptions({
     return run(async () => {
       setError('');
       const result = await start({ consent: consentRequired && consent });
-      if (result.ok) onSignedIn({ needsConsent: result.needsConsent });
+      if (result.ok) onSignedIn({ consent: result.consent });
       // Closing Apple's or Google's sheet isn't an error, so it says nothing.
       else setError(ERROR_TEXT[result.error]);
     });
