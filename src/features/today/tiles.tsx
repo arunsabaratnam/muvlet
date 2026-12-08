@@ -10,6 +10,7 @@ import Animated, {
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { colors, fonts, tileColors } from '@/constants/theme';
+import type { TileProtein } from '@/features/nutrition/log/protein-today';
 
 import type { WeekDay } from './day';
 import { SETTLE } from './day-path';
@@ -18,10 +19,18 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const RING = 2 * Math.PI * 15;
 
 type TilesProps = {
-  protein: { left: number; share: number };
+  protein: TileProtein;
   /** `held` while the plan is paused: the streak waits, and the planned days go grey. */
   week: { days: WeekDay[]; held: boolean; title: string; detail: string };
 };
+
+/** What the protein tile says to VoiceOver. */
+function proteinLabel(protein: TileProtein) {
+  if (protein === null) return "Protein left today isn't available";
+  return 'left' in protein
+    ? `${protein.left} grams of protein left today`
+    : `${protein.eaten} grams of protein today`;
+}
 
 /** Protein left today, and this week's workouts with the streak. */
 export function Tiles({ protein, week }: TilesProps) {
@@ -29,11 +38,15 @@ export function Tiles({ protein, week }: TilesProps) {
     <View style={styles.row}>
       <View
         accessible
-        accessibilityLabel={`${protein.left} grams of protein left today`}
+        accessibilityLabel={proteinLabel(protein)}
         style={[styles.tile, styles.protein]}>
-        <ProteinRing share={protein.share} />
-        <Text style={styles.big}>{`${protein.left} g`}</Text>
-        <Text style={styles.small}>protein left</Text>
+        <ProteinRing share={protein && 'share' in protein ? protein.share : 0} />
+        <Text style={styles.big}>
+          {protein === null ? '–' : `${'left' in protein ? protein.left : protein.eaten} g`}
+        </Text>
+        <Text style={styles.small}>
+          {protein && 'eaten' in protein ? 'protein today' : 'protein left'}
+        </Text>
       </View>
       <View
         accessible
