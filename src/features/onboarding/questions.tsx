@@ -430,6 +430,12 @@ export function AboutStep() {
     picker: 'height',
     open: false,
   });
+  // The wheels start on typical values, so each needs picking (opening and closing it counts)
+  // before the targets come from it. Details already given count as picked.
+  const [picked, setPicked] = useState<Picker[]>(() =>
+    answers.aboutDone ? (Object.keys(PICKERS) as Picker[]) : [],
+  );
+  const pick = (picker: Picker) => setPicked((was) => (was.includes(picker) ? was : [...was, picker]));
 
   const rowOf = (picker: Picker) => {
     const { field, options } = PICKERS[picker];
@@ -446,7 +452,7 @@ export function AboutStep() {
           // Continuing (not skipping) puts the food targets back on the plan.
           <Continue
             step="about"
-            disabled={!answers.sex}
+            disabled={!answers.sex || picked.length < Object.keys(PICKERS).length}
             onPress={() => update({ skippedAbout: false, aboutDone: true })}
           />
         }>
@@ -467,7 +473,8 @@ export function AboutStep() {
             <PickerRow
               key={picker}
               label={PICKERS[picker].label}
-              value={labels[index]}
+              value={picked.includes(picker) ? labels[index] : 'Choose'}
+              unset={!picked.includes(picker)}
               tint={tint}
               active={sheet.open && sheet.picker === picker}
               onPress={() => setSheet({ picker, open: true })}
@@ -485,9 +492,13 @@ export function AboutStep() {
         header={<SheetUnits picker={sheet.picker} />}
         onChange={(index) => {
           update({ [shown.field]: wheel.values[index] });
+          pick(sheet.picker);
           play('nod');
         }}
-        onClose={() => setSheet({ ...sheet, open: false })}
+        onClose={() => {
+          pick(sheet.picker);
+          setSheet({ ...sheet, open: false });
+        }}
       />
     </>
   );

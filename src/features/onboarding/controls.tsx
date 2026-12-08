@@ -269,6 +269,7 @@ export function PickerRow({
   value,
   tint,
   active,
+  unset,
   onPress,
 }: {
   label: string;
@@ -276,6 +277,8 @@ export function PickerRow({
   tint: Tint;
   /** True while its picker is open. */
   active?: boolean;
+  /** Nothing picked yet: the value is a prompt, shown quietly. */
+  unset?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -290,7 +293,7 @@ export function PickerRow({
         pressed && styles.pressed,
       ]}>
       <Text style={styles.pickerLabel}>{label}</Text>
-      <Text style={[styles.pickerValue, { color: tint.shade }]}>{value}</Text>
+      <Text style={[styles.pickerValue, { color: unset ? colors.textMuted : tint.shade }]}>{value}</Text>
       <ChevronIcon color={active ? tint.shade : colors.textMuted} />
     </Pressable>
   );
