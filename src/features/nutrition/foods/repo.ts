@@ -2,18 +2,51 @@ import type { Db } from '@/lib/db/types';
 
 import type { Food, FoodHit } from './types';
 
-/** The words of a query, lowercased, with anything that isn't a letter or digit dropped. */
+/** Words spelled differently from USDA's American English, as USDA spells them. */
+const SPELLINGS: Record<string, string> = {
+  yoghurt: 'yogurt',
+  yoghurts: 'yogurts',
+  porridge: 'oatmeal',
+  courgette: 'zucchini',
+  courgettes: 'zucchini',
+  aubergine: 'eggplant',
+  aubergines: 'eggplant',
+  prawn: 'shrimp',
+  prawns: 'shrimp',
+  crisps: 'chips',
+};
+
+/** The words of a query, lowercased and in USDA's spelling, with anything that isn't a letter or digit dropped. */
 function words(query: string) {
-  return query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((w) => SPELLINGS[w] ?? w);
 }
 
+/** "eggs" → "egg": a plural's singular, or null. Not for -ss, -us or -is words ("glass", "hummus"). */
+function singular(word: string): string | null {
+  return word.length >= 4 && word.endsWith('s') && !/(ss|us|is)$/.test(word) ? word.slice(0, -1) : null;
+}
+
+/** A word and its singular (the word again when it has none), for matching whole words. */
+const forms = (word: string) => [word, singular(word) ?? word];
+
 /**
- * A query as an FTS5 match: every word must appear, whole or as the start of a word. Only
+ * A query as an FTS5 match: every word must appear, whole or as the start of a word; a plural
+ * also matches its singular, as a whole word only ("peas" finds "pea", never "peanut"). Only
  * letters and digits get through, so nothing typed can break the match syntax.
  */
 export function toMatch(query: string): string | null {
   const list = words(query);
-  return list.length ? list.map((w) => `("${w}" OR "${w}"*)`).join(' AND ') : null;
+  if (!list.length) return null;
+  return list
+    .map((w) => {
+      const one = singular(w);
+      return one ? `("${w}" OR "${w}"* OR "${one}")` : `("${w}" OR "${w}"*)`;
+    })
+    .join(' AND ');
 }
 
 type FoodRow = {
@@ -56,8 +89,10 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
   // them is what it is (before any comma) or what follows the comma is just what was typed:
   // "bread" lifts "White bread" but not "Shrimp, breaded"; "fried egg" and "fried" lift "Egg,
   // fried"; "whey" lifts "Protein powder, whey"; "milk" doesn't lift "Oatmeal, made with milk".
-  const hasWords = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
-  const headHasOne = list.map(() => `${HEAD_WORDS} LIKE ?`).join(' OR ');
+  // Each word counts whole as typed or as its singular, so "eggs" lifts "Egg, boiled".
+  const hasWords = list.map(() => `(${NAME_WORDS} LIKE ? OR ${NAME_WORDS} LIKE ?)`).join(' AND ');
+  const headHasOne = list.map(() => `${HEAD_WORDS} LIKE ? OR ${HEAD_WORDS} LIKE ?`).join(' OR ');
+  const whole = list.flatMap((w) => forms(w).map((form) => `% ${form} %`));
   const tailIsQuery = `(instr(f.name, ',') > 0 AND ${asWords("trim(substr(f.name, instr(f.name, ',') + 1))")} = ?)`;
   // Any food whose own name has words starting with what's typed beats one that matched only
   // on USDA's wording (or a stem of it).
@@ -87,11 +122,11 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
     match,
     raw,
     startsWith,
-    ...list.map((w) => `% ${w} %`),
-    ...list.map((w) => `% ${w} %`),
+    ...whole,
+    ...whole,
     ` ${list.join(' ')} `,
     startsWith,
-    ...list.map((w) => `% ${w} %`),
+    ...whole,
     ...list.map((w) => `% ${w}%`),
     limit,
   );

@@ -134,7 +134,7 @@ const type = async (text: string) =>
 test('typing shows foods with their usual amount and calories', async () => {
   await renderFood(<SearchScreen />);
   await type('banana');
-  expect(await screen.findByText('1 banana · 122 kcal')).toBeOnTheScreen();
+  expect(await screen.findByText('1 banana · 122 kcal · 1 g protein')).toBeOnTheScreen();
   expect(screen.getByText('Banana')).toBeOnTheScreen();
 });
 
@@ -251,7 +251,7 @@ test('saved foods show first under Your foods', async () => {
   await renderFood(<SearchScreen />, { db });
   await type('bar');
   expect(await screen.findByText('Your foods')).toBeOnTheScreen();
-  expect(screen.getByText('1 bar · 240 kcal')).toBeOnTheScreen();
+  expect(screen.getByText('1 bar · 240 kcal · 20 g protein')).toBeOnTheScreen();
 });
 
 test('+ on a saved food logs one serving of it', async () => {
@@ -310,7 +310,7 @@ test('Your meals lists saved meals with their calories a serving', async () => {
   await renderFood(<SearchScreen />, { db });
   expect(await screen.findByText('Your meals')).toBeOnTheScreen();
   expect(screen.getByText('My turkey chili')).toBeOnTheScreen();
-  expect(screen.getByText('1 serving · 470 kcal')).toBeOnTheScreen();
+  expect(screen.getByText('1 serving · 470 kcal · 42 g protein')).toBeOnTheScreen();
 });
 
 test('+ on a saved meal logs one serving of it', async () => {
@@ -364,7 +364,7 @@ test('a saved meal edited elsewhere shows its new numbers when Search comes back
   await saveSavedMeal(db, { ...meal, name: 'Turkey chili', makes: 2 });
   await act(async () => mockListeners.focus());
   expect(await screen.findByText('Turkey chili')).toBeOnTheScreen();
-  expect(screen.getByText('1 serving · 940 kcal')).toBeOnTheScreen();
+  expect(screen.getByText('1 serving · 940 kcal · 84 g protein')).toBeOnTheScreen();
 });
 
 test('a query of only emoji or punctuation offers Quick add', async () => {

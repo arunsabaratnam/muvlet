@@ -21,6 +21,10 @@ const names = async (query: string) => (await searchFoods(foodsDb(), query)).map
 test('a query becomes a safe full-text match, word by word', () => {
   expect(toMatch('  Greek  yogurt! ')).toBe('("greek" OR "greek"*) AND ("yogurt" OR "yogurt"*)');
   expect(toMatch('🍌')).toBeNull();
+  // A plural also matches its singular, as a whole word; a few spellings become USDA's.
+  expect(toMatch('eggs')).toBe('("eggs" OR "eggs"* OR "egg")');
+  expect(toMatch('glass')).toBe('("glass" OR "glass"*)');
+  expect(toMatch('yoghurt')).toBe('("yogurt" OR "yogurt"*)');
   expect(toMatch('   ')).toBeNull();
 });
 
@@ -136,4 +140,49 @@ test('everyday foods still lead in natural word order and when the query is what
   expect(await first('bread')).toBe('Whole-wheat bread');
   expect(await first('oil')).toBe('Olive oil');
   expect(await first('chicken')).toBe('Chicken breast, roasted');
+});
+
+describe('plurals, spellings and everyday foods', () => {
+  const top = async (query: string, n = 3) =>
+    (await searchFoods(shippedFoodsDb(), query)).slice(0, n).map((hit) => hit.name);
+
+  test('eggs finds the everyday eggs, plural or not', async () => {
+    const eggs = await top('eggs');
+    expect(eggs[0]).toMatch(/^Eggs?\b/);
+    expect(eggs).toContain('Egg, boiled');
+  });
+
+  test('two words with a plural: boiled eggs and chicken wings lead with them', async () => {
+    expect((await top('boiled eggs'))[0]).toBe('Egg, boiled');
+    expect((await top('chicken wings'))[0]).toBe('Chicken wing, roasted');
+  });
+
+  test("a plural's singular is only a whole word: peas brings no peanut butter or peaches", async () => {
+    const names = (await searchFoods(shippedFoodsDb(), 'peas')).map((hit) => hit.name.toLowerCase());
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => /peanut|peach/.test(name))).toEqual([]);
+  });
+
+  test('British spellings find what USDA calls them', async () => {
+    expect(await top('yoghurt')).toContain('Greek yogurt, plain');
+    expect((await top('porridge'))[0]).toMatch(/^Oatmeal/);
+    expect((await top('crisps'))[0]).toBe('Potato chips');
+  });
+
+  test('toast, steak, salad, chips and chicken thigh lead with an everyday one', async () => {
+    expect((await top('toast'))[0]).toMatch(/^Toast, /);
+    expect((await top('steak'))[0]).toBe('Steak, cooked');
+    expect((await top('salad'))[0]).toBe('Green salad, no dressing');
+    expect((await top('chips'))[0]).toBe('Potato chips');
+    expect((await top('chicken thigh'))[0]).toBe('Chicken thigh, roasted');
+  });
+
+  test('chicken lists the everyday cuts first', async () => {
+    expect(await top('chicken', 4)).toEqual([
+      'Chicken breast, roasted',
+      'Chicken breast, fried',
+      'Chicken thigh, roasted',
+      'Chicken wing, roasted',
+    ]);
+  });
 });

@@ -40,7 +40,7 @@ export function foodsDb(foods: FoodRecord[] = FIXTURE_FOODS): Db {
 
 /** The food database the app ships with, read-only. */
 export function shippedFoodsDb(): Db {
-  return wrapSqlite(new DatabaseSync('assets/foods/foods-fdc-2024.db', { readOnly: true }));
+  return wrapSqlite(new DatabaseSync('assets/foods/foods-fdc-2024-2.db', { readOnly: true }));
 }
 
 /** A fresh test database, set up as given, ready to hand to `wrapFood`. */

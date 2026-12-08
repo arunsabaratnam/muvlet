@@ -6,7 +6,7 @@ import { Text } from 'react-native';
 import { useFoodsDb } from './context';
 import { FOODS_VERSION, FoodsProvider } from './provider';
 
-jest.mock('../../../../assets/foods/foods-fdc-2024.db', () => 1);
+jest.mock('../../../../assets/foods/foods-fdc-2024-2.db', () => 1);
 jest.mock('expo-sqlite', () => ({
   importDatabaseFromAssetAsync: jest.fn(async () => {}),
   openDatabaseAsync: jest.fn(),
@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 test('a good copy opens read-only, checked by its version', async () => {
-  const good = handle('fdc-2024');
+  const good = handle(FOODS_VERSION);
   opens(good);
   await render(
     <FoodsProvider>
@@ -54,7 +54,7 @@ test('a good copy opens read-only, checked by its version', async () => {
 
 test("a copy that can't be read is copied again, then used", async () => {
   const broken = handle(new Error('file is not a database'));
-  opens(broken, handle('fdc-2024'));
+  opens(broken, handle(FOODS_VERSION));
   await render(
     <FoodsProvider>
       <Probe />
@@ -66,7 +66,7 @@ test("a copy that can't be read is copied again, then used", async () => {
 });
 
 test('a copy from another version is replaced', async () => {
-  opens(handle('fdc-2023'), handle('fdc-2024'));
+  opens(handle('fdc-2023'), handle(FOODS_VERSION));
   await render(
     <FoodsProvider>
       <Probe />
@@ -87,7 +87,7 @@ test("if it still can't be read, food search is unavailable", async () => {
 });
 
 test('a database that finishes opening after the app let go of it is closed', async () => {
-  const late = handle('fdc-2024');
+  const late = handle(FOODS_VERSION);
   let finish = (_: unknown) => {};
   jest.mocked(openDatabaseAsync).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)) as never);
   const { unmount } = await render(
@@ -105,8 +105,9 @@ test('once the new copy opens, older copies are deleted, never the current one',
   const folder = new Directory(Paths.document, 'SQLite');
   folder.create();
   const file = (name: string) => new File(folder, name);
-  for (const name of ['foods-fdc-2023.db', 'foods-fdc-2023.db-wal', 'foods-fdc-2024.db', 'muvlet.db']) file(name).create();
-  opens(handle('fdc-2024'));
+  const current = `foods-${FOODS_VERSION}.db`;
+  for (const name of ['foods-fdc-2023.db', 'foods-fdc-2023.db-wal', current, 'muvlet.db']) file(name).create();
+  opens(handle(FOODS_VERSION));
   await render(
     <FoodsProvider>
       <Probe />
@@ -115,13 +116,30 @@ test('once the new copy opens, older copies are deleted, never the current one',
   expect(await screen.findByText('ready')).toBeOnTheScreen();
   expect(file('foods-fdc-2023.db').exists).toBe(false);
   expect(file('foods-fdc-2023.db-wal').exists).toBe(false);
-  expect(file('foods-fdc-2024.db').exists).toBe(true);
+  expect(file(current).exists).toBe(true);
   expect(file('muvlet.db').exists).toBe(true);
+});
+
+test('a phone holding the first 2024 copy opens the new one and deletes the old', async () => {
+  const folder = new Directory(Paths.document, 'SQLite');
+  folder.create({ idempotent: true });
+  const file = (name: string) => new File(folder, name);
+  for (const name of ['foods-fdc-2024.db', 'foods-fdc-2024.db-wal']) file(name).create();
+  opens(handle(FOODS_VERSION));
+  await render(
+    <FoodsProvider>
+      <Probe />
+    </FoodsProvider>,
+  );
+  expect(await screen.findByText('ready')).toBeOnTheScreen();
+  expect(jest.mocked(importDatabaseFromAssetAsync).mock.calls[0][0]).toBe(`foods-${FOODS_VERSION}.db`);
+  expect(file('foods-fdc-2024.db').exists).toBe(false);
+  expect(file('foods-fdc-2024.db-wal').exists).toBe(false);
 });
 
 test("the app's food version is the shipped database's", () => {
   const { DatabaseSync } = jest.requireActual<typeof import('node:sqlite')>('node:sqlite');
-  const shipped = new DatabaseSync('assets/foods/foods-fdc-2024.db', { readOnly: true });
+  const shipped = new DatabaseSync('assets/foods/foods-fdc-2024-2.db', { readOnly: true });
   const row = shipped.prepare("SELECT value FROM meta WHERE key = 'version'").get() as { value: string };
   expect(row.value).toBe(FOODS_VERSION);
 });

@@ -24,12 +24,11 @@ type FoodRowProps = {
   onAdd: () => void;
 };
 
-/** A food in Search: its usual amount and calories (protein in Just meals), and "+" to log it. */
+/** A food in Search: its usual amount, calories (not in Just meals) and protein, and "+" to log it. */
 export function FoodRow({ name, amountLabel, nutrients, last, busy, photo = null, onOpen, onAdd }: FoodRowProps) {
   const showCalories = useShowCalories();
-  const amount = showCalories
-    ? `${withCommas(Math.round(nutrients.calories))} kcal`
-    : `${Math.round(nutrients.protein)} g protein`;
+  const protein = `${Math.round(nutrients.protein)} g protein`;
+  const amount = showCalories ? `${withCommas(Math.round(nutrients.calories))} kcal · ${protein}` : protein;
 
   return (
     <View style={[styles.row, !last && styles.divider]}>
