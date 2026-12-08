@@ -1,7 +1,16 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -32,18 +41,11 @@ import { WhenSheet } from './when-sheet';
 /** The servings tiles of a logged saved meal, as on the canvas. */
 const SERVING_TILES = [0.5, 1, 2];
 
-/** Unsaved edits, and which items the meal had when they began. */
-type Draft = { entry: LogEntry; startedWith: Set<string> };
+/** How long "Saved" shows after a change has saved. */
+const SAVED_MS = 1500;
 
-/**
- * The draft, plus items added to the stored meal since editing began (from Search). Items the
- * person removed while editing stay removed.
- */
-function withAddedItems({ entry: draft, startedWith }: Draft, stored: LogEntry): LogEntry {
-  const known = new Set(draft.items.map((item) => item.id));
-  const added = stored.items.filter((item) => !known.has(item.id) && !startedWith.has(item.id));
-  return added.length ? { ...draft, items: [...draft.items, ...added] } : draft;
-}
+/** The latest change, and the stored meal it was made over. */
+type Pending = { entry: LogEntry; over: LogEntry };
 
 /** "Today · Lunch · 12:40". */
 export function whenLabel(entry: Pick<LogEntry, 'day' | 'slot' | 'time'>, today: string) {
@@ -52,14 +54,26 @@ export function whenLabel(entry: Pick<LogEntry, 'day' | 'slot' | 'time'>, today:
   return `${shortDay} · ${SLOT_LABELS[entry.slot]} · ${clockLabel(entry.time)}`;
 }
 
-/** A logged meal, to fix: name, how much was eaten, each food's amount. Saved only on "Save changes". */
+/**
+ * A logged meal, to fix: name, how much was eaten, each food's amount. Each change saves as it's
+ * made, so leaving never loses anything.
+ */
 export default function LoggedMealScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const navigation = useNavigation();
   const { entry: stored, error } = useEntry(id);
   const today = useToday();
   const log = useFoodLog();
   const { busy, run } = useBusy();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // While changes save, the screen shows the latest; once they've landed and the meal has been
+  // read again, it shows what's stored.
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [saving, setSaving] = useState(0);
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
+  // The name as it's being typed; null when it isn't.
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [choosingWhen, setChoosingWhen] = useState(false);
   const [choosingServings, setChoosingServings] = useState(false);
   const [savedToMeals, setSavedToMeals] = useState(false);
@@ -85,8 +99,44 @@ export default function LoggedMealScreen() {
     };
   }, [db, stored]);
 
+  const entry = stored && pending && (saving > 0 || pending.over === stored) ? pending.entry : stored;
+
+  // Saves a change at once. One that changes nothing writes nothing.
+  const apply = (changes: Partial<LogEntry>) => {
+    if (!stored || !entry) return;
+    const next = { ...entry, ...changes };
+    if (JSON.stringify(next) === JSON.stringify(entry)) return;
+    setPending({ entry: next, over: stored });
+    setSaving((n) => n + 1);
+    log.save(next).then(
+      () => {
+        setSaving((n) => n - 1);
+        setSaved(true);
+        clearTimeout(savedTimer.current);
+        savedTimer.current = setTimeout(() => setSaved(false), SAVED_MS);
+        AccessibilityInfo.announceForAccessibility('Saved');
+      },
+      () => {
+        setSaving((n) => n - 1);
+        setPending(null);
+        Alert.alert("Couldn't save that", 'The meal is as it was. Check your phone has space, then try again.');
+      },
+    );
+  };
+
+  // A typed name saves when typing ends, or when the screen is left mid-word. A blank one keeps
+  // the name it had.
+  const commitName = () => {
+    if (typedName === null || !entry) return;
+    setTypedName(null);
+    const name = typedName.trim();
+    if (name) apply({ name });
+  };
+  const leave = useEffectEvent(() => commitName());
+  useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
+
   if (stored === undefined) return <SafeAreaView style={food.screen} />;
-  if (stored === null) {
+  if (stored === null || !entry) {
     return (
       <SafeAreaView edges={['top']} style={food.screen}>
         <View style={food.content}>
@@ -99,14 +149,7 @@ export default function LoggedMealScreen() {
     );
   }
 
-  // Foods added from Search while editing join the edits rather than being lost on save.
-  const entry = draft ? withAddedItems(draft, stored) : stored;
   const totals = entryTotals(entry);
-  const change = (changes: Partial<LogEntry>) =>
-    setDraft({
-      entry: { ...entry, ...changes },
-      startedWith: draft?.startedWith ?? new Set(stored.items.map((item) => item.id)),
-    });
 
   // Each action runs once however fast it's tapped, says so if it fails, and closes if it worked.
   const act = (action: () => Promise<unknown>) =>
@@ -119,8 +162,6 @@ export default function LoggedMealScreen() {
       }
       router.back();
     });
-  // A blank name keeps the one it had.
-  const save = () => act(() => log.save({ ...entry, name: entry.name.trim() || stored.name }));
   // Keeps what was eaten (one serving) to log again from Your meals.
   const saveToMeals = () =>
     run(async () => {
@@ -129,7 +170,7 @@ export default function LoggedMealScreen() {
           db,
           mealFromLog({
             ...entry,
-            name: entry.name.trim() || stored.name,
+            name: (typedName ?? entry.name).trim() || entry.name,
             items: entry.items.map(({ id: _id, entryId: _entryId, ...item }) => item),
           }),
         );
@@ -157,11 +198,16 @@ export default function LoggedMealScreen() {
   const remove = () => act(() => log.remove(entry.id, entry.name));
 
   return (
-    // Top only: the tab bar already keeps the footer clear of the home indicator.
+    // Top only: the tab bar sits below.
     <SafeAreaView edges={['top']} style={food.screen}>
       <ScrollView contentContainerStyle={food.content}>
         <View style={styles.top}>
           <BackButton />
+          {saved ? (
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityLiveRegion="polite" style={styles.saved}>
+              Saved
+            </Text>
+          ) : null}
           {isSaved ? null : (
             <Pressable
               accessibilityRole="button"
@@ -185,10 +231,13 @@ export default function LoggedMealScreen() {
         ) : null}
 
         <View style={styles.titleBlock}>
-          <TextInput maxFontSizeMultiplier={TEXT_GROWTH}
+          <TextInput
+            maxFontSizeMultiplier={TEXT_GROWTH}
             accessibilityLabel="Meal name"
-            value={entry.name}
-            onChangeText={(name) => change({ name })}
+            value={typedName ?? entry.name}
+            onChangeText={setTypedName}
+            onEndEditing={commitName}
+            returnKeyType="done"
             style={styles.name}
           />
           <Pressable
@@ -208,7 +257,7 @@ export default function LoggedMealScreen() {
             <PortionTiles
               tiles={SERVING_TILES.map(servingTile)}
               selected={SERVING_TILES.indexOf(entry.servings ?? 1)}
-              onSelect={(i) => change({ servings: SERVING_TILES[i] })}
+              onSelect={(i) => apply({ servings: SERVING_TILES[i] })}
             />
             <Pressable accessibilityRole="button" onPress={() => setChoosingServings(true)} style={styles.other}>
               <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.otherText}>
@@ -217,7 +266,7 @@ export default function LoggedMealScreen() {
             </Pressable>
           </View>
         ) : (
-          <PortionSwitch value={entry.portion} onChange={(portion) => change({ portion })} />
+          <PortionSwitch value={entry.portion} onChange={(portion) => apply({ portion })} />
         )}
 
         <MealTotals totals={totals} />
@@ -226,7 +275,7 @@ export default function LoggedMealScreen() {
           items={isSaved ? extras : entry.items}
           heading={isSaved ? 'Added this time' : undefined}
           onChange={(items) =>
-            change({ items: isSaved ? [...entry.items.filter((i) => !i.extra), ...items] : items })
+            apply({ items: isSaved ? [...entry.items.filter((i) => !i.extra), ...items] : items })
           }
           onAddItem={() => router.push({ pathname: '/log/search', params: { addTo: entry.id } })}
         />
@@ -246,16 +295,13 @@ export default function LoggedMealScreen() {
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Button title="Save changes" disabled={!draft || busy} onPress={save} />
-      </View>
 
       <ServingsSheet
         visible={choosingServings}
         servings={entry.servings ?? 1}
         onClose={() => setChoosingServings(false)}
         onDone={(servings) => {
-          change({ servings });
+          apply({ servings });
           setChoosingServings(false);
         }}
       />
@@ -265,7 +311,7 @@ export default function LoggedMealScreen() {
         today={today}
         onClose={() => setChoosingWhen(false)}
         onDone={(when) => {
-          change(when);
+          apply(when);
           setChoosingWhen(false);
         }}
       />
@@ -282,6 +328,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  saved: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    color: colors.textMuted,
   },
   saveMeal: {
     minHeight: 44,
@@ -364,13 +417,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyExtraBold,
     fontSize: 17,
     color: '#C42B30',
-  },
-  footer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceMuted,
-    backgroundColor: colors.surface,
   },
 });

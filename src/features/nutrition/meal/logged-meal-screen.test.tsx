@@ -1,5 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react-native';
-import { Pressable, Text } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Pressable, Text } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
@@ -12,9 +12,17 @@ import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '..
 
 import LoggedMealScreen from './logged-meal-screen';
 
+const mockListeners: Record<string, () => void> = {};
+
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(),
+  useNavigation: jest.fn(() => ({
+    addListener: (event: string, listener: () => void) => {
+      mockListeners[event] = listener;
+      return () => delete mockListeners[event];
+    },
+  })),
 }));
 jest.mock(
   'react-native-safe-area-context',
@@ -56,14 +64,44 @@ test('the meal shows its name, items and totals', async () => {
   expect(screen.getByText('470 kcal')).toBeOnTheScreen();
 });
 
-test('half a portion halves the totals, and saving keeps it', async () => {
+/** The meal as stored, once the saves in flight have landed. */
+const storedSoon = async (db: Awaited<ReturnType<typeof foodDb>>, id: string, check: (entry: Awaited<ReturnType<typeof getEntry>>) => void) =>
+  waitFor(async () => check(await getEntry(db, id)));
+
+test('half a portion halves the totals and saves at once, staying on the meal', async () => {
   const { db, id } = await openBowl();
   await fireEvent.press(await screen.findByLabelText('Half'));
   expect(screen.getByText('235 kcal')).toBeOnTheScreen();
-  expect((await getEntry(db, id))?.portion).toBe(1);
-  await fireEvent.press(screen.getByText('Save changes'));
-  expect((await getEntry(db, id))?.portion).toBe(0.5);
-  expect(router.back).toHaveBeenCalled();
+  await storedSoon(db, id, (entry) => expect(entry?.portion).toBe(0.5));
+  expect(router.back).not.toHaveBeenCalled();
+  expect(screen.queryByText('Save changes')).toBeNull();
+});
+
+test('a change shows Saved once it has saved', async () => {
+  await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Half'));
+  expect(await screen.findByText('Saved')).toBeOnTheScreen();
+});
+
+test("a save that fails puts the screen back and says so, and stays", async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const base = await foodDb({ seed: [bowl] });
+  const [entry] = await getDay(base, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db: failing(base, 'writes') });
+  await fireEvent.press(await screen.findByLabelText('Half'));
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't save that", expect.any(String)));
+  expect(screen.getByLabelText('All')).toBeChecked();
+  expect(screen.getByText('470 kcal')).toBeOnTheScreen();
+  expect(router.back).not.toHaveBeenCalled();
+  alert.mockRestore();
+});
+
+test('tapping the portion already chosen writes nothing', async () => {
+  await openBowl();
+  await fireEvent.press(await screen.findByLabelText('All'));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.queryByText('Saved')).toBeNull();
 });
 
 test('changing the grams works the item out again', async () => {
@@ -73,18 +111,18 @@ test('changing the grams works the item out again', async () => {
   await fireEvent.press(screen.getByText('Done'));
   // 161.5 kcal per 100 g × 200 g = 323 kcal; with the rice, 583.
   expect(await screen.findByText('583 kcal')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByText('Save changes'));
-  const saved = await getEntry(db, id);
-  expect(saved?.items[0].grams).toBe(200);
-  expect(saved?.items[0].nutrients.calories).toBe(323);
+  await storedSoon(db, id, (saved) => {
+    expect(saved?.items[0].grams).toBe(200);
+    expect(saved?.items[0].nutrients.calories).toBe(323);
+  });
 });
 
-test('going back without saving keeps the meal as it was', async () => {
+test('going back keeps what was changed', async () => {
   const { db, id } = await openBowl();
   await fireEvent.press(await screen.findByLabelText('Half'));
   await fireEvent.press(screen.getByLabelText('Back'));
   expect(router.back).toHaveBeenCalled();
-  expect((await getEntry(db, id))?.portion).toBe(1);
+  await storedSoon(db, id, (entry) => expect(entry?.portion).toBe(0.5));
 });
 
 test('Log again adds a copy for now', async () => {
@@ -93,12 +131,32 @@ test('Log again adds a copy for now', async () => {
   expect(await getDay(db, today())).toHaveLength(2);
 });
 
+test('a new name saves when typing ends', async () => {
+  const { db, id } = await openBowl();
+  const field = await screen.findByLabelText('Meal name');
+  await fireEvent.changeText(field, 'Post-gym bowl');
+  await fireEvent(field, 'endEditing');
+  await storedSoon(db, id, (entry) => expect(entry?.name).toBe('Post-gym bowl'));
+});
+
+test('a name being typed saves when the screen is left', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.changeText(await screen.findByLabelText('Meal name'), 'Post-gym bowl');
+  await act(async () => mockListeners.beforeRemove());
+  await storedSoon(db, id, (entry) => expect(entry?.name).toBe('Post-gym bowl'));
+});
+
 test('a blank name keeps the old one', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.changeText(await screen.findByLabelText('Meal name'), '   ');
+  const field = await screen.findByLabelText('Meal name');
+  await fireEvent.changeText(field, '   ');
+  await fireEvent(field, 'endEditing');
+  expect(screen.getByDisplayValue('Chicken rice bowl')).toBeOnTheScreen();
   await fireEvent.press(screen.getByLabelText('Half'));
-  await fireEvent.press(screen.getByText('Save changes'));
-  expect((await getEntry(db, id))?.name).toBe('Chicken rice bowl');
+  await storedSoon(db, id, (entry) => {
+    expect(entry?.portion).toBe(0.5);
+    expect(entry?.name).toBe('Chicken rice bowl');
+  });
 });
 
 test("if the meal can't be read, it says so and there's a way back", async () => {
@@ -136,7 +194,7 @@ function AddBanana({ id }: { id: string }) {
   );
 }
 
-test('a food added while editing joins the edits instead of wiping them', async () => {
+test('a food added from Search is in the meal, with the other changes', async () => {
   const db = await foodDb({ seed: [bowl] });
   const [entry] = await getDay(db, today());
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
@@ -148,9 +206,9 @@ test('a food added while editing joins the edits instead of wiping them', async 
     { db },
   );
   await fireEvent.press(await screen.findByLabelText('Half'));
+  await storedSoon(db, entry.id, (saved) => expect(saved?.portion).toBe(0.5));
   await fireEvent.press(screen.getByText('add a banana'));
   expect(await screen.findByText('Banana')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByText('Save changes'));
   const saved = await getEntry(db, entry.id);
   expect(saved?.portion).toBe(0.5);
   expect(saved?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice', 'Banana']);
@@ -161,8 +219,7 @@ test('an item can be removed from a logged meal', async () => {
   await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
   await fireEvent.press(screen.getByText('Remove from meal'));
   expect(screen.queryByText('Grilled chicken')).toBeNull();
-  await fireEvent.press(screen.getByText('Save changes'));
-  expect((await getEntry(db, id))?.items.map((i) => i.name)).toEqual(['White rice']);
+  await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['White rice']));
 });
 
 test('an item without a weight can be removed too', async () => {
@@ -170,8 +227,7 @@ test('an item without a weight can be removed too', async () => {
   await fireEvent.press(await screen.findByLabelText('Edit White rice'));
   expect(screen.queryByLabelText('Grams')).toBeNull();
   await fireEvent.press(screen.getByText('Remove from meal'));
-  await fireEvent.press(screen.getByText('Save changes'));
-  expect((await getEntry(db, id))?.items.map((i) => i.name)).toEqual(['Grilled chicken']);
+  await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['Grilled chicken']));
 });
 
 test("a quick add's numbers can be changed and saved", async () => {
@@ -181,10 +237,21 @@ test("a quick add's numbers can be changed and saved", async () => {
   await fireEvent.changeText(screen.getByLabelText('Protein'), '6');
   await fireEvent.press(screen.getByText('Done'));
   expect(screen.getByText('520 kcal')).toBeOnTheScreen();
-  expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
-  await fireEvent.press(screen.getByText('Save changes'));
-  const rice = (await getEntry(db, id))?.items.find((i) => i.name === 'White rice');
-  expect(rice?.nutrients).toEqual({ calories: 310, protein: 6, carbs: 0, fat: 0 });
+  await storedSoon(db, id, (entry) =>
+    expect(entry?.items.find((i) => i.name === 'White rice')?.nutrients).toEqual({ calories: 310, protein: 6, carbs: 0, fat: 0 }),
+  );
+});
+
+test("Done on a quick add's numbers with nothing changed writes nothing", async () => {
+  const db = await foodDb({ seed: [mealOn('Shake', [quickItem('Shake', 180, 12.34)], { day: today() })] });
+  const [entry] = await getDay(db, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  await fireEvent.press(await screen.findByLabelText('Edit Shake'));
+  await fireEvent.press(screen.getByText('Done'));
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect((await getEntry(db, entry.id))?.items[0].nutrients.protein).toBe(12.34);
 });
 
 test("a quick add's numbers refuse what can't be real", async () => {
@@ -228,8 +295,7 @@ test('a logged saved meal changes by servings, not portion', async () => {
   expect(screen.queryByLabelText('Half')).toBeNull();
   expect(screen.getByRole('button', { name: '1 serving, 470 kcal' })).toBeSelected();
   await fireEvent.press(screen.getByRole('button', { name: '2 servings, 940 kcal' }));
-  await fireEvent.press(screen.getByText('Save changes'));
-  expect((await getEntry(db, id))?.servings).toBe(2);
+  await storedSoon(db, id, (entry) => expect(entry?.servings).toBe(2));
 });
 
 test('extras show under Added this time and count once', async () => {
@@ -238,8 +304,7 @@ test('extras show under Added this time and count once', async () => {
   expect(screen.getByText('Cheddar')).toBeOnTheScreen();
   expect(screen.queryByText('Ground turkey')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: '2 servings, 940 kcal' }));
-  await fireEvent.press(screen.getByText('Save changes'));
-  expect(entryTotals((await getEntry(db, id))!).calories).toBeCloseTo(940 + 80);
+  await storedSoon(db, id, (entry) => expect(entryTotals(entry!).calories).toBeCloseTo(940 + 80));
 });
 
 test('Save to my meals saves a logged meal for next time', async () => {
