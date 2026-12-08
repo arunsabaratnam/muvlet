@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { colors, fonts } from '@/constants/theme';
 
-import { addDays, clockLabel, dayLabel, SLOT_LABELS } from '../log/dates';
+import { addDays, clockWithHalf, dayLabel, SLOT_LABELS } from '../log/dates';
 import type { Slot } from '../log/types';
 import { TEXT_GROWTH } from '../styles';
 
@@ -112,7 +112,7 @@ function WhenForm({ value, today, onDone }: { value: When; today: string; onDone
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.timeLabel}>Time</Text>
         <View style={styles.timeControls}>
           <Stepper direction={-1} label="30 minutes earlier" onPress={() => set({ time: stepTime(when.time, -30) })} />
-          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.timeValue}>{`${clockLabel(when.time)} ${Number(when.time.slice(0, 2)) < 12 ? 'AM' : 'PM'}`}</Text>
+          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.timeValue}>{clockWithHalf(when.time)}</Text>
           <Stepper direction={1} label="30 minutes later" onPress={() => set({ time: stepTime(when.time, 30) })} />
         </View>
       </View>

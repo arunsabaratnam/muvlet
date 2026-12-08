@@ -59,6 +59,11 @@ export function clockLabel(time: string) {
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`;
 }
 
+/** "3:27 AM", "12:40 PM": a 24-hour "HH:MM" on the 12-hour clock with its half of the day. */
+export function clockWithHalf(time: string) {
+  return `${clockLabel(time)} ${Number(time.slice(0, 2)) < 12 ? 'AM' : 'PM'}`;
+}
+
 /** "Today, Dec 7", "Yesterday, Dec 6", or "Sat, Dec 5". */
 export function dayLabel(day: string, current: string) {
   const date = noonOf(day);

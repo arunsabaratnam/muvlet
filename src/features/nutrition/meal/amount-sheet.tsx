@@ -95,12 +95,17 @@ function NumbersForm({ nutrients, onDone }: { nutrients: Nutrients; onDone: (nut
     carbs: shown(nutrients.carbs),
     fat: shown(nutrients.fat),
   });
-  const read = (typed: string, max: number) => (typed.trim() === '' ? 0 : within(parseNumber(typed), max));
+  // A box left as it was keeps its stored value exactly (12.34 stays 12.34, not 12.3).
+  const read = (key: keyof Nutrients, max: number) => {
+    const typed = text[key];
+    if (typed === shown(nutrients[key])) return nutrients[key];
+    return typed.trim() === '' ? 0 : within(parseNumber(typed), max);
+  };
   const typed = {
-    calories: read(text.calories, MAX_KCAL),
-    protein: read(text.protein, MAX_GRAMS),
-    carbs: read(text.carbs, MAX_GRAMS),
-    fat: read(text.fat, MAX_GRAMS),
+    calories: read('calories', MAX_KCAL),
+    protein: read('protein', MAX_GRAMS),
+    carbs: read('carbs', MAX_GRAMS),
+    fat: read('fat', MAX_GRAMS),
   };
   const valid = Object.values(typed).every((value) => value !== null);
   const field = (key: keyof Nutrients, label: string, unit: string, big = false) => (

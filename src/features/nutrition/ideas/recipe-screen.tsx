@@ -44,6 +44,9 @@ function Missing({ text }: { text: string }) {
   );
 }
 
+/** Space above and below the footer's button. */
+const FOOTER_PAD = 12;
+
 function RecipeBody({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
   const insets = useSafeAreaInsets();
   const { settings } = useNutritionSettings();
@@ -136,8 +139,8 @@ function RecipeBody({ recipe, slot }: { recipe: ReadyRecipe; slot: Slot }) {
         </View>
       </ScrollView>
 
-      {/* Sits just above the tab bar, so no bottom safe area here. */}
-      <View style={styles.footer}>
+      {/* The tab bar steps aside here, so the footer clears the home indicator itself. */}
+      <View style={[styles.footer, { paddingBottom: FOOTER_PAD + insets.bottom }]}>
         {line ? (
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.line}>
             {line}
@@ -260,8 +263,7 @@ const styles = StyleSheet.create({
   footer: {
     gap: 10,
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingTop: FOOTER_PAD,
     borderTopWidth: 1,
     borderTopColor: colors.surfaceMuted,
     backgroundColor: colors.surface,

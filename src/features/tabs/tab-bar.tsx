@@ -161,9 +161,27 @@ function FormCheckTab({ label, focused, onPress, onLongPress }: FormCheckTabProp
   );
 }
 
+/**
+ * Pages inside a tab that keep their own button pinned at the bottom (Save, Log). The tab bar
+ * steps aside there, so the two never stack and the camera button doesn't sit on the button.
+ */
+const OWN_BOTTOM: Record<string, string[]> = {
+  food: ['goal', 'details', 'recipe/[id]'],
+};
+
+/** Whether the page showing in the open tab is one that hides the tab bar. */
+export function hidesTabBar(state: TabBarProps['state']) {
+  const tab = state.routes[state.index];
+  const pages = tab?.state?.routes;
+  if (!tab || !pages?.length) return false;
+  const showing = pages[tab.state?.index ?? pages.length - 1];
+  return OWN_BOTTOM[tab.name]?.includes(showing.name) ?? false;
+}
+
 /** The bottom bar. One pill slides between the tabs, so the open tab never just blinks over. */
 export function TabBar({ state, descriptors, navigation, insets }: TabBarProps) {
   const [slotWidth, setSlotWidth] = useState(0);
+  if (hidesTabBar(state)) return null;
 
   return (
     <View

@@ -9,10 +9,17 @@ import { TEXT_GROWTH } from '../styles';
 export function UndoToast() {
   const log = useFoodLog();
   if (!log.lastDeleted) return null;
+  return <Toast text={`${log.lastDeleted.name} deleted`} onUndo={() => log.undo()} />;
+}
+
+/** A dark bar at the bottom saying what just happened, with Undo. */
+export function Toast({ text, onUndo }: { text: string; onUndo: () => void }) {
   return (
     <View accessibilityRole="alert" style={styles.toast}>
-      <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.text} numberOfLines={1}>{`${log.lastDeleted.name} deleted`}</Text>
-      <Pressable accessibilityRole="button" onPress={() => log.undo()} hitSlop={8} style={styles.undo}>
+      <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.text} numberOfLines={1}>
+        {text}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={onUndo} hitSlop={8} style={styles.undo}>
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.undoText}>Undo</Text>
       </Pressable>
     </View>

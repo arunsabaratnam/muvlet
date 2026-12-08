@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 
-import { TabBar } from './tab-bar';
+import { hidesTabBar, TabBar } from './tab-bar';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => ({
@@ -83,4 +83,34 @@ test('a screen can stop the tab press', async () => {
   fireEvent.press(screen.getByRole('tab', { name: 'Food' }));
 
   expect(navigation.navigate).not.toHaveBeenCalled();
+});
+
+describe('screens with a pinned button hide the tab bar', () => {
+  /** The tabs' state with Food open on `screens`, the last one showing. */
+  const onFood = (...screens: string[]) =>
+    ({
+      index: 3,
+      routes: ROUTES.map(({ key, name }) =>
+        name === 'food'
+          ? { key, name, state: { index: screens.length - 1, routes: screens.map((s) => ({ key: s, name: s })) } }
+          : { key, name },
+      ),
+    }) as unknown as ComponentProps<typeof TabBar>['state'];
+
+  test('Goal & diet, Your details and a recipe hide it; Food and its other pages keep it', () => {
+    expect(hidesTabBar(onFood('index', 'history', 'goal'))).toBe(true);
+    expect(hidesTabBar(onFood('index', 'history', 'goal', 'details'))).toBe(true);
+    expect(hidesTabBar(onFood('index', 'ideas', 'recipe/[id]'))).toBe(true);
+    expect(hidesTabBar(onFood('index'))).toBe(false);
+    expect(hidesTabBar(onFood('index', 'history'))).toBe(false);
+    expect(hidesTabBar(onFood('index', 'meal/[id]'))).toBe(false);
+    // Before Food's own stack has started.
+    expect(hidesTabBar(setup(3).props.state)).toBe(false);
+  });
+
+  test('the bar draws nothing while hidden', async () => {
+    const { props } = setup(3);
+    await render(<TabBar {...props} state={onFood('index', 'goal')} />);
+    expect(screen.queryByRole('tab', { name: 'Food' })).toBeNull();
+  });
 });
