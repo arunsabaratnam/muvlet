@@ -1,6 +1,7 @@
 // The web page Google Play links to for deleting an account without the app (spec D13). It signs
 // the person in, then calls the same delete-account function the app does.
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
+// supabase-js comes from ./vendor, copied from the app's own node_modules (same version).
+const { createClient } = window.supabase;
 
 const { url, publishableKey } = window.MUVLET;
 // Apple and Google come back to this page with a one-time code, which supabase-js swaps for a session.
