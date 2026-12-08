@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delete your muvlet account</title>
+    <style>
+      :root {
+        --ink: #1b2130;
+        --muted: #5b6475;
+        --border: #d9deea;
+        --surface: #ffffff;
+        --background: #f5f7fc;
+        --rex: #3f6ff0;
+        --rex-shade: #2c54c9;
+        --danger: #e5484d;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--background);
+        color: var(--ink);
+        font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      main { max-width: 440px; margin: 0 auto; padding: 48px 22px; display: grid; gap: 16px; }
+      h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.5px; }
+      p { margin: 0; color: var(--muted); }
+      [hidden] { display: none !important; }
+      section { display: grid; gap: 12px; }
+      label { display: grid; gap: 6px; font-size: 13px; font-weight: 800; color: var(--muted); }
+      input {
+        padding: 14px; border: 2px solid var(--border); border-radius: 16px; background: var(--surface);
+        font: inherit; color: var(--ink);
+      }
+      input:focus { outline: none; border-color: var(--rex); }
+      button {
+        padding: 15px; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer;
+        background: var(--rex); color: #fff; box-shadow: 0 4px 0 var(--rex-shade);
+      }
+      button.secondary { background: var(--surface); color: var(--ink); border: 2px solid var(--border); box-shadow: none; }
+      button.apple { background: #111; box-shadow: 0 4px 0 #000; }
+      button.danger { background: var(--danger); box-shadow: 0 4px 0 #b9363a; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .or { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+      .card { padding: 18px; border-radius: 20px; background: var(--surface); }
+      #message { font-weight: 700; text-align: center; }
+      #message.error { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delete your muvlet account</h1>
+      <p>
+        Sign in to show it's you. Deleting removes your account and everything backed up to it. It can't be
+        undone. What's on your phone stays until you delete the app.
+      </p>
+
+      <section id="sign-in">
+        <button class="apple" data-provider="apple">Continue with Apple</button>
+        <button class="secondary" data-provider="google">Continue with Google</button>
+        <div class="or">or with your email</div>
+        <form id="email-form">
+          <section>
+            <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+            <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+            <button type="submit">Sign in</button>
+          </section>
+        </form>
+      </section>
+
+      <section id="signed-in" hidden>
+        <div class="card">Signed in as <strong id="who"></strong></div>
+        <button id="ask" class="danger">Delete my account</button>
+        <section id="confirm" hidden>
+          <p><strong>Are you sure?</strong> This can't be undone.</p>
+          <button id="delete" class="danger">Yes, delete my account</button>
+          <button id="cancel" class="secondary">Keep my account</button>
+        </section>
+      </section>
+
+      <section id="done" hidden>
+        <div class="card">Your account and everything backed up to it are deleted.</div>
+      </section>
+
+      <p id="message" role="status" aria-live="polite"></p>
+    </main>
+    <script src="./config.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
