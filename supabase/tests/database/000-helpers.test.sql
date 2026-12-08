@@ -47,6 +47,9 @@ end
 $$;
 
 grant usage on schema tests to anon, authenticated, sync_writer;
+-- Tests only: lets pgTAP's own functions run while a test acts as sync_writer. The app's
+-- functions never use the extensions schema.
+grant usage on schema extensions to sync_writer;
 grant execute on all functions in schema tests to anon, authenticated, sync_writer;
 
 select plan(1);
