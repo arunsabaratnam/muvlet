@@ -361,36 +361,57 @@ test('extras show under Added this time and count once', async () => {
   await storedSoon(db, id, (entry) => expect(entryTotals(entry!).calories).toBeCloseTo(940 + 80));
 });
 
-test('Save to my meals saves a logged meal for next time', async () => {
+/** Opens the "…" menu. */
+const openMore = async () => fireEvent.press(await screen.findByRole('button', { name: 'More' }));
+
+test('Save to my meals, from More, saves a logged meal for next time', async () => {
   const { db } = await openBowl();
-  await fireEvent.press(await screen.findByRole('button', { name: 'Save to my meals' }));
+  await openMore();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save to my meals' }));
   const [saved] = await listSavedMeals(db);
   expect(saved).toMatchObject({ name: 'Chicken rice bowl', makes: 1 });
   expect(saved.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice']);
+  expect(await screen.findByText('Saved to my meals')).toBeOnTheScreen();
+  await openMore();
   expect(screen.getByRole('button', { name: 'Saved to my meals' })).toBeDisabled();
+});
+
+test('the page has one button, Log again; Delete meal is in More', async () => {
+  await openBowl();
+  expect(await screen.findByRole('button', { name: 'Log again' })).toBeOnTheScreen();
+  expect(screen.queryByText('Delete meal')).toBeNull();
+  expect(screen.queryByText('Save to my meals')).toBeNull();
+  await openMore();
+  expect(screen.getByRole('button', { name: 'Delete meal' })).toBeOnTheScreen();
 });
 
 test("a meal already saved reads Saved on a revisit; a different one with its name doesn't", async () => {
   const { db } = await openBowl();
-  await fireEvent.press(await screen.findByRole('button', { name: 'Save to my meals' }));
+  await openMore();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save to my meals' }));
   // Coming back to it later.
   await renderFood(<LoggedMealScreen />, { db });
+  await openMore();
   expect(await screen.findByRole('button', { name: 'Saved to my meals' })).toBeDisabled();
 
   const other = await addEntry(db, mealOn('Chicken rice bowl', [quickItem('Tofu', 300, 20)], { day: today() }));
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: other.id });
   await renderFood(<LoggedMealScreen />, { db });
+  await openMore();
   expect(await screen.findByRole('button', { name: 'Save to my meals' })).toBeEnabled();
 });
 
-test('a saved meal has nothing to save again', async () => {
+test("a saved meal has nothing to save again: More holds only Delete", async () => {
   await openSavedMeal();
+  await openMore();
   expect(screen.queryByRole('button', { name: 'Save to my meals' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Delete meal' })).toBeOnTheScreen();
 });
 
 test('Save to my meals saves what was eaten: a half portion saves half', async () => {
   const { db } = await openBowl();
   await fireEvent.press(await screen.findByLabelText('Half'));
+  await openMore();
   await fireEvent.press(screen.getByRole('button', { name: 'Save to my meals' }));
   const [saved] = await listSavedMeals(db);
   expect(perServing(saved).calories).toBeCloseTo((210 + 260) / 2);

@@ -62,9 +62,10 @@ test('moving a meal to yesterday, as dinner, takes it off today', async () => {
   expect(moved).toMatchObject({ name: 'Lentil soup', slot: 'dinner', time: '13:00' });
 });
 
-test('Delete removes the meal and goes back', async () => {
+test('Delete, from More, removes the meal and goes back', async () => {
   const db = await openSoup();
-  await fireEvent.press(await screen.findByText('Delete meal'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'More' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete meal' }));
   expect(await getDay(db, now)).toHaveLength(0);
   expect(router.back).toHaveBeenCalled();
 });

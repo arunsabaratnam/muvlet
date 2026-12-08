@@ -36,6 +36,7 @@ import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
 import { MealItems } from './meal-items';
+import { MealMenu, MoreButton } from './meal-menu';
 import { MealTotals } from './meal-totals';
 import { PortionSwitch } from './portion-switch';
 import { WhenSheet } from './when-sheet';
@@ -43,7 +44,7 @@ import { WhenSheet } from './when-sheet';
 /** The servings tiles of a logged saved meal, as on the canvas. */
 const SERVING_TILES = [0.5, 1, 2];
 
-/** How long "Saved" shows after a change has saved. */
+/** How long "Saved" (or "Saved to my meals") shows after a save. */
 const SAVED_MS = 1500;
 
 /** The latest change, and the stored meal it was made over. */
@@ -71,7 +72,8 @@ export default function LoggedMealScreen() {
   // read again, it shows what's stored.
   const [pending, setPending] = useState<Pending | null>(null);
   const [saving, setSaving] = useState(0);
-  const [saved, setSaved] = useState(false);
+  // "Saved", or "Saved to my meals", for a moment after it happens.
+  const [status, setStatus] = useState<string | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(savedTimer.current), []);
   // The food just removed, offered back for a few seconds.
@@ -83,6 +85,7 @@ export default function LoggedMealScreen() {
   const [choosingWhen, setChoosingWhen] = useState(false);
   const [choosingServings, setChoosingServings] = useState(false);
   const [savedToMeals, setSavedToMeals] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const db = useDb();
   const showCalories = useShowCalories();
 
@@ -107,6 +110,13 @@ export default function LoggedMealScreen() {
 
   const entry = stored && pending && (saving > 0 || pending.over === stored) ? pending.entry : stored;
 
+  const flash = (message: string) => {
+    setStatus(message);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setStatus(null), SAVED_MS);
+    AccessibilityInfo.announceForAccessibility(message);
+  };
+
   // Saves a change at once. One that changes nothing writes nothing.
   const apply = (changes: Partial<LogEntry>) => {
     if (!stored || !entry) return;
@@ -117,10 +127,7 @@ export default function LoggedMealScreen() {
     log.save(next).then(
       () => {
         setSaving((n) => n - 1);
-        setSaved(true);
-        clearTimeout(savedTimer.current);
-        savedTimer.current = setTimeout(() => setSaved(false), SAVED_MS);
-        AccessibilityInfo.announceForAccessibility('Saved');
+        flash('Saved');
       },
       () => {
         setSaving((n) => n - 1);
@@ -205,6 +212,8 @@ export default function LoggedMealScreen() {
           }),
         );
         setSavedToMeals(true);
+        setMenuOpen(false);
+        flash('Saved to my meals');
       } catch {
         Alert.alert("Couldn't save that", 'Check your phone has space, then try again.');
       }
@@ -234,23 +243,10 @@ export default function LoggedMealScreen() {
         <ScrollView contentContainerStyle={food.content}>
           <View style={styles.top}>
             <BackButton />
-            {saved ? (
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityLiveRegion="polite" style={styles.saved}>
-                Saved
-              </Text>
-            ) : null}
-            {isSaved ? null : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: alreadySaved || busy }}
-                disabled={alreadySaved || busy}
-                onPress={saveToMeals}
-                style={styles.saveMeal}>
-                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.saveMealText}>
-                  {alreadySaved ? 'Saved to my meals' : 'Save to my meals'}
-                </Text>
-              </Pressable>
-            )}
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityLiveRegion="polite" style={styles.saved}>
+              {status ?? ''}
+            </Text>
+            <MoreButton onPress={() => setMenuOpen(true)} />
           </View>
           {entry.photoUri ? (
             <Image
@@ -301,6 +297,8 @@ export default function LoggedMealScreen() {
           )}
 
           <MealTotals totals={totals} />
+          {/* The one button: most visits to a past meal are to have it again. */}
+          <Button title="Log again" variant="secondary" disabled={busy} onPress={logAgain} />
 
           <MealItems
             items={isSaved ? extras : entry.items}
@@ -312,23 +310,21 @@ export default function LoggedMealScreen() {
             onRemove={removeItem}
             swipeToRemove
           />
-
-          <View style={styles.actions}>
-            <View style={styles.action}>
-              <Button title="Log again" variant="secondary" disabled={busy} onPress={logAgain} />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy }}
-              disabled={busy}
-              onPress={remove}
-              style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.deleteText}>Delete meal</Text>
-            </Pressable>
-          </View>
         </ScrollView>
 
 
+        <MealMenu
+          visible={menuOpen}
+          name={entry.name}
+          saveToMeals={isSaved ? null : alreadySaved ? 'saved' : 'save'}
+          busy={busy}
+          onSaveToMeals={saveToMeals}
+          onDelete={() => {
+            setMenuOpen(false);
+            remove();
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
         <ServingsSheet
           visible={choosingServings}
           servings={entry.servings ?? 1}
@@ -358,9 +354,6 @@ const styles = StyleSheet.create({
   fill: {
     flex: 1,
   },
-  pressed: {
-    backgroundColor: colors.surfaceMuted,
-  },
   top: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -372,20 +365,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodySemiBold,
     fontSize: 14,
     color: colors.textMuted,
-  },
-  saveMeal: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  saveMealText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 15,
-    color: colors.text,
   },
   servings: {
     gap: 10,
@@ -431,28 +410,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 14,
     color: colors.text,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  action: {
-    flex: 1,
-  },
-  delete: {
-    flex: 1,
-    minHeight: 56,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteText: {
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 17,
-    color: '#C42B30',
   },
 });
