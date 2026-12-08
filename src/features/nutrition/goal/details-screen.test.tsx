@@ -8,13 +8,20 @@ import { WHEEL_ROW } from '@/features/onboarding/wheel-sheet';
 import { getJson } from '@/lib/db/kv';
 
 import { deriveSettings, OVERRIDES_KEY, type Overrides } from '../settings';
-import { failing, foodDb, readsFailUntilRecovered, renderFood, uncappedText } from '../test-utils';
+import { failing, foodDb, readsFailUntilRecovered, renderFood, tryToLeave, uncappedText } from '../test-utils';
 
 import DetailsScreen from './details-screen';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+  useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+  useNavigationContainerRef: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
 }));
+jest.mock('expo-router/react-navigation', () => ({
+  usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
+    jest.requireActual<typeof import('../test-utils')>('../test-utils').usePreventRemoveStandIn(prevent, callback),
+}));
+
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -138,4 +145,33 @@ test("the wheel sheet's text grows only so far too", async () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
   });
   expect(uncappedText()).toEqual([]);
+});
+
+describe('leaving with changes', () => {
+  let alert: jest.SpyInstance;
+  beforeEach(() => (alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})));
+  afterEach(() => alert.mockRestore());
+
+  test('opened and left untouched, it asks nothing', async () => {
+    await renderFood(<DetailsScreen />, { answers: skipped });
+    await screen.findByText('Save');
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('with a detail picked, it asks before discarding it', async () => {
+    await renderFood(<DetailsScreen />, { answers: skipped });
+    await fireEvent.press(await screen.findByText('Female'));
+    expect(await tryToLeave()).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Discard changes?', expect.any(String), expect.any(Array));
+  });
+
+  test('after a save that worked, it leaves without asking', async () => {
+    await renderFood(<DetailsScreen />, { answers: skipped });
+    await fireEvent.press(await screen.findByText('Male'));
+    await chooseAge();
+    await fireEvent.press(screen.getByText('Save'));
+    // Saved, nothing's left to lose: leaving goes ahead without asking.
+    expect(await tryToLeave()).toBe(false);
+    expect(alert).not.toHaveBeenCalled();
+  });
 });

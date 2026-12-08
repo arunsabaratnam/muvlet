@@ -9,12 +9,11 @@ import { getDay } from '../log/repo';
 import { RemountOnTextSize } from '@/components/remount-on-text-size';
 
 import { pickPhoto } from '../photos/photos';
-import { failingTransaction, foodDb, renderFood, slowReads, slowWrites } from '../test-utils';
+import { failingTransaction, foodDb, pressAlertButton, renderFood, slowReads, slowWrites, tryToLeave } from '../test-utils';
 
 import { saveCustomFood, searchCustomFoods } from './custom-foods';
 import LabelScreen from './label-screen';
 
-const mockListeners: Record<string, () => void> = {};
 
 jest.mock('expo-router', () => ({
   router: {
@@ -27,12 +26,12 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
-  useNavigation: jest.fn(() => ({
-    addListener: (event: string, listener: () => void) => {
-      mockListeners[event] = listener;
-      return () => delete mockListeners[event];
-    },
-  })),
+  useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+  useNavigationContainerRef: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+}));
+jest.mock('expo-router/react-navigation', () => ({
+  usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
+    jest.requireActual<typeof import('../test-utils')>('../test-utils').usePreventRemoveStandIn(prevent, callback),
 }));
 jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
 jest.mock(
@@ -157,11 +156,27 @@ test('a saved food opens with its numbers to log again', async () => {
   expect(await searchCustomFoods(db, 'protein')).toHaveLength(1);
 });
 
-test('leaving without adding deletes the new photo', async () => {
+test('leaving without adding asks first, and Discard deletes the new photo', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await renderFood(<LabelScreen />);
   await screen.findByLabelText('Food name');
-  await act(async () => mockListeners.beforeRemove());
+  expect(await tryToLeave()).toBe(true);
+  expect(alert).toHaveBeenCalledWith('Discard this label?', expect.any(String), expect.any(Array));
+  expect(photo('l1.jpg').exists).toBe(true);
+  await pressAlertButton('Discard');
   expect(photo('l1.jpg').exists).toBe(false);
+  alert.mockRestore();
+});
+
+test('Keep editing keeps the label and its photo', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderFood(<LabelScreen />);
+  await screen.findByLabelText('Food name');
+  await tryToLeave();
+  await pressAlertButton('Keep editing');
+  expect(photo('l1.jpg').exists).toBe(true);
+  expect(screen.getByLabelText('Food name')).toBeOnTheScreen();
+  alert.mockRestore();
 });
 
 test('leaving during the save keeps the photo of the food just saved', async () => {
@@ -177,7 +192,9 @@ test('leaving during the save keeps the photo of the food just saved', async () 
     add.props.onClick(tap);
   });
   // Swiped away while the save is still writing.
-  await act(async () => mockListeners.beforeRemove());
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await tryToLeave();
+  await pressAlertButton('Discard');
   expect(photo('l1.jpg').exists).toBe(true);
   await act(async () => open());
   expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
@@ -194,7 +211,8 @@ test('a retry after a failed log saves the food once, and leaving keeps its phot
   await fireEvent.press(screen.getByText(addLabel()));
   expect(Alert.alert).toHaveBeenCalled();
   // Leaving now would strand the saved food without its photo.
-  await act(async () => mockListeners.beforeRemove());
+  await tryToLeave();
+  await pressAlertButton('Discard');
   expect(photo('l1.jpg').exists).toBe(true);
   await fireEvent.press(screen.getByText(addLabel()));
   expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
@@ -257,4 +275,44 @@ test('a redraw at a new text size keeps the label photo', async () => {
   expect(photo('l1.jpg').exists).toBe(true);
   expect(JSON.stringify(screen.getByTestId('photo-header').props.source)).toContain('photos/l1.jpg');
   await act(async () => Dimensions.set({ window }));
+});
+
+describe('leaving a saved food', () => {
+  const saveBar = async () => {
+    const db = await foodDb();
+    const saved = await saveCustomFood(db, {
+      name: 'Protein bar',
+      servingLabel: '1 bar',
+      servingGrams: 60,
+      perServing: { calories: 240, protein: 20, carbs: 22, fat: 8 },
+      photoUri: null,
+    });
+    jest.mocked(useLocalSearchParams).mockReturnValue({ food: saved.id });
+    await renderFood(<LabelScreen />, { db });
+    await screen.findByDisplayValue('Protein bar');
+  };
+
+  test('opened from Your foods and left untouched, it asks nothing', async () => {
+    await saveBar();
+    expect(await tryToLeave()).toBe(false);
+  });
+
+  test('with a number changed, it asks before discarding it', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await saveBar();
+    await fireEvent.changeText(screen.getByLabelText('Calories'), '250');
+    expect(await tryToLeave()).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Discard changes?', expect.any(String), expect.any(Array));
+    alert.mockRestore();
+  });
+
+  test('after logging it, leaving asks nothing', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await saveBar();
+    await fireEvent.changeText(screen.getByLabelText('Calories'), '250');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    await tryToLeave();
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
 });

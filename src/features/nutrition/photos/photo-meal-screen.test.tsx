@@ -2,20 +2,19 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
-import { Dimensions, Pressable, Text } from 'react-native';
+import { Alert, Dimensions, Pressable, Text } from 'react-native';
 
 import { RemountOnTextSize } from '@/components/remount-on-text-size';
 
 import { today, slotFor, SLOT_LABELS } from '../log/dates';
 import { getDay } from '../log/repo';
 import { listSavedMeals, perServing } from '../meals/saved-meals';
-import { quickItem, renderFood } from '../test-utils';
+import { pressAlertButton, quickItem, renderFood, tryToLeave } from '../test-utils';
 
 import { useMealDraft } from './meal-draft';
 import PhotoMealScreen from './photo-meal-screen';
 import { pickPhoto } from './photos';
 
-const mockListeners: Record<string, () => void> = {};
 
 jest.mock('expo-router', () => ({
   router: {
@@ -28,12 +27,12 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
-  useNavigation: jest.fn(() => ({
-    addListener: (event: string, listener: () => void) => {
-      mockListeners[event] = listener;
-      return () => delete mockListeners[event];
-    },
-  })),
+  useNavigation: jest.fn(() => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation),
+  useNavigationContainerRef: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+}));
+jest.mock('expo-router/react-navigation', () => ({
+  usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
+    jest.requireActual<typeof import('../test-utils')>('../test-utils').usePreventRemoveStandIn(prevent, callback),
 }));
 jest.mock('./photos', () => ({ ...jest.requireActual('./photos'), pickPhoto: jest.fn() }));
 jest.mock(
@@ -48,6 +47,12 @@ jest.mock('react-native-reanimated', () => ({
 
 const photo = (name: string) => new File(new Directory(Paths.document, 'photos'), name);
 const slot = () => SLOT_LABELS[slotFor(new Date())];
+
+/** Shows what the photo meal's draft holds. */
+function DraftProbe() {
+  const { items } = useMealDraft();
+  return <Text>{items.length ? `draft: ${items.map((i) => i.name).join(', ')}` : 'draft: empty'}</Text>;
+}
 
 /** Stands in for Search adding a food to the photo meal. */
 function AddBanana() {
@@ -105,9 +110,12 @@ test('Log meal logs the photo, items and portion, then closes', async () => {
   expect(entry).toMatchObject({ name: slot(), photoUri: 'p1.jpg', portion: 0.5 });
   expect(entry.items.map((i) => i.name)).toEqual(['Banana']);
   expect(router.dismissTo).toHaveBeenCalledWith('/food');
-  // Logging keeps the photo, even as the screen goes.
-  await act(async () => mockListeners.beforeRemove?.());
+  // Logging keeps the photo, and the screen goes without asking.
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await tryToLeave();
+  expect(alert).not.toHaveBeenCalled();
   expect(photo('p1.jpg').exists).toBe(true);
+  alert.mockRestore();
 });
 
 test('a photo with nothing added can still be logged', async () => {
@@ -116,11 +124,36 @@ test('a photo with nothing added can still be logged', async () => {
   expect((await getDay(db, today()))[0]).toMatchObject({ photoUri: 'p1.jpg', items: [] });
 });
 
-test('leaving without logging deletes the photo', async () => {
+test('leaving without logging asks first; Discard deletes the photo and the foods', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderFood(
+    <>
+      <PhotoMealScreen />
+      <AddBanana />
+      <DraftProbe />
+    </>,
+  );
+  await fireEvent.press(await screen.findByText('add a banana'));
+  expect(await tryToLeave()).toBe(true);
+  expect(alert).toHaveBeenCalledWith(
+    'Discard this meal?',
+    "The photo and the foods you added won't be kept.",
+    expect.any(Array),
+  );
+  await pressAlertButton('Discard');
+  expect(photo('p1.jpg').exists).toBe(false);
+  expect(screen.getByText('draft: empty')).toBeOnTheScreen();
+  alert.mockRestore();
+});
+
+test('Keep editing keeps the photo meal as it was', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await renderFood(<PhotoMealScreen />);
   await screen.findByText('Log meal');
-  await act(async () => mockListeners.beforeRemove());
-  expect(photo('p1.jpg').exists).toBe(false);
+  await tryToLeave();
+  await pressAlertButton('Keep editing');
+  expect(photo('p1.jpg').exists).toBe(true);
+  alert.mockRestore();
 });
 
 test('retaking deletes the old photo and shows the new one', async () => {

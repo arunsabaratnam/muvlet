@@ -17,6 +17,7 @@ import {
 import { WheelSheet } from '@/features/onboarding/wheel-sheet';
 
 import { BackButton } from '../add/back-button';
+import { useLeaveGuard } from '../leave-guard';
 import { useNutritionSettings, type Details } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 
@@ -50,6 +51,13 @@ export default function DetailsScreen() {
   const [sheet, setSheet] = useState<{ picker: Picker; open: boolean }>({ picker: 'height', open: false });
   const [busy, setBusy] = useState(false);
 
+  // Leaving asks first once a detail differs from what's saved, or an age has been chosen.
+  const fields = ['sex', 'heightCm', 'weightKg', 'age', 'heightUnits', 'weightUnits'] as const;
+  const changed =
+    fields.some((field) => details[field] !== base[field]) ||
+    ageChosen !== (!!answers?.aboutDone && !answers.skippedAbout);
+  const { allowLeave } = useLeaveGuard(changed);
+
   const rowOf = (picker: Picker) => {
     const { field, options } = PICKERS[picker];
     const { labels, values } = options(details);
@@ -62,6 +70,7 @@ export default function DetailsScreen() {
     setBusy(true);
     try {
       await saveDetails(details);
+      allowLeave();
       router.back();
     } catch {
       Alert.alert("Couldn't save that", 'Check your phone has space, then try again.');

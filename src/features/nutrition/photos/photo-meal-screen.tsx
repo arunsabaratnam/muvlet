@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { PortionSwitch } from '../meal/portion-switch';
 import { WhenSheet, type When } from '../meal/when-sheet';
 import { mealFromLog, saveSavedMeal } from '../meals/saved-meals';
 import { food, TEXT_GROWTH } from '../styles';
+import { useLeaveGuard } from '../leave-guard';
 import { useBusy } from '../use-busy';
 
 import { useMealDraft } from './meal-draft';
@@ -33,7 +34,6 @@ type Params = { photo: string; day?: string; name?: string };
  */
 export default function PhotoMealScreen() {
   const params = useLocalSearchParams<Params>();
-  const navigation = useNavigation();
   const log = useFoodLog();
   const draft = useMealDraft();
   const current = useToday();
@@ -49,13 +49,17 @@ export default function PhotoMealScreen() {
   const db = useDb();
   const logged = useRef(false);
 
-  // However the screen goes (Back, a swipe down) without logging, the photo and draft go too.
-  const leave = useEffectEvent(() => {
-    if (logged.current) return;
-    deletePhoto(photo);
-    draft.clear();
+  // Leaving always asks first, since the photo would go; once the screen really goes without
+  // logging, the photo and the foods added go too.
+  const { allowLeave } = useLeaveGuard(true, {
+    onLeave: () => {
+      if (logged.current) return;
+      deletePhoto(photo);
+      draft.clear();
+    },
+    title: 'Discard this meal?',
+    message: "The photo and the foods you added won't be kept.",
   });
-  useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
 
   const totals = entryTotals({
     ...when,
@@ -90,6 +94,7 @@ export default function PhotoMealScreen() {
       }
       logged.current = true;
       draft.clear();
+      allowLeave();
       router.dismissTo('/food');
     });
 

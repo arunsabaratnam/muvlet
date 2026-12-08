@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import { useMealDraft } from '../photos/meal-draft';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { deletePhoto, photoSource } from '../photos/photos';
 import { food as foodStyles, plateColors, TEXT_GROWTH } from '../styles';
+import { useLeaveGuard } from '../leave-guard';
 import { useBusy } from '../use-busy';
 
 import {
@@ -81,7 +82,6 @@ export default function MealEditorScreen() {
 
 function MealEditor({ saved }: { saved: SavedMeal | null }) {
   const { day } = useLocalSearchParams<Params>();
-  const navigation = useNavigation();
   const db = useDb();
   const log = useFoodLog();
   const draft = useMealDraft();
@@ -108,11 +108,21 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
   useEffect(() => start(), []);
 
   const isNew = (p: string | null) => !!p && p !== savedPhoto.current;
-  const leave = useEffectEvent(() => {
-    if (!done.current && !saving.current && isNew(photo)) deletePhoto(photo);
-    draft.clear();
+  // Leaving asks first once anything differs from the saved meal (or anything's been entered for
+  // a new one); once the screen really goes, a photo nobody kept is deleted.
+  const ingredients = draft.items.map(({ id: _id, entryId: _entryId, ...item }) => item);
+  const changed =
+    name !== (saved?.name ?? '') ||
+    makes !== (saved?.makes ?? 1) ||
+    photo !== (saved?.photoUri ?? null) ||
+    JSON.stringify(ingredients) !== JSON.stringify(saved?.items ?? []);
+  const { allowLeave } = useLeaveGuard(changed, {
+    onLeave: () => {
+      if (!done.current && !saving.current && isNew(photo)) deletePhoto(photo);
+      draft.clear();
+    },
+    ...(saved ? {} : { title: 'Discard this meal?', message: "What you've added won't be kept." }),
   });
-  useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
 
   const canSave = !busy && name.trim() !== '' && draft.items.length > 0;
 
@@ -139,6 +149,7 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
       }
       done.current = true;
       draft.clear();
+      allowLeave();
       if (saved) router.back();
       else router.dismissTo('/food');
     });
@@ -159,6 +170,7 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
             }
             done.current = true;
             draft.clear();
+            allowLeave();
             router.dismissTo('/food');
           }),
       },

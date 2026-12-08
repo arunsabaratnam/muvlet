@@ -10,6 +10,7 @@ import { DEFAULT_ANSWERS, type Goal } from '@/features/onboarding/answers';
 import { withCommas } from '@/features/onboarding/plan';
 
 import { BackButton } from '../add/back-button';
+import { useLeaveGuard } from '../leave-guard';
 import { NumberSheet } from '../number-sheet';
 import {
   AVOIDS,
@@ -94,6 +95,18 @@ export default function GoalScreen() {
   const [editing, setEditing] = useState<Nutrient | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Leaving asks first once anything differs from what's saved (a chip off and on again doesn't).
+  const sorted = (list: string[]) => [...list].sort().join();
+  const sameTargets = (a: object, b: object) =>
+    JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  const changed =
+    goal !== (answers?.goal ?? null) ||
+    showFirst !== overrides.showFirst ||
+    !sameTargets(targets, overrides.targets ?? {}) ||
+    sorted(diet) !== sorted(prefs.diet) ||
+    sorted(avoid) !== sorted(prefs.avoid);
+  const { allowLeave } = useLeaveGuard(changed);
+
   // What Food would show with these changes: worked out the same way Food works it out.
   const preview = deriveSettings({ ...(answers ?? DEFAULT_ANSWERS), goal }, { showFirst, targets });
   const typed = Object.keys(targets).length > 0;
@@ -108,6 +121,7 @@ export default function GoalScreen() {
         overrides: { ...(showFirst ? { showFirst } : {}), ...(typed ? { targets } : {}) },
         prefs: { diet, avoid },
       });
+      allowLeave();
       router.back();
     } catch {
       Alert.alert("Couldn't save that", 'Check your phone has space, then try again.');

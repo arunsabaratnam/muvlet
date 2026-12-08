@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -22,6 +22,7 @@ import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { deletePhoto } from '../photos/photos';
 import { useShowCalories } from '../settings-store';
 import { food as foodStyles, TEXT_GROWTH } from '../styles';
+import { useLeaveGuard } from '../leave-guard';
 import { useBusy } from '../use-busy';
 import { Checkbox } from '../checkbox';
 
@@ -78,7 +79,6 @@ export default function LabelScreen() {
 
 function LabelForm({ saved }: { saved: CustomFood | null }) {
   const params = useLocalSearchParams<Params>();
-  const navigation = useNavigation();
   const db = useDb();
   const log = useFoodLog();
   const showCalories = useShowCalories();
@@ -107,10 +107,20 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
 
   // A photo taken here, not one a saved food already has, goes if nothing is added.
   const isNew = (p: string | null) => !!p && p !== savedPhoto.current;
-  const leave = useEffectEvent(() => {
-    if (!logged.current && !saving.current && isNew(photo)) deletePhoto(photo);
+  // Leaving asks first when it would throw away a photo taken here or anything typed; once the
+  // screen really goes, a photo nobody kept is deleted.
+  const entered = { name, serving, grams, calories, protein, carbs, fat, servings, when };
+  const [startedWith] = useState(entered);
+  const fromScan = !!params.photo && !saved;
+  const changed = photo !== (saved?.photoUri ?? null) || JSON.stringify(entered) !== JSON.stringify(startedWith);
+  const { allowLeave } = useLeaveGuard(changed, {
+    onLeave: () => {
+      if (!logged.current && !saving.current && isNew(photo)) deletePhoto(photo);
+    },
+    ...(fromScan
+      ? { title: 'Discard this label?', message: "The photo and what you've typed won't be kept." }
+      : {}),
   });
-  useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
 
   const numbers = {
     grams: within(parseNumber(grams), MAX_SERVING_GRAMS),
@@ -163,6 +173,7 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
         saving.current = false;
       }
       logged.current = true;
+      allowLeave();
       router.dismissTo('/food');
     });
 
