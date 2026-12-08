@@ -1,0 +1,117 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+
+import { today } from '../log/dates';
+import { getDay, getEntry } from '../log/repo';
+import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
+
+import LoggedMealScreen from './logged-meal-screen';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: jest.fn(),
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+const chicken = {
+  ...quickItem('Grilled chicken', 210, 36),
+  grams: 130,
+  per100g: { calories: 161.5, protein: 27.7, carbs: 0, fat: 5.4 },
+};
+const bowl = mealOn('Chicken rice bowl', [chicken, quickItem('White rice', 260, 5)], {
+  day: today(),
+});
+
+/** Opens the screen on a database holding the bowl, with the route pointing at it. */
+async function openBowl() {
+  const db = await foodDb({ seed: [bowl] });
+  const [entry] = await getDay(db, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  return { db, id: entry.id };
+}
+
+beforeEach(() => {
+  jest.mocked(router.back).mockClear();
+});
+
+test('the meal shows its name, items and totals', async () => {
+  await openBowl();
+  expect(await screen.findByDisplayValue('Chicken rice bowl')).toBeOnTheScreen();
+  expect(screen.getByText('Grilled chicken')).toBeOnTheScreen();
+  expect(screen.getByText('White rice')).toBeOnTheScreen();
+  expect(screen.getByText('470 kcal')).toBeOnTheScreen();
+});
+
+test('half a portion halves the totals, and saving keeps it', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Half'));
+  expect(screen.getByText('235 kcal')).toBeOnTheScreen();
+  expect((await getEntry(db, id))?.portion).toBe(1);
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect((await getEntry(db, id))?.portion).toBe(0.5);
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('changing the grams works the item out again', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.changeText(screen.getByLabelText('Grams'), '200');
+  await fireEvent.press(screen.getByText('Done'));
+  // 161.5 kcal per 100 g × 200 g = 323 kcal; with the rice, 583.
+  expect(await screen.findByText('583 kcal')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Save changes'));
+  const saved = await getEntry(db, id);
+  expect(saved?.items[0].grams).toBe(200);
+  expect(saved?.items[0].nutrients.calories).toBe(323);
+});
+
+test('going back without saving keeps the meal as it was', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Half'));
+  await fireEvent.press(screen.getByLabelText('Back'));
+  expect(router.back).toHaveBeenCalled();
+  expect((await getEntry(db, id))?.portion).toBe(1);
+});
+
+test('Log again adds a copy for now', async () => {
+  const { db } = await openBowl();
+  await fireEvent.press(await screen.findByText('Log again'));
+  expect(await getDay(db, today())).toHaveLength(2);
+});
+
+test('a blank name keeps the old one', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.changeText(await screen.findByLabelText('Meal name'), '   ');
+  await fireEvent.press(screen.getByLabelText('Half'));
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect((await getEntry(db, id))?.name).toBe('Chicken rice bowl');
+});
+
+test("if the meal can't be read, it says so and there's a way back", async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'anything' });
+  await renderFood(<LoggedMealScreen />, { db: failing(await foodDb(), 'reads') });
+  expect(await screen.findByText("Couldn't load this meal")).toBeOnTheScreen();
+  expect(screen.getByLabelText('Back')).toBeOnTheScreen();
+});
+
+test('the When pill is a full-size touch target', async () => {
+  await openBowl();
+  const pill = await screen.findByRole('button', { name: /Today · Lunch/ });
+  expect(pill).toHaveStyle({ minHeight: 44 });
+});
+
+test('the logged meal grows with the text size, but only so far', async () => {
+  await openBowl();
+  await screen.findByText('In this meal');
+  expect(uncappedText(['Log again', 'Save changes'])).toEqual([]);
+});

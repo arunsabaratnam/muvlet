@@ -1,0 +1,102 @@
+import { render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+
+import { DEFAULT_ANSWERS, type Answers } from '@/features/onboarding/answers';
+import { saveAnswers } from '@/features/onboarding/saved-answers';
+import { DbContext } from '@/lib/db/context';
+import { setJson } from '@/lib/db/kv';
+import { migrate } from '@/lib/db/migrate';
+import { serialized } from '@/lib/db/serial';
+import { createTestDb } from '@/lib/db/test-db';
+import type { Db } from '@/lib/db/types';
+
+import { addEntry } from './log/repo';
+import { FoodLogProvider } from './log/store';
+import type { NewEntry, NewItem } from './log/types';
+import { OVERRIDES_KEY, type Overrides } from './settings';
+import { NutritionSettingsProvider } from './settings-store';
+import { TEXT_GROWTH } from './styles';
+
+type FoodSetup = {
+  /** Onboarding answers to start with, over the defaults; null for none saved. */
+  answers?: Partial<Answers> | null;
+  overrides?: Overrides;
+  seed?: NewEntry[];
+};
+
+/** A fresh test database, set up as given, ready to hand to `wrapFood`. */
+export async function foodDb({ answers = { goal: 'Get stronger' }, overrides, seed = [] }: FoodSetup = {}) {
+  const db = await createTestDb();
+  await migrate(db);
+  if (answers) await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, ...answers });
+  if (overrides) await setJson(db, OVERRIDES_KEY, overrides);
+  for (const entry of seed) await addEntry(db, entry);
+  return db;
+}
+
+/** Renders `ui` with Food's database (a fresh one, or `db`), settings and log around it. */
+export async function renderFood(ui: ReactElement, { db: given, ...setup }: FoodSetup & { db?: Db } = {}) {
+  const db = given ?? (await foodDb(setup));
+  await render(
+    // Transactions one at a time, as the app's DbProvider does.
+    <DbContext value={serialized(db)}>
+      <NutritionSettingsProvider>
+        <FoodLogProvider>{ui}</FoodLogProvider>
+      </NutritionSettingsProvider>
+    </DbContext>,
+  );
+  return { db };
+}
+
+/** A food with just calories and protein, as Quick add makes. */
+export function quickItem(name: string, calories: number, protein = 0): NewItem {
+  return {
+    foodId: null,
+    name,
+    grams: null,
+    amountLabel: null,
+    per100g: null,
+    nutrients: { calories, protein, carbs: 0, fat: 0 },
+    fruitVegGrams: 0,
+    extra: false,
+  };
+}
+
+/** A logged meal on 7 December 2026 with the given items. */
+export function mealOn(name: string, items: NewItem[], changes: Partial<NewEntry> = {}): NewEntry {
+  return {
+    day: '2026-12-07',
+    slot: 'lunch',
+    time: '12:40',
+    name,
+    photoUri: null,
+    savedMealId: null,
+    servings: null,
+    portion: 1,
+    items,
+    ...changes,
+  };
+}
+
+/** The same database, with reads or writes failing, for showing what people see when that happens. */
+export function failing(db: Db, what: 'reads' | 'writes'): Db {
+  const broken = () => Promise.reject(new Error('disk I/O error'));
+  return {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: what === 'writes' ? broken : (sql, ...params) => db.runAsync(sql, ...params),
+    getAllAsync: what === 'reads' ? broken : (sql, ...params) => db.getAllAsync(sql, ...params),
+    getFirstAsync: what === 'reads' ? broken : (sql, ...params) => db.getFirstAsync(sql, ...params),
+    withTransactionAsync: what === 'writes' ? broken : (task) => db.withTransactionAsync(task),
+  };
+}
+
+/** Food's own text on screen that can grow without limit with the phone's text size. */
+export function uncappedText(ignore: string[] = []) {
+  type Node = string | { children: Node[] };
+  const textOf = (node: Node): string =>
+    typeof node === 'string' ? node : node.children.map(textOf).join('');
+  return screen.container
+    .queryAll((node) => node.type === 'Text' && node.props.maxFontSizeMultiplier !== TEXT_GROWTH)
+    .map(textOf)
+    .filter((text) => text && !ignore.includes(text));
+}

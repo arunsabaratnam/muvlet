@@ -1,0 +1,82 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import { addDays, dayLabel, today } from '../log/dates';
+import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
+
+import FoodHome from './food-home';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+}));
+
+const now = today();
+
+const oats = mealOn('Oats', [quickItem('Oats', 390, 24)], {
+  day: now,
+  slot: 'breakfast',
+  time: '08:10',
+});
+
+test('an empty day says there are no meals yet', async () => {
+  await renderFood(<FoodHome />);
+  expect(await screen.findByText('No meals yet today')).toBeOnTheScreen();
+  expect(screen.getByText(dayLabel(now, now))).toBeOnTheScreen();
+});
+
+test('logged meals show with their meal and time', async () => {
+  await renderFood(<FoodHome />, { seed: [oats] });
+  expect(await screen.findByText('Oats')).toBeOnTheScreen();
+  expect(screen.getByText('Breakfast · 8:10')).toBeOnTheScreen();
+  expect(screen.getByText('390 kcal')).toBeOnTheScreen();
+  expect(screen.getByText('24 g protein')).toBeOnTheScreen();
+});
+
+test('the left arrow goes back a day, and next is off on today', async () => {
+  const yesterday = addDays(now, -1);
+  await renderFood(<FoodHome />, {
+    seed: [mealOn('Leftover chili', [quickItem('Chili', 470, 42)], { day: yesterday })],
+  });
+  expect(await screen.findByText('No meals yet today')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Next day')).toBeDisabled();
+  await fireEvent.press(screen.getByLabelText('Previous day'));
+  expect(await screen.findByText('Leftover chili')).toBeOnTheScreen();
+  expect(screen.getByText(dayLabel(yesterday, now))).toBeOnTheScreen();
+  expect(screen.getByLabelText('Next day')).toBeEnabled();
+});
+
+test('Just meals hides calories in the list', async () => {
+  await renderFood(<FoodHome />, { seed: [oats], overrides: { showFirst: 'meals' } });
+  expect(await screen.findByText('Oats')).toBeOnTheScreen();
+  expect(screen.queryByText('390 kcal')).toBeNull();
+});
+
+test('Search logs to the day being looked at', async () => {
+  await renderFood(<FoodHome />);
+  await fireEvent.press(await screen.findByLabelText('Previous day'));
+  await fireEvent.press(screen.getByText('Search'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/log/search',
+    params: { day: addDays(now, -1) },
+  });
+});
+
+test("if the day's meals can't be read, it says so and can try again", async () => {
+  await renderFood(<FoodHome />, { db: failing(await foodDb(), 'reads') });
+  expect(await screen.findByText("Couldn't load your meals")).toBeOnTheScreen();
+  expect(screen.getByText('Try again')).toBeOnTheScreen();
+});
+
+test('big figures grow with the text size, but only so far', async () => {
+  await renderFood(<FoodHome />, { seed: [oats], overrides: { targets: { protein: 140 } } });
+  expect(await screen.findByText('116 g')).toHaveProp('maxFontSizeMultiplier', 1.4);
+});
+
+test('all of Food home grows with the text size, but only so far, in every mode', async () => {
+  // Search is the app-wide button, sized for the whole app.
+  for (const showFirst of ['meals', 'protein', 'calories'] as const) {
+    await renderFood(<FoodHome />, { seed: [oats], overrides: { showFirst, targets: { protein: 140 } } });
+    await screen.findByText('Oats');
+    expect(uncappedText(['Search'])).toEqual([]);
+  }
+});

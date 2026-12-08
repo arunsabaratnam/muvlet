@@ -1,0 +1,59 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+
+import { addDays, today } from '../log/dates';
+import { getDay } from '../log/repo';
+import { foodDb, mealOn, quickItem, renderFood } from '../test-utils';
+
+import LoggedMealScreen from './logged-meal-screen';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: jest.fn(),
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+const now = today();
+const soup = mealOn('Lentil soup', [quickItem('Soup', 430, 22)], {
+  day: now,
+  slot: 'lunch',
+  time: '12:30',
+});
+
+async function openSoup() {
+  const db = await foodDb({ seed: [soup] });
+  const [entry] = await getDay(db, now);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  return db;
+}
+
+test('moving a meal to yesterday, as dinner, takes it off today', async () => {
+  const db = await openSoup();
+  await fireEvent.press(await screen.findByText('Today · Lunch · 12:30'));
+  await fireEvent.press(screen.getByLabelText('Yesterday'));
+  await fireEvent.press(screen.getByLabelText('Dinner'));
+  await fireEvent.press(screen.getByLabelText('30 minutes later'));
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByText('Yesterday · Dinner · 1:00')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect(await getDay(db, now)).toHaveLength(0);
+  const [moved] = await getDay(db, addDays(now, -1));
+  expect(moved).toMatchObject({ name: 'Lentil soup', slot: 'dinner', time: '13:00' });
+});
+
+test('Delete removes the meal and goes back', async () => {
+  const db = await openSoup();
+  await fireEvent.press(await screen.findByText('Delete meal'));
+  expect(await getDay(db, now)).toHaveLength(0);
+  expect(router.back).toHaveBeenCalled();
+});
