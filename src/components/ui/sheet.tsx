@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -40,8 +40,15 @@ export function Sheet({ visible, ...sheet }: SheetProps & { visible: boolean }) 
       navigationBarTranslucent
       onRequestClose={sheet.onClose}>
       {/* Gestures inside a Modal need their own root on Android. */}
-      <GestureHandlerRootView style={styles.screen} pointerEvents={visible ? 'auto' : 'none'}>
-        <SheetBody {...sheet} closing={!visible} onGone={() => setShown(false)} />
+      <GestureHandlerRootView style={styles.fill} pointerEvents={visible ? 'auto' : 'none'}>
+        {/* At the root of the Modal, so it measures the whole screen and lifts the sheet clear
+            of the keyboard when a field inside is typed in. */}
+        <KeyboardAvoidingView
+          testID="sheet-keyboard"
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.screen}>
+          <SheetBody {...sheet} closing={!visible} onGone={() => setShown(false)} />
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );

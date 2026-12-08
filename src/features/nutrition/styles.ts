@@ -6,6 +6,9 @@ import { colors, fonts } from '@/constants/theme';
 /** How far text may grow with the phone's text size, so big figures still fit. */
 export const TEXT_GROWTH = 1.4;
 
+/** The drawn plate behind foods: its warm backdrop, rim and the food on it. */
+export const plateColors = { backdrop: '#F4EFE6', rim: '#E3DACB', plate: '#FFFFFF', food: '#EEE7DA' };
+
 export const nutrientColors = {
   calories: colors.primary,
   protein: '#FF9254',

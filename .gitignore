@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# USDA downloads for scripts/build-foods.ts
+scripts/foods/.cache/

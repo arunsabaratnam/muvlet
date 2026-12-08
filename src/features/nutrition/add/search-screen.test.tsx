@@ -2,8 +2,8 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { addDays, today } from '../log/dates';
-import { getDay } from '../log/repo';
-import { mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
+import { getDay, getEntry } from '../log/repo';
+import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import SearchScreen from './search-screen';
 
@@ -17,6 +17,12 @@ const seed = [
   mealOn('Oats & berries', [quickItem('Oats', 320, 14)], { day: yesterday, slot: 'breakfast' }),
   mealOn('Lentil soup', [quickItem('Soup', 430, 22)], { day: yesterday }),
 ];
+
+beforeEach(() => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
+  jest.mocked(router.push).mockClear();
+  jest.mocked(router.back).mockClear();
+});
 
 test('recent meals re-log to today with one tap', async () => {
   const { db } = await renderFood(<SearchScreen />, { seed });
@@ -57,4 +63,79 @@ test('Search grows with the text size, but only so far', async () => {
   await renderFood(<SearchScreen />, { seed });
   await screen.findByText('Lentil soup');
   expect(uncappedText()).toEqual([]);
+});
+
+const type = async (text: string) =>
+  fireEvent.changeText(await screen.findByLabelText('Search foods'), text);
+
+test('typing shows foods with their usual amount and calories', async () => {
+  await renderFood(<SearchScreen />);
+  await type('banana');
+  expect(await screen.findByText('1 banana · 122 kcal')).toBeOnTheScreen();
+  expect(screen.getByText('Banana')).toBeOnTheScreen();
+});
+
+test('Just meals shows protein, not calories', async () => {
+  await renderFood(<SearchScreen />, { overrides: { showFirst: 'meals' } });
+  await type('banana');
+  expect(await screen.findByText('1 banana · 1 g protein')).toBeOnTheScreen();
+  expect(screen.queryByText(/kcal/)).toBeNull();
+});
+
+test('+ on a food logs its usual amount on the day being looked at', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ day: yesterday });
+  const { db } = await renderFood(<SearchScreen />);
+  await type('banana');
+  await fireEvent.press(await screen.findByLabelText('Add Banana'));
+  const [entry] = await getDay(db, yesterday);
+  expect(entry.name).toBe('Banana');
+  expect(entry.items[0]).toMatchObject({ foodId: '1004', grams: 126, amountLabel: '1 banana', fruitVegGrams: 126 });
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('no match offers Quick add with the words typed', async () => {
+  await renderFood(<SearchScreen />);
+  await type('pad thai');
+  expect(await screen.findByText('No match for “pad thai”')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Quick add “pad thai”'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/quick-add', params: { name: 'pad thai' } });
+});
+
+test('tapping a food opens its page', async () => {
+  await renderFood(<SearchScreen />);
+  await type('banana');
+  await fireEvent.press(await screen.findByText('Banana'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/food/[id]', params: { id: '1004' } });
+});
+
+test('adding to a meal: + puts the food in that meal, with no Recent or Quick add', async () => {
+  const db = await foodDb({ seed: [mealOn('Lunch bowl', [quickItem('Bowl', 500, 30)], { day: today() })] });
+  const [meal] = await getDay(db, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ addTo: meal.id });
+  await renderFood(<SearchScreen />, { db });
+  await screen.findByLabelText('Search foods');
+  expect(screen.queryByText('Quick add calories')).toBeNull();
+  expect(screen.queryByText('Recent')).toBeNull();
+  await type('banana');
+  await fireEvent.press(await screen.findByLabelText('Add Banana'));
+  expect((await getEntry(db, meal.id))?.items.map((i) => i.name)).toEqual(['Bowl', 'Banana']);
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('without the food database, Recent and Quick add still work', async () => {
+  await renderFood(<SearchScreen />, { seed, foods: 'unavailable' });
+  await type('soup');
+  expect(screen.getByText('Lentil soup')).toBeOnTheScreen();
+  expect(screen.getByText('Quick add calories')).toBeOnTheScreen();
+  expect(screen.getByText("Food search isn't available right now")).toBeOnTheScreen();
+});
+
+test('a recent meal of one database food opens its page at the amount logged', async () => {
+  const banana = { ...quickItem('Banana', 61, 0.4), foodId: '1004', grams: 63, amountLabel: '½ banana' };
+  await renderFood(<SearchScreen />, { seed: [mealOn('Banana', [banana], { day: yesterday })] });
+  await fireEvent.press(await screen.findByText('Banana'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/log/food/[id]',
+    params: { id: '1004', grams: '63' },
+  });
 });

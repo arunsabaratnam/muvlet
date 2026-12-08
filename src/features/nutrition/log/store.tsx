@@ -3,8 +3,8 @@ import { AccessibilityInfo } from 'react-native';
 
 import { useDb } from '@/lib/db/context';
 
-import { addEntry, dayCalories, getDay, getEntry, restore, saveEntry, softDelete } from './repo';
-import type { LogEntry, NewEntry } from './types';
+import { addEntry, addItem, dayCalories, getDay, getEntry, restore, saveEntry, softDelete } from './repo';
+import type { LogEntry, NewEntry, NewItem } from './types';
 
 /** How long "Undo" stays after a delete; longer with a screen reader, to reach the button. */
 export const UNDO_MS = 5000;
@@ -17,6 +17,8 @@ type FoodLog = {
   version: number;
   add: (entry: NewEntry) => Promise<LogEntry>;
   save: (entry: LogEntry) => Promise<void>;
+  /** Adds a food to the end of a logged meal. */
+  addItem: (entryId: string, item: NewItem) => Promise<void>;
   /** Hides a meal and offers Undo for a few seconds. */
   remove: (id: string, name: string) => Promise<void>;
   undo: () => Promise<void>;
@@ -50,6 +52,10 @@ export function FoodLogProvider({ children }: { children: ReactNode }) {
     },
     save: async (entry) => {
       await saveEntry(db, entry);
+      bump();
+    },
+    addItem: async (entryId, item) => {
+      await addItem(db, entryId, item);
       bump();
     },
     remove: async (id, name) => {
