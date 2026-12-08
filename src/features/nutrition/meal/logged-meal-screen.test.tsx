@@ -182,6 +182,16 @@ test('the When pill is a full-size touch target', async () => {
   expect(pill).toHaveStyle({ minHeight: 44 });
 });
 
+test('the When pill gives the time with AM or PM', async () => {
+  await openBowl();
+  expect(await screen.findByRole('button', { name: 'Today · Lunch · 12:40 PM' })).toBeOnTheScreen();
+});
+
+test('the name says it can be renamed', async () => {
+  await openBowl();
+  expect(await screen.findByLabelText('Meal name')).toHaveProp('accessibilityHint', 'Rename this meal');
+});
+
 test('the logged meal grows with the text size, but only so far', async () => {
   await openBowl();
   await screen.findByText('In this meal');

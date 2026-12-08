@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
@@ -24,7 +25,7 @@ import { Toast } from '../home/undo-toast';
 import { PortionTiles } from '../foods/portion-tiles';
 import { scaleLabel } from '../foods/portions';
 import { copyToNow } from '../log/copy';
-import { clockLabel, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
+import { clockWithHalf, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
 import { UNDO_MS, UNDO_SCREEN_READER_MS, useEntry, useFoodLog } from '../log/store';
 import { entryTotals } from '../log/totals';
 import type { LogEntry, LogItem } from '../log/types';
@@ -50,11 +51,27 @@ const SAVED_MS = 1500;
 /** The latest change, and the stored meal it was made over. */
 type Pending = { entry: LogEntry; over: LogEntry };
 
-/** "Today · Lunch · 12:40". */
+/** A small pencil: the name beside it can be changed. */
+function PencilIcon() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24">
+      <Path
+        d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"
+        fill="none"
+        stroke={colors.textMuted}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** "Today · Lunch · 12:40 PM". */
 export function whenLabel(entry: Pick<LogEntry, 'day' | 'slot' | 'time'>, today: string) {
   const day = dayLabel(entry.day, today).split(',')[0];
   const shortDay = day === 'Today' || day === 'Yesterday' ? day : dayLabel(entry.day, today);
-  return `${shortDay} · ${SLOT_LABELS[entry.slot]} · ${clockLabel(entry.time)}`;
+  return `${shortDay} · ${SLOT_LABELS[entry.slot]} · ${clockWithHalf(entry.time)}`;
 }
 
 /**
@@ -82,6 +99,7 @@ export default function LoggedMealScreen() {
   useEffect(() => () => clearTimeout(undoTimer.current), []);
   // The name as it's being typed; null when it isn't.
   const [typedName, setTypedName] = useState<string | null>(null);
+  const nameField = useRef<TextInput>(null);
   const [choosingWhen, setChoosingWhen] = useState(false);
   const [choosingServings, setChoosingServings] = useState(false);
   const [savedToMeals, setSavedToMeals] = useState(false);
@@ -258,21 +276,43 @@ export default function LoggedMealScreen() {
           ) : null}
 
           <View style={styles.titleBlock}>
-            <TextInput
-              maxFontSizeMultiplier={TEXT_GROWTH}
-              accessibilityLabel="Meal name"
-              value={typedName ?? entry.name}
-              onChangeText={setTypedName}
-              onEndEditing={commitName}
-              returnKeyType="done"
-              style={styles.name}
-            />
+            <View style={styles.nameRow}>
+              <TextInput
+                ref={nameField}
+                maxFontSizeMultiplier={TEXT_GROWTH}
+                accessibilityLabel="Meal name"
+                accessibilityHint="Rename this meal"
+                value={typedName ?? entry.name}
+                onChangeText={setTypedName}
+                onEndEditing={commitName}
+                returnKeyType="done"
+                style={styles.name}
+              />
+              {/* Says the name can be changed; a tap starts typing. VoiceOver has the hint instead. */}
+              <Pressable
+                accessible={false}
+                hitSlop={10}
+                onPress={() => nameField.current?.focus()}
+                style={styles.pencil}>
+                <PencilIcon />
+              </Pressable>
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityHint="Change the day, meal or time"
               onPress={() => setChoosingWhen(true)}
               style={styles.pill}>
               <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.pillText}>{whenLabel(entry, today)}</Text>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path
+                  d="M9 6l6 6-6 6"
+                  fill="none"
+                  stroke={colors.textMuted}
+                  strokeWidth={2.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
             </Pressable>
           </View>
 
@@ -391,16 +431,28 @@ const styles = StyleSheet.create({
   titleBlock: {
     gap: 10,
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   name: {
+    flexShrink: 1,
     padding: 0,
     fontFamily: fonts.headingHeavy,
     fontSize: 28,
     lineHeight: 34,
     color: colors.text,
   },
+  pencil: {
+    padding: 4,
+  },
   pill: {
     alignSelf: 'flex-start',
     minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     justifyContent: 'center',
     paddingHorizontal: 14,
     borderRadius: 999,

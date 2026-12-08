@@ -50,12 +50,12 @@ async function openSoup() {
 
 test('moving a meal to yesterday, as dinner, takes it off today', async () => {
   const db = await openSoup();
-  await fireEvent.press(await screen.findByText('Today · Lunch · 12:30'));
+  await fireEvent.press(await screen.findByText('Today · Lunch · 12:30 PM'));
   await fireEvent.press(screen.getByLabelText('Yesterday'));
   await fireEvent.press(screen.getByLabelText('Dinner'));
   await fireEvent.press(screen.getByLabelText('30 minutes later'));
   await fireEvent.press(screen.getByText('Done'));
-  expect(screen.getByText('Yesterday · Dinner · 1:00')).toBeOnTheScreen();
+  expect(screen.getByText('Yesterday · Dinner · 1:00 PM')).toBeOnTheScreen();
   // Done saves it: no second Save.
   await waitFor(async () => expect(await getDay(db, now)).toHaveLength(0));
   const [moved] = await getDay(db, addDays(now, -1));
