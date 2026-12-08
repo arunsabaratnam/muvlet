@@ -29,6 +29,7 @@
           "backgroundColor": "#E4ECFF"
         }
       ],
+      "expo-sqlite",
       [
         "expo-build-properties",
         {

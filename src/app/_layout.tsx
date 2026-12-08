@@ -15,9 +15,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
 import { CoachFiles, useLoadCoachFiles } from '@/features/welcome/coach';
+import { DbProvider } from '@/lib/db/provider';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Lifts the splash screen once everything above it has loaded. */
+function HideSplash() {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+  return null;
+}
 
 export default function RootLayout() {
   // Coaches load alongside the fonts, so they're ready by the time the first screen opens.
@@ -33,27 +43,27 @@ export default function RootLayout() {
     Figtree_800ExtraBold,
   });
 
-  useEffect(() => {
-    if (loaded || error) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded, error]);
-
   if (!loaded && !error) {
     return null;
   }
 
   return (
     <CoachFiles value={coachFiles}>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-        {/* A badge's moment covers everything, tab bar included. */}
-        <Stack.Screen
-          name="badge/[id]"
-          options={{ presentation: 'fullScreenModal', animation: 'fade' }}
-        />
-      </Stack>
+      <DbProvider>
+        {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
+        <NutritionSettingsProvider>
+          <HideSplash />
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            {/* A badge's moment covers everything, tab bar included. */}
+            <Stack.Screen
+              name="badge/[id]"
+              options={{ presentation: 'fullScreenModal', animation: 'fade' }}
+            />
+          </Stack>
+        </NutritionSettingsProvider>
+      </DbProvider>
     </CoachFiles>
   );
 }

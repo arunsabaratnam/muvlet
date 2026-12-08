@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { useOptionalNutritionSettings } from '@/features/nutrition/settings-store';
 import { Coach, type CoachHandle, type CoachName } from '@/features/welcome/coach';
 
 import { AnswersProvider, useAnswers } from './answers';
@@ -46,8 +47,10 @@ export function usePlayCoach() {
 }
 
 export default function OnboardingLayout() {
+  // Saved as people answer, so Food knows their goal and details after onboarding.
+  const settings = useOptionalNutritionSettings();
   return (
-    <AnswersProvider>
+    <AnswersProvider initial={settings?.answers} onSave={settings?.saveAnswers}>
       <Frame>
         <Stack
           screenOptions={{
