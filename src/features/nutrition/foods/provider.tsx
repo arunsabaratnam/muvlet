@@ -7,9 +7,9 @@ import type { Db } from '@/lib/db/types';
 import { FoodsContext } from './context';
 
 /** The data version inside the bundled database (`meta.version`), written by build-foods.ts. */
-export const FOODS_VERSION = 'fdc-2024';
+export const FOODS_VERSION = 'fdc-2024-2';
 const FOODS_DB = `foods-${FOODS_VERSION}.db`;
-const FOODS_ASSET = require('../../../../assets/foods/foods-fdc-2024.db');
+const FOODS_ASSET = require('../../../../assets/foods/foods-fdc-2024-2.db');
 
 /**
  * Copies the database out of the app (afresh with `fresh`), opens it read-only, and checks it

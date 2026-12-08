@@ -135,7 +135,7 @@ describe('leavesLine', () => {
 });
 
 test('every usual amount in the real food database scales without mangling its words', () => {
-  const sqlite = new DatabaseSync('assets/foods/foods-fdc-2024.db', { readOnly: true });
+  const sqlite = new DatabaseSync('assets/foods/foods-fdc-2024-2.db', { readOnly: true });
   const labels = sqlite
     .prepare('SELECT p.label FROM food f JOIN portion p ON p.food_id = f.id AND p.position = f.default_portion')
     .all()

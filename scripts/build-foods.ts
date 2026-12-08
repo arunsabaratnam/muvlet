@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Builds assets/foods/foods-fdc-2024.db, the food database the app searches, from USDA
+ * Builds assets/foods/foods-fdc-2024-2.db, the food database the app searches, from USDA
  * FoodData Central (public domain, CC0 1.0). Run with `npm run foods:build`.
  */
 import { execFileSync } from 'node:child_process';
@@ -15,7 +15,7 @@ import { parseCsv } from './foods/csv.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const CACHE = join(import.meta.dirname, 'foods', '.cache');
-const OUT = join(ROOT, 'assets', 'foods', 'foods-fdc-2024.db');
+const OUT = join(ROOT, 'assets', 'foods', 'foods-fdc-2024-2.db');
 const MAX_BYTES = 10 * 1024 * 1024;
 
 const DATASETS = {
@@ -74,7 +74,8 @@ async function main() {
   rmSync(OUT, { force: true });
   const sqlite = new DatabaseSync(OUT);
   writeFoodsDb(sqlite, foods, {
-    version: 'fdc-2024',
+    // Bump with every change to what's built, so phones replace their copy.
+    version: 'fdc-2024-2',
     sources: `${DATASETS.fndds.file}, ${DATASETS.sr.file}`,
     license: 'USDA FoodData Central, public domain (CC0 1.0)',
   });
