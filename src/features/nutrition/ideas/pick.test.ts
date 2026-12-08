@@ -48,6 +48,11 @@ test('the next meal: 8:00 breakfast, 12:00 lunch, 15:30 dinner, 22:00 snack', ()
   ]);
 });
 
+test('after midnight, ideas are for a snack until 5', () => {
+  const at = (h: number, m = 0) => ideaSlot(new Date(2026, 11, 8, h, m));
+  expect([at(0, 30), at(4, 59), at(5)]).toEqual<Slot[]>(['snack', 'snack', 'breakfast']);
+});
+
 test('Vegetarian lets in vegan dishes but not fish; Pescatarian lets in fish; Vegan only vegan; Halal drops not-halal', () => {
   const kinds = { meat: recipe('Chili'), fish: recipe('Salmon', { kind: 'fish' }), veg: recipe('Omelette', { kind: 'vegetarian' }), vegan: recipe('Dal', { kind: 'vegan' }) };
   const allowed = (diet: Prefs['diet']) =>

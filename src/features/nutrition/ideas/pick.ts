@@ -1,5 +1,6 @@
 import { withCommas } from '@/features/onboarding/plan';
 
+import { LATE_NIGHT_ENDS } from '../log/dates';
 import type { Nutrients, Slot } from '../log/types';
 import type { Diet, Prefs, Settings } from '../settings';
 
@@ -9,6 +10,8 @@ import type { ReadyRecipe } from './recipe';
 /** The meal to suggest for: the next one coming up. At 3:30 pm that's dinner. */
 export function ideaSlot(now: Date): Slot {
   const minutes = now.getHours() * 60 + now.getMinutes();
+  // Food after midnight is a late snack, not breakfast.
+  if (minutes < LATE_NIGHT_ENDS) return 'snack';
   if (minutes < 10 * 60 + 30) return 'breakfast';
   if (minutes < 14 * 60 + 30) return 'lunch';
   if (minutes < 21 * 60) return 'dinner';

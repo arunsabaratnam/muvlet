@@ -25,9 +25,14 @@ export function addDays(day: string, n: number) {
   return dayKey(date);
 }
 
+/** Minutes after midnight when late-night eating stops being a snack: 5 am. */
+export const LATE_NIGHT_ENDS = 5 * 60;
+
 /** The meal a time of day usually is. */
 export function slotFor(date: Date): Slot {
   const minutes = date.getHours() * 60 + date.getMinutes();
+  // Food after midnight is a late snack, not breakfast.
+  if (minutes < LATE_NIGHT_ENDS) return 'snack';
   if (minutes < 10 * 60 + 30) return 'breakfast';
   if (minutes < 14 * 60 + 30) return 'lunch';
   if (minutes < 17 * 60) return 'snack';
