@@ -4,7 +4,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { deviceStorage } from '@/lib/auth/device-storage';
 import { nativeSignIn, type IdToken, type NativeSignIn } from '@/lib/auth/native-sign-in';
 import { authErrorCode, createAuthClient } from '@/lib/auth/supabase-auth';
-import type { AuthClient, AuthResult, AuthUser, CodeType, Provider, Session } from '@/lib/auth/types';
+import type { AuthClient, AuthErrorCode, AuthResult, AuthUser, CodeType, Provider, Session } from '@/lib/auth/types';
 import { appSupabase } from '@/lib/supabase/client';
 
 /** The consent wording's version (spec §13). Raise it when the policy changes materially. */
@@ -19,13 +19,16 @@ export type AuthState =
 
 type ConsentOption = { consent?: boolean };
 
+/** A sign-in's result, saying whether the person still has to give consent (spec §12). */
+export type SignInResult = { ok: true; needsConsent: boolean } | { ok: false; error: AuthErrorCode };
+
 export type Auth = AuthState & {
-  signInWithApple(opts?: ConsentOption): Promise<AuthResult>;
-  signInWithGoogle(opts?: ConsentOption): Promise<AuthResult>;
+  signInWithApple(opts?: ConsentOption): Promise<SignInResult>;
+  signInWithGoogle(opts?: ConsentOption): Promise<SignInResult>;
   signUp(email: string, password: string, name: string | null): Promise<AuthResult>;
   sendCode(email: string, type: CodeType): Promise<AuthResult>;
-  verifyCode(email: string, code: string, type: CodeType, opts?: ConsentOption): Promise<AuthResult>;
-  signIn(email: string, password: string): Promise<AuthResult>;
+  verifyCode(email: string, code: string, type: CodeType, opts?: ConsentOption): Promise<SignInResult>;
+  signIn(email: string, password: string): Promise<SignInResult>;
   setPassword(password: string): Promise<AuthResult>;
   giveConsent(): Promise<AuthResult>;
   signOut(): Promise<void>;
@@ -58,19 +61,20 @@ function appClient(): AuthClient {
 }
 
 const OK: AuthResult = { ok: true };
-const CANCELLED: AuthResult = { ok: false, error: 'cancelled' };
+const CANCELLED: SignInResult = { ok: false, error: 'cancelled' };
 
 /**
  * Signed in, and whether consent is still needed. If the consent version can't be read (offline),
  * the person isn't held at a consent screen they couldn't save; it's checked again later.
  */
 async function signedInState(client: AuthClient, session: Session) {
+  type SignedIn = Extract<AuthState, { status: 'signedIn' }>;
   try {
     const version = await client.consentVersion();
-    const state: AuthState = { status: 'signedIn', user: session.user, needsConsent: (version ?? 0) < CONSENT_VERSION };
+    const state: SignedIn = { status: 'signedIn', user: session.user, needsConsent: (version ?? 0) < CONSENT_VERSION };
     return { state, consentKnown: true };
   } catch {
-    const state: AuthState = { status: 'signedIn', user: session.user, needsConsent: false };
+    const state: SignedIn = { status: 'signedIn', user: session.user, needsConsent: false };
     return { state, consentKnown: false };
   }
 }
@@ -145,7 +149,7 @@ export function AuthProvider({
   }, [client, lastUser]);
 
   /** After a sign-in that worked: record consent first if it was given, then show signed in. */
-  async function afterSignIn(result: AuthResult, opts?: ConsentOption): Promise<AuthResult> {
+  async function afterSignIn(result: AuthResult, opts?: ConsentOption): Promise<SignInResult> {
     if (!result.ok) return result;
     const session = await client.getSession();
     if (!session) return { ok: false, error: 'unknown' };
@@ -155,14 +159,14 @@ export function AuthProvider({
     const read = await signedInState(client, session);
     consentKnown.current = read.consentKnown;
     setState(read.state);
-    return OK;
+    return { ok: true, needsConsent: read.state.needsConsent };
   }
 
   async function withProvider(
     provider: Provider,
     ask: () => Promise<IdToken | 'cancelled' | 'use_web'>,
     opts?: ConsentOption,
-  ): Promise<AuthResult> {
+  ): Promise<SignInResult> {
     let answer: IdToken | 'cancelled' | 'use_web';
     try {
       answer = await ask();

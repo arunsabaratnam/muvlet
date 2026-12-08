@@ -235,7 +235,7 @@ export default function WelcomeScreen() {
         <Button
           title="I already have an account"
           variant="secondary"
-          onPress={() => router.replace('/today')}
+          onPress={() => router.push('/sign-in')}
         />
       </Animated.View>
     </Pressable>

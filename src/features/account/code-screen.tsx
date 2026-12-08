@@ -1,13 +1,11 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
 
 import { coachColors, colors, fonts } from '@/constants/theme';
-import { BackIcon } from '@/features/onboarding/icons';
 import type { CodeType } from '@/lib/auth/types';
 import { useBusy } from '@/lib/use-busy';
 
+import { AuthFrame, authText } from './auth-frame';
 import { useAuth } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 
@@ -48,7 +46,6 @@ export function CodeScreen({
   onVerified(): void;
 }) {
   const auth = useAuth();
-  const insets = useSafeAreaInsets();
   const { busy, run } = useBusy();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -90,25 +87,8 @@ export function CodeScreen({
     : 'Send a new code';
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 28 }]}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        hitSlop={12}
-        onPress={() => router.back()}
-        style={styles.back}>
-        <BackIcon color={colors.textMuted} size={26} />
-      </Pressable>
-      <Text accessibilityRole="header" style={styles.title}>
-        Check your email
-      </Text>
-      <Text style={styles.body}>
-        Enter the 8-digit code we sent to {email}. It works for 15 minutes.
-      </Text>
+    <AuthFrame title="Check your email">
+      <Text style={authText.body}>Enter the 8-digit code we sent to {email}. It works for 15 minutes.</Text>
       <TextInput
         accessibilityLabel="8-digit code"
         value={code}
@@ -123,7 +103,7 @@ export function CodeScreen({
         style={styles.input}
       />
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
+        <Text accessibilityLiveRegion="polite" style={authText.error}>
           {error}
         </Text>
       ) : null}
@@ -136,35 +116,11 @@ export function CodeScreen({
         style={styles.resend}>
         <Text style={[styles.resendLabel, (waiting || busy) && styles.resendWaiting]}>{resendLabel}</Text>
       </Pressable>
-    </ScrollView>
+    </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    gap: 14,
-    paddingHorizontal: 22,
-  },
-  back: {
-    alignSelf: 'flex-start',
-    marginLeft: -6,
-    paddingVertical: 11,
-  },
-  title: {
-    fontFamily: fonts.headingHeavy,
-    fontSize: 30,
-    letterSpacing: -0.6,
-    color: colors.text,
-  },
-  body: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 15.5,
-    color: colors.textMuted,
-  },
   input: {
     marginTop: 6,
     padding: 14,
@@ -177,12 +133,6 @@ const styles = StyleSheet.create({
     letterSpacing: 6,
     textAlign: 'center',
     color: colors.text,
-  },
-  error: {
-    textAlign: 'center',
-    fontFamily: fonts.bodyBold,
-    fontSize: 13.5,
-    color: colors.danger,
   },
   resend: {
     alignSelf: 'center',

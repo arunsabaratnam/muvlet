@@ -1,20 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState, type ReactNode, type Ref } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import { useAuth } from '@/features/account/auth-provider';
 import { ERROR_TEXT } from '@/features/account/errors';
+import { TextField } from '@/features/account/text-field';
 import type { AuthErrorCode } from '@/lib/auth/types';
 import { useBusy } from '@/lib/use-busy';
 
@@ -92,7 +85,7 @@ export function SignUpStep() {
       <Text accessibilityRole="header" style={styles.title}>
         Sign up with email
       </Text>
-      <Field
+      <TextField
         label="What should we call you?"
         value={name}
         onChangeText={setName}
@@ -103,7 +96,7 @@ export function SignUpStep() {
         submitBehavior="submit"
         onSubmitEditing={() => emailInput.current?.focus()}
       />
-      <Field
+      <TextField
         ref={emailInput}
         label="Email"
         value={email}
@@ -118,7 +111,7 @@ export function SignUpStep() {
         submitBehavior="submit"
         onSubmitEditing={() => passwordInput.current?.focus()}
       />
-      <Field
+      <TextField
         ref={passwordInput}
         label="Password"
         value={password}
@@ -194,32 +187,6 @@ export function SignUpStep() {
   );
 }
 
-function Field({
-  label,
-  accessory,
-  ref,
-  ...input
-}: TextInputProps & { label: string; accessory?: ReactNode; ref?: Ref<TextInput> }) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.input, focused && styles.inputFocused]}>
-        <TextInput
-          ref={ref}
-          accessibilityLabel={label}
-          placeholderTextColor={colors.textFaint}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={styles.inputText}
-          {...input}
-        />
-        {accessory}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -238,32 +205,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.headingHeavy,
     fontSize: 30,
     letterSpacing: -0.6,
-    color: colors.text,
-  },
-  field: {
-    gap: 6,
-  },
-  label: {
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  input: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  inputFocused: {
-    borderColor: coachColors.rex.ink,
-  },
-  inputText: {
-    flex: 1,
-    padding: 14,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
     color: colors.text,
   },
   eye: {

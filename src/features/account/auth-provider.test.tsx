@@ -75,7 +75,7 @@ test('a new account with no consent needs it', async () => {
   const { auth } = renderAuth({ native: fakeNativeSignIn({ apple: tokenFor('new@example.com') }) });
   await waitFor(() => expect(shown()).toBe('guest'));
   await act(async () => {
-    expect(await auth().signInWithApple()).toEqual({ ok: true });
+    expect(await auth().signInWithApple()).toEqual({ ok: true, needsConsent: true });
   });
   expect(shown()).toBe('signedIn new@example.com consent:true');
 });
@@ -177,6 +177,7 @@ test('a verified sign-up code signs in, recording consent when asked', async () 
   await act(async () => {
     expect(await auth().verifyCode('new@example.com', fake.codes.get('new@example.com')!, 'signup', { consent: true })).toEqual({
       ok: true,
+      needsConsent: false,
     });
   });
   expect(shown()).toBe('signedIn new@example.com consent:false');

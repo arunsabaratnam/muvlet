@@ -6,10 +6,9 @@ import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import { TextButton } from '@/features/onboarding/controls';
 import { AppleIcon, GoogleIcon, MailIcon, TickIcon } from '@/features/onboarding/icons';
-import type { AuthResult } from '@/lib/auth/types';
 import { useBusy } from '@/lib/use-busy';
 
-import { useAuth } from './auth-provider';
+import { useAuth, type SignInResult } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 
 /** Apple's own button colours (its guidelines ask for black or white). */
@@ -21,7 +20,8 @@ export const CONSENT_TEXT =
 
 /**
  * Apple, Google and email sign-in. With `consentRequired`, they wait for the unticked consent
- * box, and Apple and Google record the consent as they sign in. "Later" always works.
+ * box, and Apple and Google record the consent as they sign in. "Later" always works. Without
+ * `onEmail` there's no email button (Sign in has its own email and password fields).
  */
 export function SignInOptions({
   consentRequired,
@@ -30,8 +30,8 @@ export function SignInOptions({
   onLater,
 }: {
   consentRequired: boolean;
-  onSignedIn(): void;
-  onEmail(): void;
+  onSignedIn(result: { needsConsent: boolean }): void;
+  onEmail?: () => void;
   onLater?: () => void;
 }) {
   const auth = useAuth();
@@ -41,11 +41,11 @@ export function SignInOptions({
   const [error, setError] = useState('');
   const ready = !consentRequired || consent;
 
-  function signIn(start: (opts: { consent: boolean }) => Promise<AuthResult>) {
+  function signIn(start: (opts: { consent: boolean }) => Promise<SignInResult>) {
     return run(async () => {
       setError('');
       const result = await start({ consent: consentRequired && consent });
-      if (result.ok) onSignedIn();
+      if (result.ok) onSignedIn({ needsConsent: result.needsConsent });
       // Closing Apple's or Google's sheet isn't an error, so it says nothing.
       else setError(ERROR_TEXT[result.error]);
     });
@@ -53,28 +53,7 @@ export function SignInOptions({
 
   return (
     <View style={styles.options}>
-      {consentRequired ? (
-        <View style={styles.consent}>
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityLabel={CONSENT_TEXT}
-            accessibilityState={{ checked: consent }}
-            onPress={() => setConsent(!consent)}
-            style={styles.check}>
-            <View style={[styles.box, consent && styles.boxOn]}>
-              {consent ? <TickIcon color={colors.onPrimary} size={14} /> : null}
-            </View>
-            <Text style={styles.checkLabel}>{CONSENT_TEXT}</Text>
-          </Pressable>
-          <Text
-            accessibilityRole="link"
-            onPress={() => router.push('/privacy')}
-            style={styles.link}
-            suppressHighlighting>
-            Privacy Policy
-          </Text>
-        </View>
-      ) : null}
+      {consentRequired ? <ConsentCheckbox checked={consent} onChange={setConsent} /> : null}
       <Button
         title="Continue with Apple"
         color={APPLE}
@@ -89,20 +68,44 @@ export function SignInOptions({
         disabled={!ready || busy}
         onPress={() => signIn(auth.signInWithGoogle)}
       />
-      <Button
-        title="Continue with email"
-        variant="secondary"
-        color={coachColors.rex}
-        icon={<MailIcon color={coachColors.rex.ink} />}
-        disabled={!ready || busy}
-        onPress={onEmail}
-      />
+      {onEmail ? (
+        <Button
+          title="Continue with email"
+          variant="secondary"
+          color={coachColors.rex}
+          icon={<MailIcon color={coachColors.rex.ink} />}
+          disabled={!ready || busy}
+          onPress={onEmail}
+        />
+      ) : null}
       {error ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
           {error}
         </Text>
       ) : null}
       {onLater ? <TextButton title="Later" onPress={onLater} /> : null}
+    </View>
+  );
+}
+
+/** The unticked consent box, with the Privacy Policy a tap away (spec §12, §13). */
+export function ConsentCheckbox({ checked, onChange }: { checked: boolean; onChange(checked: boolean): void }) {
+  return (
+    <View style={styles.consent}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={CONSENT_TEXT}
+        accessibilityState={{ checked }}
+        onPress={() => onChange(!checked)}
+        style={styles.check}>
+        <View style={[styles.box, checked && styles.boxOn]}>
+          {checked ? <TickIcon color={colors.onPrimary} size={14} /> : null}
+        </View>
+        <Text style={styles.checkLabel}>{CONSENT_TEXT}</Text>
+      </Pressable>
+      <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={styles.link} suppressHighlighting>
+        Privacy Policy
+      </Text>
     </View>
   );
 }
