@@ -13,11 +13,12 @@ import Animated, {
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { SignInOptions } from '@/features/account/sign-in-options';
 import type { CoachName } from '@/features/welcome/coach';
 
 import { useAnswers } from './answers';
 import { TextButton } from './controls';
-import { AppleIcon, GoogleIcon, MailIcon, TickIcon } from './icons';
+import { TickIcon } from './icons';
 import { usePlayCoach } from './onboarding-layout';
 import { buildPlan } from './plan';
 import { PlanCard } from './plan-card';
@@ -31,8 +32,6 @@ const LINE_EVERY_MS = 800;
 const LINE_TAKES_MS = 700;
 const SHOW_PLAN_AFTER_MS = 1100;
 
-// Apple's sign-in button has to be black.
-const APPLE = { ink: '#111111', shade: '#000000' };
 
 // Each coach does their part of the plan, in order.
 const JOBS: { coach: CoachName; move: string; text: string; withoutAbout?: string }[] = [
@@ -192,38 +191,25 @@ export function SaveStep() {
   const { answers } = useAnswers();
   const play = usePlayCoach();
 
-  // Accounts aren't built yet, so every way to save just moves on.
-  function save(withEmail = false) {
+  // Apple and Google create or sign into an account in one step, with the consent box ticked
+  // first (spec §12). Email goes to the sign-up form, carrying that consent; Later stays a guest.
+  function moveOn() {
     play('jump');
-    if (withEmail) router.push('/onboarding/sign-up');
-    else goOn('save');
+    goOn('save');
   }
 
   return (
     <StepScreen
       footer={
-        <>
-          <Button
-            title="Continue with Apple"
-            color={APPLE}
-            icon={<AppleIcon color={colors.onPrimary} />}
-            onPress={() => save()}
-          />
-          <Button
-            title="Continue with Google"
-            variant="secondary"
-            icon={<GoogleIcon />}
-            onPress={() => save()}
-          />
-          <Button
-            title="Continue with email"
-            variant="secondary"
-            color={coachColors.rex}
-            icon={<MailIcon color={coachColors.rex.ink} />}
-            onPress={() => save(true)}
-          />
-          <TextButton title="Later" onPress={() => save()} />
-        </>
+        <SignInOptions
+          consentRequired
+          onSignedIn={moveOn}
+          onEmail={() => {
+            play('jump');
+            router.push({ pathname: '/onboarding/sign-up', params: { consent: '1' } });
+          }}
+          onLater={moveOn}
+        />
       }>
       <PlanCard plan={buildPlan(answers)} mini />
     </StepScreen>

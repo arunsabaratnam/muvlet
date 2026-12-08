@@ -19,7 +19,7 @@ import { WhenSheet, type When } from '../meal/when-sheet';
 import { mealFromLog, saveSavedMeal } from '../meals/saved-meals';
 import { food, TEXT_GROWTH } from '../styles';
 import { useLeaveGuard } from '../leave-guard';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { useMealDraft } from './meal-draft';
 import { PhotoHeader } from './photo-header';

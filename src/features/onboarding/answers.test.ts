@@ -38,7 +38,8 @@ test('the wheels run inch by inch or cm by cm, pound by pound or kg by kg', () =
   expect([kilos.labels[0], kilos.labels.at(-1)]).toEqual(['36 kg', '181 kg']);
 
   const ages = ageOptions();
-  expect([ages.labels[0], ages.labels.at(-1)]).toEqual(['13', '90']);
+  // 14 and over: no under-13s (COPPA), and no parental consent needed in Quebec (spec §13).
+  expect([ages.labels[0], ages.labels.at(-1)]).toEqual(['14', '90']);
 });
 
 test('the wheel starts on the row nearest the stored value', () => {

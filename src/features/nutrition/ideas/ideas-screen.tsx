@@ -16,7 +16,7 @@ import { dayTotals } from '../log/totals';
 import type { Slot } from '../log/types';
 import { useNutritionSettings, useShowCalories } from '../settings-store';
 import { food, plateColors, TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { PROTEIN_TEXT, recipeMeta } from './idea-card';
 import { fitsPrefs, ideasLine, rankIdeas } from './pick';

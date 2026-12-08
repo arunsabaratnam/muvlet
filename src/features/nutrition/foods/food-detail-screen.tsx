@@ -17,7 +17,7 @@ import { WhenSheet, type When } from '../meal/when-sheet';
 import { useOptionalMealDraft } from '../photos/meal-draft';
 import { useNutritionSettings } from '../settings-store';
 import { food as foodStyles, nutrientColors, TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { useFoodsDb } from './context';
 import { useFood } from './hooks';

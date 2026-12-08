@@ -6,7 +6,10 @@ import 'react-native-gesture-handler/jestSetup';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as Reanimated from 'react-native-reanimated';
 
+import { AuthProvider } from '@/features/account/auth-provider';
+import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from '@/features/account/fake-auth';
 import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutrition/settings-store';
+import type { NativeSignIn } from '@/lib/auth/native-sign-in';
 import { DbContext } from '@/lib/db/context';
 import { migrate } from '@/lib/db/migrate';
 import { createTestDb } from '@/lib/db/test-db';
@@ -44,10 +47,15 @@ jest.mock('expo-notifications', () => ({
 // With reduced motion Rex's hello shows at once, so nothing types in the background.
 Object.assign(Reanimated, { useReducedMotion: () => true });
 
-async function start(step = 'intro') {
+async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn()) {
+  const fake = fakeAuth();
   const app = renderRouter(
     {
-      _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+      _layout: () => (
+        <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </AuthProvider>
+      ),
       index: () => <Text>Welcome</Text>,
       '(tabs)/today': () => <Text>Today</Text>,
       'onboarding/_layout': OnboardingLayout,
@@ -69,8 +77,11 @@ async function start(step = 'intro') {
     { initialUrl: `/onboarding/${step}` },
   );
   await app;
-  return { pathname: () => app.getPathname(), params: () => app.getSearchParams() };
+  return { fake, pathname: () => app.getPathname(), params: () => app.getSearchParams() };
 }
+
+const tickConsent = () =>
+  fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
 
 // Every step keeps its Continue mounted underneath the next one, so press the last.
 async function pressContinue() {
@@ -304,23 +315,23 @@ test('height, weight and age are picked on a wheel in a sheet', async () => {
 test('a flick of the wheel picks the row it stops on', async () => {
   await start('about');
   await fireEvent.press(screen.getByRole('button', { name: 'Age, Choose' }));
-  // The wheel's rows run from 13, so the 22nd row is 35.
+  // The wheel's rows run from 14, so the 22nd row is 36.
   await fireEvent(screen.getByTestId('wheel'), 'momentumScrollEnd', {
     nativeEvent: { contentOffset: { y: WHEEL_ROW * 22 } },
   });
   await fireEvent.press(screen.getByText('Done'));
-  expect(screen.getByRole('button', { name: 'Age, 35' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Age, 36' })).toBeOnTheScreen();
 });
 
 test('tapping a value on the wheel picks it', async () => {
   await start('about');
   await fireEvent.press(screen.getByRole('button', { name: 'Age, Choose' }));
-  // Rows run from 13, so a tap inside the 22nd row is 35.
+  // Rows run from 14, so a tap inside the 22nd row is 36.
   await fireEvent.press(screen.getByTestId('wheel-rows'), {
     nativeEvent: { locationY: WHEEL_ROW * 22 + 10 },
   });
   await fireEvent.press(screen.getByText('Done'));
-  expect(screen.getByRole('button', { name: 'Age, 35' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Age, 36' })).toBeOnTheScreen();
 });
 
 test('the sheet opens with the rows near the value, then fills in the rest', async () => {
@@ -446,8 +457,24 @@ test('skipping About you leaves food targets for later', async () => {
   expect(screen.queryByText('calories a day')).toBeNull();
 });
 
+test('Apple on Save your plan signs in with consent and moves on', async () => {
+  const app = await start('save', fakeNativeSignIn({ apple: tokenFor('ada@example.com', 'Ada') }));
+  await tickConsent();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
+  expect(app.fake.users.get('ada@example.com')?.consent).toBe(1);
+});
+
+test('Later on Save your plan moves on as a guest', async () => {
+  const app = await start('save');
+  await fireEvent.press(screen.getByText('Later'));
+  expect(app.pathname()).toBe('/onboarding/reminders');
+  expect(app.fake.calls).toEqual([]);
+});
+
 test('email sign-up checks the form before moving on', async () => {
   const app = await start('save');
+  await tickConsent();
   await fireEvent.press(screen.getByText('Continue with email'));
   expect(app.pathname()).toBe('/onboarding/sign-up');
 

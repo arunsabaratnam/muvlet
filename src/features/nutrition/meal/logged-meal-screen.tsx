@@ -34,7 +34,7 @@ import { ServingsSheet } from '../meals/servings-sheet';
 import { photoSource } from '../photos/photos';
 import { useShowCalories } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { MealItems } from './meal-items';
 import { MealMenu, MoreButton } from './meal-menu';
