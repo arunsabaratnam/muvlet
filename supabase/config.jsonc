@@ -453,6 +453,13 @@
     }
   },
 
+  "functions": {
+    // The platform refuses a call without a valid signed-in person's token before the code runs.
+    "delete-account": {
+      "verify_jwt": true
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
