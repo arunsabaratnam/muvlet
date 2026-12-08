@@ -64,6 +64,8 @@ type SkyProps = {
   say?: { coach: CoachName; text: string };
   /** How far Today is scrolled. */
   offset: SharedValue<number>;
+  /** Tapping the avatar: the account. */
+  onAvatarPress?: () => void;
   /** Long-pressing the avatar, in development builds only. */
   onAvatarLongPress?: () => void;
 };
@@ -82,6 +84,7 @@ export function Sky({
   coach,
   say,
   offset,
+  onAvatarPress,
   onAvatarLongPress,
 }: SkyProps) {
   const ink = skyColors[phase];
@@ -119,7 +122,9 @@ export function Sky({
           </Text>
         </Animated.View>
         <Pressable
-          accessible={!!onAvatarLongPress}
+          accessibilityRole="button"
+          accessibilityLabel="Account"
+          onPress={onAvatarPress}
           onLongPress={onAvatarLongPress}
           style={styles.avatar}>
           <Text style={styles.initial}>{initial}</Text>
