@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { remountOnTextSize } from '@/components/remount-on-text-size';
 import { colors } from '@/constants/theme';
 import { MealDraftProvider } from '@/features/nutrition/photos/meal-draft';
 
@@ -15,6 +16,9 @@ export default function LogLayout() {
       <MealDraftProvider>
         <Stack
           screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+          // Screens redraw when the text size changes, so nothing clips. The photo meal's
+          // draft lives above, so it survives.
+          screenLayout={remountOnTextSize}
         />
       </MealDraftProvider>
     </SafeAreaProvider>

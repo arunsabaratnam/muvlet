@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { remountOnTextSize } from '@/components/remount-on-text-size';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import { useOptionalNutritionSettings } from '@/features/nutrition/settings-store';
 import { Coach, type CoachHandle, type CoachName } from '@/features/welcome/coach';
@@ -58,6 +59,8 @@ export default function OnboardingLayout() {
             animation: 'fade',
             contentStyle: { backgroundColor: colors.background },
           }}
+          // Steps redraw when the text size changes, so nothing clips. Answers live above.
+          screenLayout={remountOnTextSize}
         />
       </Frame>
     </AnswersProvider>
