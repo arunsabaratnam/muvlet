@@ -5,17 +5,15 @@ import { colors, fonts } from '@/constants/theme';
 import { TEXT_GROWTH } from '../styles';
 
 type ChoiceGroupProps<T extends string> = {
-  /** What the group is, for VoiceOver. */
-  label: string;
   options: readonly T[];
   value: T | null;
   onChange: (value: T) => void;
 };
 
 /** A row of choices on a grey track, the picked one on white (Show first, Male / Female). */
-export function ChoiceGroup<T extends string>({ label, options, value, onChange }: ChoiceGroupProps<T>) {
+export function ChoiceGroup<T extends string>({ options, value, onChange }: ChoiceGroupProps<T>) {
   return (
-    <View accessibilityLabel={label} style={styles.track}>
+    <View style={styles.track}>
       {options.map((option) => {
         const picked = option === value;
         return (

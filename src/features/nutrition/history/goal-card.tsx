@@ -46,6 +46,7 @@ export function GoalCard() {
       </View>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Edit goal"
         onPress={() => router.push('/food/goal')}
         style={styles.edit}>
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.editText}>

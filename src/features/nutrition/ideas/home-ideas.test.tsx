@@ -134,6 +134,14 @@ test('ideas grow with the text size, but only so far, in every mode', async () =
   for (const showFirst of ['meals', 'protein', 'calories'] as const) {
     await renderFood(<FoodHome />, { foods: 'real', overrides: { showFirst } });
     await screen.findAllByTestId('idea-card');
-    expect(uncappedText(['Search', 'Snap a meal'])).toEqual([]);
+    expect(uncappedText()).toEqual([]);
   }
+});
+
+test('the ideas row only shows when Ideas has something to show', async () => {
+  // The test foods hold none of the recipes' foods, so Ideas would be empty.
+  await renderFood(<FoodHome />);
+  expect(await screen.findByText('No meals yet today')).toBeOnTheScreen();
+  expect(screen.queryByText('Ideas and quick protein')).toBeNull();
+  expect(screen.queryByTestId('idea-card')).toBeNull();
 });

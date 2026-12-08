@@ -19,6 +19,7 @@ export function AddDetailsCard() {
       </View>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Add your details"
         onPress={() => router.push('/food/details')}
         style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.addText}>

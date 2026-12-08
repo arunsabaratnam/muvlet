@@ -45,13 +45,18 @@ export default function MealEditorScreen() {
   const { id } = useLocalSearchParams<Params>();
   const db = useDb();
   const [saved, setSaved] = useState<SavedMeal | null | undefined>(id ? undefined : null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     let live = true;
     getSavedMeal(db, id).then(
       (meal) => live && setSaved(meal),
-      () => live && setSaved(null),
+      () => {
+        if (!live) return;
+        setFailed(true);
+        setSaved(null);
+      },
     );
     return () => {
       live = false;
@@ -65,7 +70,7 @@ export default function MealEditorScreen() {
         <View style={foodStyles.content}>
           <BackButton />
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={foodStyles.muted}>
-            This meal isn&apos;t saved any more
+            {failed ? "Couldn't load this meal" : "This meal isn't saved any more"}
           </Text>
         </View>
       </SafeAreaView>
@@ -88,6 +93,10 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
   const [alsoLog, setAlsoLog] = useState(true);
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const done = useRef(false);
+  // While a save runs, and once the meal is saved, its photo stays whatever happens next.
+  const saving = useRef(false);
+  const mealId = useRef<string | null>(saved?.id ?? null);
+  const savedPhoto = useRef<string | null>(saved?.photoUri ?? null);
   const [when] = useState(() => whenNow(day));
 
   // The ingredients live in the draft, so Search can add to them. An edit starts from the meal's.
@@ -98,9 +107,9 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
   });
   useEffect(() => start(), []);
 
-  const isNew = (p: string | null) => !!p && p !== saved?.photoUri;
+  const isNew = (p: string | null) => !!p && p !== savedPhoto.current;
   const leave = useEffectEvent(() => {
-    if (!done.current && isNew(photo)) deletePhoto(photo);
+    if (!done.current && !saving.current && isNew(photo)) deletePhoto(photo);
     draft.clear();
   });
   useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
@@ -109,18 +118,24 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
 
   const save = () =>
     run(async () => {
+      saving.current = true;
       try {
+        // A retry after a failed log updates the meal it already saved rather than adding another.
         const meal = await saveSavedMeal(db, {
-          id: saved?.id,
+          id: mealId.current ?? undefined,
           name: name.trim(),
           photoUri: photo,
           makes,
           items: draft.items.map(({ id: _id, entryId: _entryId, ...item }) => ({ ...item, extra: false })),
         });
+        mealId.current = meal.id;
+        savedPhoto.current = photo;
         if (!saved && alsoLog) await log.add(entryForSavedMeal(meal, 1, when));
       } catch {
         Alert.alert("Couldn't save that", 'Check your phone has space, then try again.');
         return;
+      } finally {
+        saving.current = false;
       }
       done.current = true;
       draft.clear();
@@ -136,7 +151,12 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
         style: 'destructive',
         onPress: () =>
           run(async () => {
-            await deleteSavedMeal(db, saved!.id);
+            try {
+              await deleteSavedMeal(db, saved!.id);
+            } catch {
+              Alert.alert("Couldn't delete that", 'Check your phone has space, then try again.');
+              return;
+            }
             done.current = true;
             draft.clear();
             router.dismissTo('/food');
@@ -188,6 +208,8 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Fewer servings"
+              accessibilityState={{ disabled: makes <= 1 }}
+              disabled={makes <= 1}
               onPress={() => setMakes(stepMakes(makes, -1))}
               style={styles.step}>
               <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -200,6 +222,8 @@ function MealEditor({ saved }: { saved: SavedMeal | null }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="More servings"
+              accessibilityState={{ disabled: makes >= 50 }}
+              disabled={makes >= 50}
               onPress={() => setMakes(stepMakes(makes, 1))}
               style={styles.step}>
               <PlusIcon color={colors.text} />

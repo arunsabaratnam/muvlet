@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,7 +17,7 @@ import { clockLabel, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
 import { useEntry, useFoodLog } from '../log/store';
 import { entryTotals } from '../log/totals';
 import type { LogEntry } from '../log/types';
-import { mealFromLog, saveSavedMeal } from '../meals/saved-meals';
+import { isSameMeal, listSavedMeals, mealFromLog, saveSavedMeal } from '../meals/saved-meals';
 import { ServingsSheet } from '../meals/servings-sheet';
 import { photoSource } from '../photos/photos';
 import { useShowCalories } from '../settings-store';
@@ -65,6 +65,25 @@ export default function LoggedMealScreen() {
   const [savedToMeals, setSavedToMeals] = useState(false);
   const db = useDb();
   const showCalories = useShowCalories();
+
+  // Saved on an earlier visit: the same name and foods are already in Your meals.
+  const [savedBefore, setSavedBefore] = useState<{ id: string; saved: boolean } | null>(null);
+  useEffect(() => {
+    if (!stored || stored.savedMealId) return;
+    let live = true;
+    const asSaved = mealFromLog({
+      ...stored,
+      items: stored.items.map(({ id: _id, entryId: _entryId, ...item }) => item),
+    });
+    listSavedMeals(db, stored.name).then(
+      (meals) => live && setSavedBefore({ id: stored.id, saved: meals.some((m) => isSameMeal(m, asSaved)) }),
+      // Not knowing just leaves the button on.
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [db, stored]);
 
   if (stored === undefined) return <SafeAreaView style={food.screen} />;
   if (stored === null) {
@@ -120,6 +139,8 @@ export default function LoggedMealScreen() {
       }
     });
 
+  const alreadySaved = savedToMeals || (savedBefore?.id === stored.id && savedBefore.saved);
+
   // A saved meal's own foods are a serving's share and change by servings; extras added this
   // time count as they are.
   const isSaved = entry.savedMealId !== null;
@@ -144,12 +165,12 @@ export default function LoggedMealScreen() {
           {isSaved ? null : (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: savedToMeals || busy }}
-              disabled={savedToMeals || busy}
+              accessibilityState={{ disabled: alreadySaved || busy }}
+              disabled={alreadySaved || busy}
               onPress={saveToMeals}
               style={styles.saveMeal}>
               <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.saveMealText}>
-                {savedToMeals ? 'Saved to my meals' : 'Save to my meals'}
+                {alreadySaved ? 'Saved to my meals' : 'Save to my meals'}
               </Text>
             </Pressable>
           )}

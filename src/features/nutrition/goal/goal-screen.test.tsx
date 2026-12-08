@@ -186,7 +186,7 @@ test('without height, weight and age, Daily targets offers to add them', async (
   expect(await screen.findByText('Want daily targets?')).toBeOnTheScreen();
   expect(screen.getByText('Daily targets')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Calories' })).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add your details' }));
   expect(router.push).toHaveBeenCalledWith('/food/details');
 });
 
@@ -194,5 +194,5 @@ test('all of Goal & diet grows with the text size, but only so far', async () =>
   await renderFood(<GoalScreen />, { overrides: { targets } });
   await screen.findByText('Goal & diet');
   // Save is the app-wide button, sized for the whole app.
-  expect(uncappedText(['Save'])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
 });

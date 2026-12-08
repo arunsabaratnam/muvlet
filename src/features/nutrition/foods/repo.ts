@@ -30,9 +30,15 @@ type FoodRow = {
 
 const RAW_WORDS = ['raw', 'dry', 'uncooked'];
 
-/** A food's name as " word word ", so whole words can be matched with LIKE '% word %'. */
-const NAME_WORDS = `' ' || lower(replace(replace(replace(replace(replace(replace(replace(
-  f.name, ',', ' '), '(', ' '), ')', ' '), '/', ' '), '-', ' '), '&', ' '), '.', ' ')) || ' '`;
+/** Text as " word word ", so whole words can be matched with LIKE '% word %'. */
+const asWords = (text: string) => `' ' || lower(replace(replace(replace(replace(replace(replace(replace(
+  ${text}, ',', ' '), '(', ' '), ')', ' '), '/', ' '), '-', ' '), '&', ' '), '.', ' ')) || ' '`;
+
+/** A food's name as words. */
+const NAME_WORDS = asWords('f.name');
+
+/** What a food is, before its first comma ("Oatmeal" in "Oatmeal, made with milk"), as words. */
+const HEAD_WORDS = asWords("substr(f.name, 1, instr(f.name || ',', ',') - 1)");
 
 /**
  * Foods matching `query`, best first: everyday foods that start with it, everyday foods whose
@@ -46,9 +52,13 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
   const list = words(query);
   const startsWith = `${list.join(' ')}%`;
   const raw = list.some((w) => RAW_WORDS.includes(w)) ? 1 : 0;
-  // An everyday food ranks up only when its own name has every word typed, whole: "bread"
-  // lifts "White bread" but not "Shrimp, breaded", nor foods matching only USDA's wording.
+  // An everyday food ranks up when its own name has every word typed, whole, and either one of
+  // them is what it is (before any comma) or what follows the comma is just what was typed:
+  // "bread" lifts "White bread" but not "Shrimp, breaded"; "fried egg" and "fried" lift "Egg,
+  // fried"; "whey" lifts "Protein powder, whey"; "milk" doesn't lift "Oatmeal, made with milk".
   const hasWords = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
+  const headHasOne = list.map(() => `${HEAD_WORDS} LIKE ?`).join(' OR ');
+  const tailIsQuery = `(instr(f.name, ',') > 0 AND ${asWords("trim(substr(f.name, instr(f.name, ',') + 1))")} = ?)`;
   // Any food whose own name has words starting with what's typed beats one that matched only
   // on USDA's wording (or a stem of it).
   const nameStarts = list.map(() => `${NAME_WORDS} LIKE ?`).join(' AND ');
@@ -62,10 +72,11 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
         CASE WHEN ? = 1 THEN f.source <> 'sr' ELSE 0 END,
         CASE
           WHEN f.rank IS NOT NULL AND lower(f.name) LIKE ? THEN 0
-          WHEN f.rank IS NOT NULL AND ${hasWords} THEN 1
+          WHEN f.rank IS NOT NULL AND (${hasWords}) AND (${headHasOne} OR ${tailIsQuery}) THEN 1
           WHEN lower(f.name) LIKE ? THEN 2
-          WHEN ${nameStarts} THEN 3
-          ELSE 4
+          WHEN f.rank IS NOT NULL AND ${hasWords} THEN 3
+          WHEN ${nameStarts} THEN 4
+          ELSE 5
         END,
         f.rank IS NULL,
         f.rank,
@@ -77,7 +88,10 @@ export async function searchFoods(db: Db, query: string, limit = 30): Promise<Fo
     raw,
     startsWith,
     ...list.map((w) => `% ${w} %`),
+    ...list.map((w) => `% ${w} %`),
+    ` ${list.join(' ')} `,
     startsWith,
+    ...list.map((w) => `% ${w} %`),
     ...list.map((w) => `% ${w}%`),
     limit,
   );

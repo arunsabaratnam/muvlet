@@ -130,6 +130,8 @@ export function useDayLog(day: string) {
   return {
     entries: sameDay ? loaded!.entries : [],
     loading: loaded?.key !== key,
+    /** This day has been read at least once (a newer read may still be on its way). */
+    loaded: !!sameDay,
     error: !!sameDay && loaded!.error,
     retry: () => setAttempt(attempt + 1),
   };
@@ -236,6 +238,6 @@ export function useEntry(id: string) {
 
 /** Protein eaten on `day` by the food log, read again whenever the log changes. */
 export function useLoggedProtein(day: string) {
-  const { entries, loading, error } = useDayLog(day);
-  return { eaten: dayTotals(entries).protein, loading, error };
+  const { entries, loading, loaded, error, retry } = useDayLog(day);
+  return { eaten: dayTotals(entries).protein, loading, loaded, error, retry };
 }

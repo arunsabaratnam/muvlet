@@ -1,11 +1,12 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { getDay } from '../log/repo';
-import { foodDb, renderFood } from '../test-utils';
+import { failingTransaction, foodDb, renderFood, slowReads, slowWrites } from '../test-utils';
 
 import { saveCustomFood, searchCustomFoods } from './custom-foods';
 import LabelScreen from './label-screen';
@@ -156,4 +157,60 @@ test('leaving without adding deletes the new photo', async () => {
   await screen.findByLabelText('Food name');
   await act(async () => mockListeners.beforeRemove());
   expect(photo('l1.jpg').exists).toBe(false);
+});
+
+test('leaving during the save keeps the photo of the food just saved', async () => {
+  const base = await foodDb();
+  const { db, open } = slowWrites(base);
+  await renderFood(<LabelScreen />, { db });
+  await screen.findByLabelText('Food name');
+  await fillBar();
+  // A tap that doesn't wait for the save to finish (fireEvent would).
+  const add = screen.getByRole('button', { name: addLabel() });
+  const tap = { nativeEvent: {}, isDefaultPrevented: () => false, preventDefault() {}, stopPropagation() {} };
+  await act(async () => {
+    add.props.onClick(tap);
+  });
+  // Swiped away while the save is still writing.
+  await act(async () => mockListeners.beforeRemove());
+  expect(photo('l1.jpg').exists).toBe(true);
+  await act(async () => open());
+  expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
+  expect(photo('l1.jpg').exists).toBe(true);
+});
+
+test('a retry after a failed log saves the food once, and leaving keeps its photo', async () => {
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const base = await foodDb();
+  // The food saves (a plain write); logging it (the first transaction) fails.
+  await renderFood(<LabelScreen />, { db: failingTransaction(base, 1) });
+  await screen.findByLabelText('Food name');
+  await fillBar();
+  await fireEvent.press(screen.getByText(addLabel()));
+  expect(Alert.alert).toHaveBeenCalled();
+  // Leaving now would strand the saved food without its photo.
+  await act(async () => mockListeners.beforeRemove());
+  expect(photo('l1.jpg').exists).toBe(true);
+  await fireEvent.press(screen.getByText(addLabel()));
+  expect(await searchCustomFoods(base, 'Protein bar')).toHaveLength(1);
+  expect(await getDay(base, today())).toHaveLength(1);
+});
+
+test("a saved food that can't be found says so", async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ food: 'nope' });
+  await renderFood(<LabelScreen />);
+  expect(await screen.findByText("This food isn't saved any more")).toBeOnTheScreen();
+  expect(screen.getByLabelText('Back')).toBeOnTheScreen();
+  expect(screen.queryByLabelText('Food name')).toBeNull();
+});
+
+test('while a saved food loads there is a way back', async () => {
+  const base = await foodDb();
+  const saved = await saveCustomFood(base, { name: 'Bar', servingLabel: '1 bar', servingGrams: 60, perServing: { calories: 240, protein: 20, carbs: 22, fat: 8 }, photoUri: null });
+  jest.mocked(useLocalSearchParams).mockReturnValue({ food: saved.id });
+  const { db, open } = slowReads(base, 'custom_food');
+  await renderFood(<LabelScreen />, { db });
+  expect(await screen.findByLabelText('Back')).toBeOnTheScreen();
+  await act(async () => open());
+  expect(await screen.findByDisplayValue('Bar')).toBeOnTheScreen();
 });

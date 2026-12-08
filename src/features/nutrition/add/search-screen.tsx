@@ -70,37 +70,38 @@ function useRecent() {
 function useSavedMeals(typed: string) {
   const db = useDb();
   const navigation = useNavigation();
-  const [found, setFound] = useState<SavedMeal[]>([]);
+  const [found, setFound] = useState<{ typed: string; meals: SavedMeal[] }>({ typed: '\u0000', meals: [] });
   const [reads, setReads] = useState(0);
   // Read again when Search comes back into view: a meal may have been edited meanwhile.
   useEffect(() => navigation.addListener('focus', () => setReads((n) => n + 1)), [navigation]);
   useEffect(() => {
     let live = true;
     listSavedMeals(db, typed)
-      .then((meals) => live && setFound(meals))
-      .catch(() => live && setFound([]));
+      .then((meals) => live && setFound({ typed, meals }))
+      .catch(() => live && setFound({ typed, meals: [] }));
     return () => {
       live = false;
     };
   }, [db, typed, reads]);
-  return found;
+  // The last answer stays up while a newer one is read; `settled` says it's for what's typed.
+  return { meals: found.meals, settled: found.typed === typed };
 }
 
 /** Saved foods whose names hold what's typed. */
 function useCustomFoods(typed: string) {
   const db = useDb();
-  const [found, setFound] = useState<CustomFood[]>([]);
+  const [found, setFound] = useState<{ typed: string; foods: CustomFood[] }>({ typed: '\u0000', foods: [] });
   useEffect(() => {
     let live = true;
     searchCustomFoods(db, typed)
-      .then((foods) => live && setFound(foods))
+      .then((foods) => live && setFound({ typed, foods }))
       // Your foods is a shortcut: the rest of Search works without it.
-      .catch(() => live && setFound([]));
+      .catch(() => live && setFound({ typed, foods: [] }));
     return () => {
       live = false;
     };
   }, [db, typed]);
-  return typed ? found : [];
+  return { foods: typed ? found.foods : [], settled: found.typed === typed };
 }
 
 /**
@@ -129,13 +130,22 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const typed = query.trim();
   const { hits, status } = useFoodSearch(typed);
-  const yours = useCustomFoods(typed);
-  const savedMeals = useSavedMeals(typed);
+  const { foods: yours, settled: yoursSettled } = useCustomFoods(typed);
+  const { meals: savedMeals, settled: mealsSettled } = useSavedMeals(typed);
   const meals = addTo ? [] : savedMeals;
   const matching = addTo
     ? []
     : recent.filter((entry) => entry.name.toLowerCase().includes(typed.toLowerCase()));
-  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length && !yours.length && !meals.length;
+  // Only once every part of Search has answered for what's typed, so No match never flashes.
+  const noMatch =
+    typed !== '' &&
+    status === 'done' &&
+    yoursSettled &&
+    (addTo !== undefined || mealsSettled) &&
+    !hits.length &&
+    !matching.length &&
+    !yours.length &&
+    !meals.length;
 
   const { busy, run } = useBusy();
   // Saves once however fast it's tapped, says so if it fails, and closes logging if it worked.
@@ -298,6 +308,7 @@ export default function SearchScreen() {
                     name={meal.name}
                     amountLabel="1 serving"
                     nutrients={perServing(meal)}
+                    photo={meal.photoUri}
                     last={i === meals.length - 1}
                     busy={busy}
                     onOpen={() =>
@@ -326,6 +337,7 @@ export default function SearchScreen() {
                   name={saved.name}
                   amountLabel={saved.servingLabel}
                   nutrients={saved.perServing}
+                  photo={saved.photoUri}
                   last={i === yours.length - 1}
                   busy={busy}
                   // Adding to a meal, a tap adds it too; otherwise it opens to log again.
@@ -357,7 +369,8 @@ export default function SearchScreen() {
                   amountLabel={hit.portion.label}
                   nutrients={itemNutrients(hit.per100g, hit.portion.grams)}
                   last={i === hits.length - 1}
-                  busy={busy}
+                  // Rows left from the last query can't be added while the new one is searched.
+                  busy={busy || status === 'searching'}
                   onOpen={() => openFood(hit.id)}
                   onAdd={() => addFood(hit)}
                 />

@@ -188,11 +188,12 @@ export async function addItem(db: Db, entryId: string, item: NewItem) {
 
 /** Hides an entry; `restore` brings it back (Undo). */
 export async function softDelete(db: Db, id: string) {
-  await db.runAsync('UPDATE log_entry SET deleted_at = ? WHERE id = ?', now(), id);
+  const stamp = now();
+  await db.runAsync('UPDATE log_entry SET deleted_at = ?, updated_at = ? WHERE id = ?', stamp, stamp, id);
 }
 
 export async function restore(db: Db, id: string) {
-  await db.runAsync('UPDATE log_entry SET deleted_at = NULL WHERE id = ?', id);
+  await db.runAsync('UPDATE log_entry SET deleted_at = NULL, updated_at = ? WHERE id = ?', now(), id);
 }
 
 /** A day's calories and protein, worked out as `entryTotals` does: servings × portion, extras once. */

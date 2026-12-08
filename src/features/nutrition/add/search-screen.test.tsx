@@ -9,7 +9,7 @@ import { saveCustomFood } from '../custom/custom-foods';
 import { saveSavedMeal } from '../meals/saved-meals';
 import { useMealDraft } from '../photos/meal-draft';
 import { pickPhoto } from '../photos/photos';
-import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
+import { foodDb, mealOn, quickItem, renderFood, slowReads, uncappedText } from '../test-utils';
 
 import SearchScreen from './search-screen';
 
@@ -333,4 +333,49 @@ test('a saved meal edited elsewhere shows its new numbers when Search comes back
   await act(async () => mockListeners.focus());
   expect(await screen.findByText('Turkey chili')).toBeOnTheScreen();
   expect(screen.getByText('1 serving · 940 kcal')).toBeOnTheScreen();
+});
+
+test('a query of only emoji or punctuation offers Quick add', async () => {
+  await renderFood(<SearchScreen />);
+  await type('🍕!!');
+  expect(await screen.findByText('No match for “🍕!!”')).toBeOnTheScreen();
+  expect(screen.getByText('Quick add “🍕!!”')).toBeOnTheScreen();
+});
+
+test("while a newer search runs, the last results stay up but can't be added", async () => {
+  await renderFood(<SearchScreen />);
+  await type('banana');
+  expect(await screen.findByLabelText('Add Banana')).toBeEnabled();
+  await type('egg');
+  // The banana row is still showing from before, but its + is off until egg's results arrive.
+  expect(screen.getByLabelText('Add Banana')).toBeDisabled();
+  expect(await screen.findByLabelText('Add Egg, boiled')).toBeEnabled();
+});
+
+test('No match waits for Your foods to be read', async () => {
+  const base = await foodDb();
+  await saveCustomFood(base, { ...savedBar, name: 'Zzbar' });
+  const { db, open } = slowReads(base, 'custom_food');
+  await renderFood(<SearchScreen />, { db });
+  await type('zzbar');
+  // The food database has nothing, but Your foods hasn't answered yet.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  expect(screen.queryByText('No match for “zzbar”')).toBeNull();
+  await act(async () => open());
+  expect(await screen.findByText('Your foods')).toBeOnTheScreen();
+  expect(screen.queryByText('No match for “zzbar”')).toBeNull();
+});
+
+test('Your foods and Your meals rows show their photo', async () => {
+  const db = await foodDb();
+  await saveCustomFood(db, { ...savedBar, photoUri: 'bar.jpg' });
+  await saveSavedMeal(db, { name: 'Protein bowl', photoUri: 'bowl.jpg', makes: 1, items: [quickItem('Bowl', 500, 40)] });
+  await renderFood(<SearchScreen />, { db });
+  await type('protein');
+  expect(await screen.findByText('Your foods')).toBeOnTheScreen();
+  const photos = screen.getAllByTestId('meal-photo').map((p) => JSON.stringify(p.props.source));
+  expect(photos.some((uri) => uri.includes('bar.jpg'))).toBe(true);
+  expect(photos.some((uri) => uri.includes('bowl.jpg'))).toBe(true);
 });

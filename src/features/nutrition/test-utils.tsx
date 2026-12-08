@@ -122,6 +122,78 @@ export function failing(db: Db, what: 'reads' | 'writes'): Db {
   };
 }
 
+/** The same database with only its `n`th transaction failing (from 1): a save that half works. */
+export function failingTransaction(db: Db, n: number): Db {
+  let count = 0;
+  return {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: (sql, ...params) => db.runAsync(sql, ...params),
+    getAllAsync: (sql, ...params) => db.getAllAsync(sql, ...params),
+    getFirstAsync: (sql, ...params) => db.getFirstAsync(sql, ...params),
+    withTransactionAsync: (task) =>
+      ++count === n ? Promise.reject(new Error('disk I/O error')) : db.withTransactionAsync(task),
+  };
+}
+
+/** The same database with writes held until `open()`: for leaving a screen while it saves. */
+export function slowWrites(db: Db) {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const slow: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: async (sql, ...params) => {
+      await gate;
+      return db.runAsync(sql, ...params);
+    },
+    getAllAsync: (sql, ...params) => db.getAllAsync(sql, ...params),
+    getFirstAsync: (sql, ...params) => db.getFirstAsync(sql, ...params),
+    withTransactionAsync: async (task) => {
+      await gate;
+      return db.withTransactionAsync(task);
+    },
+  };
+  return { db: slow, open: () => open() };
+}
+
+/** The same database with reads of `table` held until `open()`: a slow part of a screen. */
+export function slowReads(db: Db, table: string) {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const held = (sql: string) => new RegExp(`\\b${table}\\b`).test(sql);
+  const slow: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: (sql, ...params) => db.runAsync(sql, ...params),
+    getAllAsync: async (sql, ...params) => {
+      if (held(sql)) await gate;
+      return db.getAllAsync(sql, ...params);
+    },
+    getFirstAsync: async (sql, ...params) => {
+      if (held(sql)) await gate;
+      return db.getFirstAsync(sql, ...params);
+    },
+    withTransactionAsync: (task) => db.withTransactionAsync(task),
+  };
+  return { db: slow, open: () => open() };
+}
+
+/**
+ * The same database with reads failing until `recover()`: a startup read that failed. With
+ * `table`, only reads of that table fail.
+ */
+export function readsFailUntilRecovered(db: Db, table?: string) {
+  let failing = true;
+  const fails = (sql: string) => failing && (!table || new RegExp(`\\b${table}\\b`).test(sql));
+  const broken = () => Promise.reject(new Error('disk I/O error'));
+  const flaky: Db = {
+    execAsync: (sql) => db.execAsync(sql),
+    runAsync: (sql, ...params) => db.runAsync(sql, ...params),
+    getAllAsync: (sql, ...params) => (fails(sql) ? broken() : db.getAllAsync(sql, ...params)),
+    getFirstAsync: (sql, ...params) => (fails(sql) ? broken() : db.getFirstAsync(sql, ...params)),
+    withTransactionAsync: (task) => db.withTransactionAsync(task),
+  };
+  return { db: flaky, recover: () => (failing = false) };
+}
+
 /** Food's own text on screen that can grow without limit with the phone's text size. */
 export function uncappedText(ignore: string[] = []) {
   type Node = string | { children: Node[] };

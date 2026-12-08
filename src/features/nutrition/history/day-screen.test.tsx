@@ -96,3 +96,11 @@ test('all of a past day grows with the text size, but only so far', async () => 
     expect(uncappedText()).toEqual([]);
   }
 });
+
+test('an impossible date has no meals and no title', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ day: '2026-13-45' });
+  await renderFood(<DayScreen />, { seed: [chili] });
+  expect(await screen.findByText('No meals this day')).toBeOnTheScreen();
+  // Only the Meals heading: no made-up date for a title.
+  expect(screen.getAllByRole('header').map((h) => h.props.children)).toEqual(['Meals']);
+});

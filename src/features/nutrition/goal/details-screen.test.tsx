@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
@@ -8,7 +8,7 @@ import { WHEEL_ROW } from '@/features/onboarding/wheel-sheet';
 import { getJson } from '@/lib/db/kv';
 
 import { deriveSettings, OVERRIDES_KEY, type Overrides } from '../settings';
-import { failing, foodDb, renderFood, uncappedText } from '../test-utils';
+import { failing, foodDb, readsFailUntilRecovered, renderFood, uncappedText } from '../test-utils';
 
 import DetailsScreen from './details-screen';
 
@@ -108,5 +108,34 @@ test('all of Your details grows with the text size, but only so far', async () =
   await renderFood(<DetailsScreen />, { answers: skipped });
   await screen.findByText('Your details');
   // Save is the app-wide button, sized for the whole app.
-  expect(uncappedText(['Save'])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
+});
+
+test('details saved after a failed startup read keep the goal and the rest of onboarding', async () => {
+  const db = await foodDb({ answers: { ...skipped, goal: 'Lose some fat', days: [0, 2, 4, 6] } });
+  const { db: flaky, recover } = readsFailUntilRecovered(db);
+  await renderFood(<DetailsScreen />, { db: flaky });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
+  await chooseAge();
+  recover();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(router.back).toHaveBeenCalled();
+  expect(await loadAnswers(db)).toMatchObject({
+    goal: 'Lose some fat',
+    days: [0, 2, 4, 6],
+    sex: 'Male',
+    aboutDone: true,
+    skippedAbout: false,
+  });
+});
+
+test("the wheel sheet's text grows only so far too", async () => {
+  await renderFood(<DetailsScreen />, { answers: skipped });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Height, 5′ 9″' }));
+  expect(screen.getByText('Your height')).toBeOnTheScreen();
+  // The wheel fills in the rest of its rows on the next frame.
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  expect(uncappedText()).toEqual([]);
 });

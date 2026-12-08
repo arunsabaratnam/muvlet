@@ -51,3 +51,11 @@ test('a saved food logs as servings, with grams and per-100 g values when its se
   expect(unweighed).toMatchObject({ foodId: null, grams: null, per100g: null, amountLabel: '½ serving' });
   expect(unweighed.nutrients.calories).toBe(120);
 });
+
+test('search finds saved foods whatever their accents and capitals', async () => {
+  const db = await freshDb();
+  await saveCustomFood(db, { ...bar, name: 'Éclair au café' });
+  for (const query of ['éclair', 'eclair', 'ÉCLAIR', 'cafe']) {
+    expect((await searchCustomFoods(db, query)).map((f) => f.name)).toEqual(['Éclair au café']);
+  }
+});

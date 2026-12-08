@@ -11,7 +11,7 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Button, Sheet } from '@/components/ui';
-import { colors, fonts } from '@/constants/theme';
+import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
 import type { Tint } from './controls';
 
@@ -55,7 +55,7 @@ export function WheelSheet({
       onClose={onClose}
       header={
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.title}>
             {title}
           </Text>
           {header}
@@ -169,7 +169,7 @@ function Wheel({
           }}>
           <View style={{ height: first * WHEEL_ROW }} />
           {options.slice(first, last).map((option) => (
-            <Text key={option} numberOfLines={1} style={styles.row}>
+            <Text key={option} numberOfLines={1} maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.row}>
               {option}
             </Text>
           ))}

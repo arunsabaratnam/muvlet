@@ -54,6 +54,8 @@ test('a recipe shows its numbers, ingredients and steps', async () => {
   expect(screen.getByText(`${withCommas(Math.round(ready.totals.calories))} kcal`)).toBeOnTheScreen();
   expect(screen.getByText('Salmon fillet')).toBeOnTheScreen();
   expect(screen.getByText('150 g')).toBeOnTheScreen();
+  // Each ingredient reads as one line to VoiceOver.
+  expect(screen.getByLabelText('Salmon fillet, 150 g')).toBeOnTheScreen();
   expect(screen.getByText('Roast the salmon and broccoli at 220°C (425°F) for 12 min.')).toBeOnTheScreen();
   const left = withCommas(Math.round(2300 - ready.totals.calories));
   expect(screen.getByText(`Leaves ${left} kcal · ${Math.round(140 - ready.totals.protein)} g protein for today`)).toBeOnTheScreen();
@@ -110,5 +112,5 @@ test('all of a recipe grows with the text size, but only so far', async () => {
   await renderFood(<RecipeScreen />, { foods: 'real', overrides: { targets } });
   await screen.findByText('Salmon, rice & greens');
   // Log for dinner is the app-wide button, sized for the whole app.
-  expect(uncappedText(['Log for dinner'])).toEqual([]);
+  expect(uncappedText()).toEqual([]);
 });

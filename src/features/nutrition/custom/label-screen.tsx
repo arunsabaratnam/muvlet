@@ -42,22 +42,38 @@ const typed = (text: string) => text.trim() !== '';
 export default function LabelScreen() {
   const { food: savedId } = useLocalSearchParams<Params>();
   const db = useDb();
-  const [saved, setSaved] = useState<CustomFood | null | undefined>(savedId ? undefined : null);
+  const [saved, setSaved] = useState<{ food: CustomFood | null; failed?: true } | undefined>(
+    savedId ? undefined : { food: null },
+  );
 
   useEffect(() => {
     if (!savedId) return;
     let live = true;
     getCustomFood(db, savedId).then(
-      (found) => live && setSaved(found),
-      () => live && setSaved(null),
+      (food) => live && setSaved({ food }),
+      () => live && setSaved({ food: null, failed: true }),
     );
     return () => {
       live = false;
     };
   }, [db, savedId]);
 
-  if (saved === undefined) return <SafeAreaView style={[foodStyles.screen, styles.screen]} />;
-  return <LabelForm saved={saved} />;
+  // While a saved food loads, and if it's gone, there's always a way back.
+  if (saved === undefined || (savedId && !saved.food)) {
+    return (
+      <SafeAreaView edges={['top']} style={[foodStyles.screen, styles.screen]}>
+        <View style={foodStyles.content}>
+          <BackButton />
+          {saved === undefined ? null : (
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={foodStyles.muted}>
+              {saved.failed ? "Couldn't load this food" : "This food isn't saved any more"}
+            </Text>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+  return <LabelForm saved={saved.food} />;
 }
 
 function LabelForm({ saved }: { saved: CustomFood | null }) {
@@ -84,11 +100,15 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
   const [choosingWhen, setChoosingWhen] = useState(false);
   const [retaking, setRetaking] = useState(false);
   const logged = useRef(false);
+  // While a save runs, and once the food is saved, its photo stays whatever happens next.
+  const saving = useRef(false);
+  const foodId = useRef<string | null>(saved?.id ?? null);
+  const savedPhoto = useRef<string | null>(saved?.photoUri ?? null);
 
-  // A photo taken here, not one a saved food already had, goes if nothing is added.
-  const isNew = (p: string | null) => !!p && p !== saved?.photoUri;
+  // A photo taken here, not one a saved food already has, goes if nothing is added.
+  const isNew = (p: string | null) => !!p && p !== savedPhoto.current;
   const leave = useEffectEvent(() => {
-    if (!logged.current && isNew(photo)) deletePhoto(photo);
+    if (!logged.current && !saving.current && isNew(photo)) deletePhoto(photo);
   });
   useEffect(() => navigation.addListener('beforeRemove', () => leave()), [navigation]);
 
@@ -127,12 +147,20 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
 
   const add = () =>
     run(async () => {
+      saving.current = true;
       try {
-        const id = save ? (await saveCustomFood(db, { ...food, id: saved?.id })).id : null;
+        // A retry after a failed log updates the food it already saved rather than adding another.
+        const id = save ? (await saveCustomFood(db, { ...food, id: foodId.current ?? undefined })).id : null;
+        if (id) {
+          foodId.current = id;
+          savedPhoto.current = photo;
+        }
         await log.add({ ...entryOf(when, customItem(food, servings, id)), photoUri: photo });
       } catch {
         Alert.alert("Couldn't save that", 'Nothing was logged. Check your phone has space, then try again.');
         return;
+      } finally {
+        saving.current = false;
       }
       logged.current = true;
       router.dismissTo('/food');

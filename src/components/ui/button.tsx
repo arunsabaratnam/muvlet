@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, type PressableProps } from 'react-native';
 
-import { colors, fonts, radius, spacing } from '@/constants/theme';
+import { colors, fonts, MAX_TEXT_GROWTH, radius, spacing } from '@/constants/theme';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
@@ -40,6 +40,7 @@ export function Button({
       {...rest}>
       {icon}
       <Text
+        maxFontSizeMultiplier={MAX_TEXT_GROWTH}
         style={[
           styles.label,
           isPrimary ? styles.primaryLabel : styles.secondaryLabel,

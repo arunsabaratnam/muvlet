@@ -1,15 +1,21 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Directory, File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 import { Alert, Pressable, Text } from 'react-native';
 
+import type { Db } from '@/lib/db/types';
+
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { addEntry, getDay } from '../log/repo';
 import { useMealDraft } from '../photos/meal-draft';
-import { foodDb, quickItem, renderFood } from '../test-utils';
+import { failing, failingTransaction, foodDb, quickItem, renderFood } from '../test-utils';
+import { pickPhoto } from '../photos/photos';
 
 import MealEditorScreen from './meal-editor-screen';
 import { entryForSavedMeal, getSavedMeal, listSavedMeals, saveSavedMeal } from './saved-meals';
+
+const mockListeners: Record<string, () => void> = {};
 
 jest.mock('expo-router', () => ({
   router: {
@@ -21,8 +27,14 @@ jest.mock('expo-router', () => ({
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
-  useNavigation: jest.fn(() => ({ addListener: () => () => {} })),
+  useNavigation: jest.fn(() => ({
+    addListener: (event: string, listener: () => void) => {
+      mockListeners[event] = listener;
+      return () => delete mockListeners[event];
+    },
+  })),
 }));
+jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -55,12 +67,13 @@ const chili = {
   items: [quickItem('Ground turkey', 900, 120), quickItem('Kidney beans', 980, 48)],
 };
 
-async function openNew() {
+async function openNew(db?: Db) {
   const rendered = await renderFood(
     <>
       <MealEditorScreen />
       <AddIngredients />
     </>,
+    { db },
   );
   await screen.findByText('New meal');
   return rendered;
@@ -150,4 +163,84 @@ test('deleting asks first, then the meal is gone and past logs stay', async () =
   expect(await getSavedMeal(db, saved.id)).toBeNull();
   expect((await getDay(db, today())).map((e) => e.name)).toEqual(['My turkey chili']);
   alert.mockRestore();
+});
+
+const photoFile = (name: string) => new File(new Directory(Paths.document, 'photos'), name);
+
+/** A new meal with a photo, saved against a database whose log write (the second transaction) fails. */
+async function saveWithFailingLog() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  photoFile('m1.jpg').create();
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'm1.jpg' });
+  const base = await foodDb();
+  await openNew(failingTransaction(base, 2));
+  await fireEvent.changeText(screen.getByLabelText('Meal name'), 'My turkey chili');
+  await fireEvent.press(screen.getByText('add ingredients'));
+  await fireEvent.press(screen.getByLabelText('Change photo'));
+  await fireEvent.press(screen.getByText('Choose from photos'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save meal' }));
+  expect(alert).toHaveBeenCalled();
+  expect(await listSavedMeals(base)).toHaveLength(1);
+  return base;
+}
+
+test('a retry after a failed log saves the meal once', async () => {
+  const base = await saveWithFailingLog();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save meal' }));
+  expect(await listSavedMeals(base)).toHaveLength(1);
+  expect(await getDay(base, today())).toHaveLength(1);
+  expect(router.dismissTo).toHaveBeenCalledWith('/food');
+});
+
+test('leaving after a failed log keeps the saved meal its photo', async () => {
+  const base = await saveWithFailingLog();
+  await act(async () => mockListeners.beforeRemove());
+  expect(photoFile('m1.jpg').exists).toBe(true);
+  expect((await listSavedMeals(base))[0].photoUri).toBe('m1.jpg');
+});
+
+test('the Makes steppers say when they can go no further', async () => {
+  await openNew();
+  expect(screen.getByRole('button', { name: 'Fewer servings' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'More servings' })).toBeEnabled();
+  const db = await foodDb();
+  const big = await saveSavedMeal(db, { ...chili, makes: 50 });
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: big.id });
+  await renderFood(<MealEditorScreen />, { db });
+  expect(await screen.findByRole('button', { name: 'More servings' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Fewer servings' })).toBeEnabled();
+});
+
+test("a saved meal that can't be read says Couldn't load", async () => {
+  const db = await foodDb();
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db: failing(db, 'reads') });
+  expect(await screen.findByText("Couldn't load this meal")).toBeOnTheScreen();
+  expect(screen.queryByText("This meal isn't saved any more")).toBeNull();
+});
+
+test('a delete that fails says so and stays', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  alert.mockClear();
+  const db = await foodDb();
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db: failing(db, 'writes') });
+  await fireEvent.press(await screen.findByText('Delete this meal'));
+  const remove = alert.mock.calls[0][2]!.find((b) => b.style === 'destructive')!;
+  await act(async () => remove.onPress!());
+  expect(alert).toHaveBeenLastCalledWith("Couldn't delete that", 'Check your phone has space, then try again.');
+  expect(router.dismissTo).not.toHaveBeenCalled();
+  expect(await getSavedMeal(db, saved.id)).not.toBeNull();
+  alert.mockRestore();
+});
+
+test('Just meals shows no calories in the meal editor', async () => {
+  const db = await foodDb({ overrides: { showFirst: 'meals' } });
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db });
+  expect(await screen.findByDisplayValue('My turkey chili')).toBeOnTheScreen();
+  expect(screen.queryByText(/kcal/)).toBeNull();
 });

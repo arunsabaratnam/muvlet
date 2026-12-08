@@ -49,6 +49,7 @@ export default function LogSavedMealScreen() {
   const db = useDb();
   const navigation = useNavigation();
   const [meal, setMeal] = useState<SavedMeal | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   const [reads, setReads] = useState(0);
 
   // Read again on coming back from Edit meal.
@@ -56,8 +57,16 @@ export default function LogSavedMealScreen() {
   useEffect(() => {
     let live = true;
     getSavedMeal(db, id).then(
-      (found) => live && setMeal(found),
-      () => live && setMeal(null),
+      (found) => {
+        if (!live) return;
+        setFailed(false);
+        setMeal(found);
+      },
+      () => {
+        if (!live) return;
+        setFailed(true);
+        setMeal(null);
+      },
     );
     return () => {
       live = false;
@@ -71,7 +80,7 @@ export default function LogSavedMealScreen() {
         <View style={foodStyles.content}>
           <BackButton />
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={foodStyles.muted}>
-            This meal isn&apos;t saved any more
+            {failed ? "Couldn't load this meal" : "This meal isn't saved any more"}
           </Text>
         </View>
       </SafeAreaView>

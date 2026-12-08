@@ -41,7 +41,7 @@ test('the goal card shows the targets, and Edit opens Goal & diet', async () => 
   expect(screen.getByText('Your goal')).toBeOnTheScreen();
   expect(screen.getByText('2,300 kcal · 140 g protein a day')).toBeOnTheScreen();
   expect(screen.getByText('265 g carbs · 75 g fat')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByText('Edit'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit goal' }));
   expect(router.push).toHaveBeenCalledWith('/food/goal');
 });
 
@@ -52,7 +52,10 @@ test("the week shows the average, the chart's label and protein hits", async () 
     .map(([back, calories]) => `${weekdayOf(ago(back))} ${calories.toLocaleString('en-US')}`)
     .join(', ');
   expect(
-    screen.getByLabelText(`Calories each day against the 2,300 kcal goal: ${days}, today 1,210 so far`),
+    screen.getByLabelText(
+      `Calories each day against the 2,300 kcal goal: ${days}, today 1,210 so far. ` +
+        `Protein hit on ${weekdayOf(ago(5))}, ${weekdayOf(ago(3))} and ${weekdayOf(ago(1))}.`,
+    ),
   ).toBeOnTheScreen();
   expect(screen.getByText('Hit protein on 3 of 6 days')).toBeOnTheScreen();
 });
@@ -61,7 +64,7 @@ test('a day with nothing logged says so on the chart, and one logged day reads "
   await renderFood(<HistoryScreen />, { overrides: { targets }, seed: [seed[5]] });
   expect(await screen.findByText('Hit protein on 1 of 1 day')).toBeOnTheScreen();
   expect(
-    screen.getByLabelText(new RegExp(`^Calories each day .*: ${weekdayOf(ago(6))} no foods logged, .*today no foods logged$`)),
+    screen.getByLabelText(new RegExp(`^Calories each day .*: ${weekdayOf(ago(6))} no foods logged, .*today no foods logged\\. Protein hit on ${weekdayOf(ago(1))}\\.$`)),
   ).toBeOnTheScreen();
 });
 
@@ -139,6 +142,6 @@ test('without height, weight and age, Past meals offers daily targets', async ()
     answers: { goal: 'Get stronger', sex: null, aboutDone: false, skippedAbout: true },
   });
   expect(await screen.findByText('Want daily targets?')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add your details' }));
   expect(router.push).toHaveBeenCalledWith('/food/details');
 });

@@ -57,10 +57,12 @@ function ClockIcon() {
 export default function FoodHome() {
   const today = useToday();
   const { settings } = useNutritionSettings();
-  // Days back from today, so the tab follows the clock past midnight.
-  const [back, setBack] = useState(0);
+  // The past day being looked at, kept as a date so it stays put at midnight; null is today,
+  // which follows the clock.
+  const [viewing, setViewing] = useState<string | null>(null);
   const [snapping, setSnapping] = useState(false);
-  const day = addDays(today, -back);
+  const day = viewing !== null && viewing < today ? viewing : today;
+  const isToday = day === today;
   const dayLog = useDayLog(day);
 
   return (
@@ -74,8 +76,11 @@ export default function FoodHome() {
             <DaySwitcher
               day={day}
               today={today}
-              onPrevious={() => setBack(back + 1)}
-              onNext={() => setBack(Math.max(0, back - 1))}
+              onPrevious={() => setViewing(addDays(day, -1))}
+              onNext={() => {
+                const next = addDays(day, 1);
+                setViewing(next < today ? next : null);
+              }}
             />
           </View>
           <Pressable
@@ -100,18 +105,18 @@ export default function FoodHome() {
             icon={<SearchIcon />}
             // Logging while looking at another day logs to that day.
             onPress={() =>
-              router.push({ pathname: '/log/search', params: back ? { day } : {} })
+              router.push({ pathname: '/log/search', params: isToday ? {} : { day } })
             }
           />
         </View>
 
         <DayMeals
           log={dayLog}
-          heading={back === 0 ? 'Today' : 'Meals'}
-          empty={back === 0 ? 'No meals yet today' : 'No meals this day'}
+          heading={isToday ? 'Today' : 'Meals'}
+          empty={isToday ? 'No meals yet today' : 'No meals this day'}
         />
         {/* Ideas are for what's next today, not for days gone by. */}
-        {back === 0 ? <HomeIdeas entries={dayLog.entries} /> : null}
+        {isToday ? <HomeIdeas entries={dayLog.entries} /> : null}
       </ScrollView>
       <UndoToast />
       <PhotoSourceSheet
@@ -120,7 +125,7 @@ export default function FoodHome() {
         onClose={() => setSnapping(false)}
         onPicked={(photo) => {
           setSnapping(false);
-          router.push({ pathname: '/log/photo-meal', params: back ? { photo, day } : { photo } });
+          router.push({ pathname: '/log/photo-meal', params: isToday ? { photo } : { photo, day } });
         }}
       />
     </SafeAreaView>

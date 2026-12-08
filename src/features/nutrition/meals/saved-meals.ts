@@ -2,6 +2,7 @@ import type { Db } from '@/lib/db/types';
 
 import { newId } from '../log/repo';
 import type { NewEntry, NewItem, Nutrients } from '../log/types';
+import { holdsWords } from '../search-text';
 
 /** A meal kept to log again: its whole recipe, and how many servings that makes. */
 export type SavedMeal = {
@@ -106,15 +107,13 @@ export async function getSavedMeal(db: Db, id: string): Promise<SavedMeal | null
 
 /** Saved meals whose names hold every word of `query`, newest first. */
 export async function listSavedMeals(db: Db, query = '', limit = 20): Promise<SavedMeal[]> {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  // Matched here rather than in SQL, whose lower() leaves accented capitals alone: a person's
+  // own meals are few enough to read them all.
   const rows = await db.getAllAsync<MealRow>(
     `SELECT id, name, photo_uri, makes FROM saved_meal
-      WHERE deleted_at IS NULL ${words.map(() => "AND lower(name) LIKE ? ESCAPE '\\'").join(' ')}
-      ORDER BY updated_at DESC, rowid DESC LIMIT ?`,
-    ...words.map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`),
-    limit,
+      WHERE deleted_at IS NULL ORDER BY updated_at DESC, rowid DESC`,
   );
-  return withItems(db, rows);
+  return withItems(db, rows.filter((row) => holdsWords(row.name, query)).slice(0, limit));
 }
 
 /** Hides a saved meal. Meals already logged from it keep their own copy. */
@@ -194,6 +193,17 @@ export function mealFromLog(entry: {
     makes: 1,
     items: entry.items.map((item) => scale(item, item.extra ? 1 : entry.portion)),
   };
+}
+
+/** True when two meals have the same name and the same foods in the same amounts. */
+export function isSameMeal(a: Pick<SavedMeal, 'name' | 'items'>, b: Pick<SavedMeal, 'name' | 'items'>) {
+  const key = (item: NewItem) =>
+    [item.foodId, item.name, item.grams === null ? null : Math.round(item.grams * 10), Math.round(item.nutrients.calories * 10), Math.round(item.nutrients.protein * 10)].join('|');
+  return (
+    a.name.trim().toLowerCase() === b.name.trim().toLowerCase() &&
+    a.items.length === b.items.length &&
+    a.items.every((item, i) => key(item) === key(b.items[i]))
+  );
 }
 
 /** One whole serving more or fewer, from 1 to 50. */

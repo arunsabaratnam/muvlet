@@ -1,10 +1,10 @@
 import { StyleSheet } from 'react-native';
 
-import { colors, fonts } from '@/constants/theme';
+import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
 /** Food's colours for each nutrient, as on the canvas: protein matches Today's protein ring. */
 /** How far text may grow with the phone's text size, so big figures still fit. */
-export const TEXT_GROWTH = 1.4;
+export const TEXT_GROWTH = MAX_TEXT_GROWTH;
 
 /** The drawn plate behind foods: its warm backdrop, rim and the food on it. */
 export const plateColors = { backdrop: '#F4EFE6', rim: '#E3DACB', plate: '#FFFFFF', food: '#EEE7DA' };

@@ -53,7 +53,9 @@ export async function pickPhoto(source: PhotoSource): Promise<PickResult> {
   try {
     const folder = photosFolder();
     folder.create({ intermediates: true, idempotent: true });
-    const name = `${newId()}.jpg`;
+    // Named for what it is: the library can hand back PNG or HEIC as well as JPEG.
+    const format = /\.(png|heic|heif|webp|jpe?g)$/i.exec(result.assets[0].uri)?.[1].toLowerCase();
+    const name = `${newId()}.${format === 'jpeg' || !format ? 'jpg' : format}`;
     await new File(result.assets[0].uri).copy(new File(folder, name));
     return { status: 'picked', name };
   } catch {

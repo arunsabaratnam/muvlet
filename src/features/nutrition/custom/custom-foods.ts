@@ -2,6 +2,7 @@ import type { Db } from '@/lib/db/types';
 
 import { newId } from '../log/repo';
 import type { NewItem, Nutrients } from '../log/types';
+import { holdsWords } from '../search-text';
 
 import { servingsLabel } from './servings';
 
@@ -75,16 +76,13 @@ export async function getCustomFood(db: Db, id: string): Promise<CustomFood | nu
 
 /** Saved foods whose names hold every word typed, in any order, most recently saved first. */
 export async function searchCustomFoods(db: Db, query: string, limit = 10): Promise<CustomFood[]> {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
+  if (!query.trim()) return [];
+  // Matched here rather than in SQL, whose lower() leaves accented capitals alone: a person's
+  // own foods are few enough to read them all.
   const rows = await db.getAllAsync<CustomFoodRow>(
-    `SELECT ${COLUMNS} FROM custom_food
-      WHERE deleted_at IS NULL AND ${words.map(() => "lower(name) LIKE ? ESCAPE '\\'").join(' AND ')}
-      ORDER BY updated_at DESC LIMIT ?`,
-    ...words.map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`),
-    limit,
+    `SELECT ${COLUMNS} FROM custom_food WHERE deleted_at IS NULL ORDER BY updated_at DESC`,
   );
-  return rows.map(toFood);
+  return rows.filter((row) => holdsWords(row.name, query)).slice(0, limit).map(toFood);
 }
 
 const times = (n: Nutrients, by: number): Nutrients => ({
