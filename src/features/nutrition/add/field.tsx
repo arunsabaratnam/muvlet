@@ -1,3 +1,4 @@
+import { useState, type Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, fonts } from '@/constants/theme';
@@ -12,19 +13,30 @@ type FieldProps = {
   numeric?: boolean;
   big?: boolean;
   placeholder?: string;
+  /** Ready to type into when the screen opens. */
+  autoFocus?: boolean;
+  ref?: Ref<TextInput>;
   style?: StyleProp<ViewStyle>;
 };
 
-/** A labelled box to type in, as on Quick add: the label above, an optional unit after. */
-export function Field({ label, value, onChangeText, unit, numeric, big, placeholder, style }: FieldProps) {
+/**
+ * A labelled box to type in, as on Quick add: the label above, an optional unit after. It's
+ * outlined only while it's being typed in.
+ */
+export function Field({ label, value, onChangeText, unit, numeric, big, placeholder, autoFocus, ref, style }: FieldProps) {
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.box, big && styles.bigBox, style]}>
+    <View style={[styles.box, big && styles.bigBox, focused && styles.focused, style]}>
       <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.label}>{label}</Text>
       <View style={styles.row}>
         <TextInput maxFontSizeMultiplier={TEXT_GROWTH}
+          ref={ref}
           accessibilityLabel={label}
           value={value}
           onChangeText={onChangeText}
+          autoFocus={autoFocus}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           keyboardType={numeric ? 'decimal-pad' : 'default'}
           placeholder={placeholder}
           placeholderTextColor={colors.textFaint}
@@ -48,10 +60,12 @@ const styles = StyleSheet.create({
   },
   bigBox: {
     borderWidth: 2,
-    borderColor: colors.primary,
     borderRadius: 22,
     paddingVertical: 16,
     paddingHorizontal: 20,
+  },
+  focused: {
+    borderColor: colors.primary,
   },
   label: {
     fontFamily: fonts.bodySemiBold,

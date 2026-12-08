@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { Alert } from 'react-native';
@@ -67,6 +67,83 @@ test('the name carries over from search', async () => {
   expect(await screen.findByDisplayValue('pad thai')).toBeOnTheScreen();
 });
 
+test('Calories is ready to type into when it opens', async () => {
+  await renderFood(<QuickAddScreen />);
+  expect(await screen.findByLabelText('Calories')).toHaveProp('autoFocus', true);
+  expect(screen.getByLabelText('Protein')).not.toHaveProp('autoFocus', true);
+});
+
+test('in Just meals, Protein is ready to type into', async () => {
+  await renderFood(<QuickAddScreen />, { overrides: { showFirst: 'meals' } });
+  expect(await screen.findByLabelText('Protein')).toHaveProp('autoFocus', true);
+});
+
+describe('an empty Calories box', () => {
+  let alert: jest.SpyInstance;
+  beforeEach(() => (alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})));
+  afterEach(() => alert.mockRestore());
+
+  test('asks before logging 0 kcal', async () => {
+    const { db } = await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    expect(alert).toHaveBeenCalledWith(
+      'Log without calories?',
+      'This counts as 0 kcal toward today.',
+      expect.anything(),
+    );
+    expect(await getDay(db, today())).toEqual([]);
+  });
+
+  test('Log anyway logs it at 0 kcal', async () => {
+    const { db } = await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    const buttons: { text: string; onPress: () => void }[] = alert.mock.calls[0][2];
+    expect(buttons.map((b) => b.text)).toEqual(['Add calories', 'Log anyway']);
+    await act(async () => buttons[1].onPress());
+    const [entry] = await getDay(db, today());
+    expect(entry.items[0].nutrients).toEqual({ calories: 0, protein: 30, carbs: 0, fat: 0 });
+  });
+
+  test('Add calories logs nothing', async () => {
+    const { db } = await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    await act(async () => alert.mock.calls[0][2][0].onPress());
+    expect(await getDay(db, today())).toEqual([]);
+  });
+
+  test('a double tap on Add asks once', async () => {
+    await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    const add = screen.getByRole('button', { name: addLabel() });
+    const tap = { nativeEvent: {}, isDefaultPrevented: () => false, preventDefault() {}, stopPropagation() {} };
+    await act(async () => {
+      add.props.onClick(tap);
+      add.props.onClick(tap);
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+  });
+
+  test('after answering, Add asks again', async () => {
+    await renderFood(<QuickAddScreen />);
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    await act(async () => alert.mock.calls[0][2][0].onPress());
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    expect(alert).toHaveBeenCalledTimes(2);
+  });
+
+  test('Just meals never asks', async () => {
+    const { db } = await renderFood(<QuickAddScreen />, { overrides: { showFirst: 'meals' } });
+    await fireEvent.changeText(await screen.findByLabelText('Protein'), '30');
+    await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
+    expect(alert).not.toHaveBeenCalled();
+    expect(await getDay(db, today())).toHaveLength(1);
+  });
+});
+
 test('Just meals asks for no calories', async () => {
   await renderFood(<QuickAddScreen />, { overrides: { showFirst: 'meals' } });
   expect(await screen.findByLabelText('Protein')).toBeOnTheScreen();
@@ -83,7 +160,8 @@ test('it logs to the day being looked at', async () => {
   const yesterday = addDays(today(), -1);
   jest.mocked(useLocalSearchParams).mockReturnValue({ day: yesterday });
   const { db } = await renderFood(<QuickAddScreen />);
-  await fireEvent.changeText(await screen.findByLabelText('Name'), 'Late snack');
+  await fireEvent.changeText(await screen.findByLabelText('Calories'), '250');
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Late snack');
   await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
   const [entry] = await getDay(db, yesterday);
   expect(entry?.name).toBe('Late snack');
@@ -92,7 +170,8 @@ test('it logs to the day being looked at', async () => {
 test('if saving fails, it says so and Add works again', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await renderFood(<QuickAddScreen />, { db: failing(await foodDb(), 'writes') });
-  await fireEvent.changeText(await screen.findByLabelText('Name'), 'Toast');
+  await fireEvent.changeText(await screen.findByLabelText('Calories'), '180');
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Toast');
   await fireEvent.press(screen.getByRole('button', { name: addLabel() }));
   expect(alert).toHaveBeenCalledWith("Couldn't save that", expect.any(String));
   expect(screen.getByRole('button', { name: addLabel() })).toBeEnabled();

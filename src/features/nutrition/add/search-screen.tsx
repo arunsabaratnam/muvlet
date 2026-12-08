@@ -23,6 +23,7 @@ import { entryTotals, itemNutrients } from '../log/totals';
 import type { LogEntry } from '../log/types';
 import { useOptionalMealDraft } from '../photos/meal-draft';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
+import { useShowCalories } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
@@ -123,6 +124,7 @@ function singleFood(entry: LogEntry) {
 export default function SearchScreen() {
   const { day, addTo } = useLocalSearchParams<{ day?: string; addTo?: string }>();
   const log = useFoodLog();
+  const showCalories = useShowCalories();
   const draft = useOptionalMealDraft();
   const recent = useRecent();
   // Which photo the sheet is for: a meal ("Snap it instead") or a nutrition label.
@@ -235,7 +237,7 @@ export default function SearchScreen() {
           <Pressable accessibilityRole="button" onPress={quickAdd} style={styles.quickAdd}>
             <PlusIcon />
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>
-              Quick add calories
+              {showCalories ? 'Quick add calories' : 'Quick add'}
             </Text>
           </Pressable>
         )}
