@@ -162,7 +162,7 @@ test('two quick changes never show the first again while the second saves', asyn
 
 test('Done on a food whose grams are unchanged writes nothing', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Grilled chicken, 130 g,/ }));
   await fireEvent.press(screen.getByText('Done'));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(screen.queryByText('Saved')).toBeNull();
@@ -199,7 +199,7 @@ test('tapping the portion already chosen writes nothing', async () => {
 
 test('changing the grams works the item out again', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Grilled chicken, 130 g,/ }));
   await fireEvent.changeText(screen.getByLabelText('Grams'), '200');
   await fireEvent.press(screen.getByText('Done'));
   // 161.5 kcal per 100 g × 200 g = 323 kcal; with the rice, 583.
@@ -265,6 +265,30 @@ test('the When pill is a full-size touch target', async () => {
   expect(pill).toHaveStyle({ minHeight: 44 });
 });
 
+test('each food shows its amount and protein, with its calories', async () => {
+  await openBowl();
+  expect(await screen.findByText('130 g · 36 g protein')).toBeOnTheScreen();
+  expect(screen.getByText('210 kcal')).toBeOnTheScreen();
+  // A quick add has no amount: just its protein.
+  expect(screen.getByText('5 g protein')).toBeOnTheScreen();
+});
+
+test('a food row tells VoiceOver everything it shows', async () => {
+  await openBowl();
+  expect(await screen.findByRole('button', { name: 'Grilled chicken, 130 g, 36 g protein, 210 kcal' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'White rice, 5 g protein, 260 kcal' })).toBeOnTheScreen();
+});
+
+test('in Just meals a food row shows its protein, not calories', async () => {
+  const db = await foodDb({ seed: [bowl], overrides: { showFirst: 'meals' } });
+  const [entry] = await getDay(db, today());
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
+  await renderFood(<LoggedMealScreen />, { db });
+  expect(await screen.findByRole('button', { name: 'Grilled chicken, 130 g, 36 g protein' })).toBeOnTheScreen();
+  expect(screen.getByText('36 g protein')).toBeOnTheScreen();
+  expect(screen.queryByText(/kcal/)).toBeNull();
+});
+
 test('the When pill gives the time with AM or PM', async () => {
   await openBowl();
   expect(await screen.findByRole('button', { name: 'Today · Lunch · 12:40 PM' })).toBeOnTheScreen();
@@ -319,7 +343,7 @@ test('a food added from Search is in the meal, with the other changes', async ()
 
 test('an item can be removed from a logged meal', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Grilled chicken, 130 g,/ }));
   await fireEvent.press(screen.getByText('Remove from meal'));
   expect(screen.queryByText('Grilled chicken')).toBeNull();
   await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['White rice']));
@@ -327,7 +351,7 @@ test('an item can be removed from a logged meal', async () => {
 
 test('removing a food saves at once, and Undo puts it back where it was', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Grilled chicken, 130 g,/ }));
   await fireEvent.press(screen.getByText('Remove from meal'));
   expect(screen.getByText('Grilled chicken removed')).toBeOnTheScreen();
   await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['White rice']));
@@ -340,9 +364,9 @@ test('removing a food saves at once, and Undo puts it back where it was', async 
 
 test('Undo after a further edit puts the food back and keeps the edit', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Grilled chicken, 130 g,/ }));
   await fireEvent.press(screen.getByText('Remove from meal'));
-  await fireEvent.press(screen.getByLabelText('Edit White rice'));
+  await fireEvent.press(screen.getByRole('button', { name: /^White rice,/ }));
   await fireEvent.changeText(screen.getByLabelText('Calories'), '310');
   await fireEvent.press(screen.getByText('Done'));
   await storedSoon(db, id, (entry) => expect(entry?.items[0].nutrients.calories).toBe(310));
@@ -362,7 +386,7 @@ test("a food's swipe Remove removes it, with Undo", async () => {
 
 test("VoiceOver's Remove action on a food removes it", async () => {
   const { db, id } = await openBowl();
-  await fireEvent(await screen.findByLabelText('Edit White rice'), 'accessibilityAction', {
+  await fireEvent(await screen.findByRole('button', { name: /^White rice,/ }), 'accessibilityAction', {
     nativeEvent: { actionName: 'remove' },
   });
   expect(screen.getByText('White rice removed')).toBeOnTheScreen();
@@ -371,7 +395,7 @@ test("VoiceOver's Remove action on a food removes it", async () => {
 
 test('an item without a weight can be removed too', async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^White rice,/ }));
   expect(screen.queryByLabelText('Grams')).toBeNull();
   await fireEvent.press(screen.getByText('Remove from meal'));
   await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['Grilled chicken']));
@@ -379,7 +403,7 @@ test('an item without a weight can be removed too', async () => {
 
 test("a quick add's numbers can be changed and saved", async () => {
   const { db, id } = await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^White rice,/ }));
   await fireEvent.changeText(screen.getByLabelText('Calories'), '310');
   await fireEvent.changeText(screen.getByLabelText('Protein'), '6');
   await fireEvent.press(screen.getByText('Done'));
@@ -394,7 +418,7 @@ test("Done on a quick add's numbers with nothing changed writes nothing", async 
   const [entry] = await getDay(db, today());
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
   await renderFood(<LoggedMealScreen />, { db });
-  await fireEvent.press(await screen.findByLabelText('Edit Shake'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^Shake,/ }));
   await fireEvent.press(screen.getByText('Done'));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(screen.queryByText('Saved')).toBeNull();
@@ -403,7 +427,7 @@ test("Done on a quick add's numbers with nothing changed writes nothing", async 
 
 test("a quick add's numbers refuse what can't be real", async () => {
   await openBowl();
-  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^White rice,/ }));
   await fireEvent.changeText(screen.getByLabelText('Calories'), '99999');
   expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
 });
@@ -413,7 +437,7 @@ test("in Just meals, a quick add's numbers are protein only", async () => {
   const [entry] = await getDay(db, today());
   jest.mocked(useLocalSearchParams).mockReturnValue({ id: entry.id });
   await renderFood(<LoggedMealScreen />, { db });
-  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  await fireEvent.press(await screen.findByRole('button', { name: /^White rice,/ }));
   expect(screen.getByLabelText('Protein')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Calories')).toBeNull();
 });

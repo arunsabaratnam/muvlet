@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Svg, { Path } from 'react-native-svg';
 
 import { colors, fonts } from '@/constants/theme';
+import { withCommas } from '@/features/onboarding/plan';
 
 import { PlusIcon } from '../add/plus-icon';
-import { Kcal } from '../kcal';
 import { itemNutrients } from '../log/totals';
 import type { LogItem } from '../log/types';
-import { TEXT_GROWTH } from '../styles';
+import { useShowCalories } from '../settings-store';
+import { food, TEXT_GROWTH } from '../styles';
 
 import { AmountSheet } from './amount-sheet';
 
@@ -27,7 +29,36 @@ type MealItemsProps = {
   swipeToRemove?: boolean;
 };
 
-/** "In this meal": each food with its amount (tap to change or remove), and "Add item". */
+function Chevron() {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24">
+      <Path
+        d="M9 6l6 6-6 6"
+        fill="none"
+        stroke={colors.textFaint}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+/** What a food's row says: its amount (if it has one), its protein and its calories. */
+function rowText(item: LogItem, showCalories: boolean) {
+  const amount =
+    item.grams !== null && item.per100g !== null ? `${Math.round(item.grams)} g` : item.amountLabel;
+  const protein = `${Math.round(item.nutrients.protein)} g protein`;
+  const kcal = `${withCommas(Math.round(item.nutrients.calories))} kcal`;
+  return {
+    // Calories on the right; in Just meals, protein takes their place.
+    meta: [amount, showCalories ? protein : null].filter(Boolean).join(' · '),
+    value: showCalories ? kcal : protein,
+    label: [item.name, amount, protein, showCalories ? kcal : null].filter(Boolean).join(', '),
+  };
+}
+
+/** "In this meal": a card of the foods (tap one to change or remove it), and "Add item". */
 export function MealItems({
   items,
   onChange,
@@ -38,6 +69,7 @@ export function MealItems({
   swipeToRemove = false,
 }: MealItemsProps) {
   const [editing, setEditing] = useState<LogItem | null>(null);
+  const showCalories = useShowCalories();
   const remove = (item: LogItem) =>
     onRemove ? onRemove(item) : onChange(items.filter((i) => i.id !== item.id));
 
@@ -55,50 +87,64 @@ export function MealItems({
       <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityRole="header" style={styles.heading}>
         {heading}
       </Text>
-      {items.map((item) => {
-        // Foods with a weight change by grams; anything else can only be removed.
-        const weighed = item.grams !== null && item.per100g !== null;
-        const row = (
-          <View key={item.id} style={[styles.item, swipeToRemove && styles.swipeRow]}>
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.name}>
-              {item.name}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={weighed ? `${item.name} amount, ${item.grams} grams` : `Edit ${item.name}`}
-              // VoiceOver's actions rotor offers Remove too.
-              accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
-              onAccessibilityAction={(event) => event.nativeEvent.actionName === 'remove' && remove(item)}
-              onPress={() => setEditing(item)}
-              style={styles.amount}>
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.amountText}>
-                {weighed ? `${Math.round(item.grams!)} g` : 'Edit'}
-              </Text>
-            </Pressable>
-            <Kcal value={item.nutrients.calories} style={styles.kcal} />
-          </View>
-        );
-        if (!swipeToRemove) return row;
-        return (
-          <ReanimatedSwipeable
-            key={item.id}
-            friction={2}
-            rightThreshold={40}
-            renderRightActions={() => (
+      {items.length ? (
+        <View style={[food.card, styles.card]}>
+          {items.map((item, i) => {
+            const { meta, value, label } = rowText(item, showCalories);
+            const row = (
               <Pressable
+                key={item.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Remove ${item.name}`}
-                onPress={() => remove(item)}
-                style={styles.swipeRemove}>
-                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.swipeRemoveText}>
-                  Remove
+                accessibilityLabel={label}
+                accessibilityHint="Change the amount, or remove it"
+                // VoiceOver's actions rotor offers Remove too.
+                accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
+                onAccessibilityAction={(event) => event.nativeEvent.actionName === 'remove' && remove(item)}
+                onPress={() => setEditing(item)}
+                style={({ pressed }) => [
+                  styles.row,
+                  i < items.length - 1 && styles.divider,
+                  pressed && styles.pressed,
+                ]}>
+                <View style={styles.middle}>
+                  <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.name} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  {meta ? (
+                    <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.meta}>
+                      {meta}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.value}>
+                  {value}
                 </Text>
+                <Chevron />
               </Pressable>
-            )}>
-            {row}
-          </ReanimatedSwipeable>
-        );
-      })}
+            );
+            if (!swipeToRemove) return row;
+            return (
+              <ReanimatedSwipeable
+                key={item.id}
+                friction={2}
+                rightThreshold={40}
+                renderRightActions={() => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item.name}`}
+                    onPress={() => remove(item)}
+                    style={styles.swipeRemove}>
+                    <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.swipeRemoveText}>
+                      Remove
+                    </Text>
+                  </Pressable>
+                )}>
+                {row}
+              </ReanimatedSwipeable>
+            );
+          })}
+        </View>
+      ) : null}
       <Pressable accessibilityRole="button" onPress={onAddItem} style={styles.add}>
         <PlusIcon />
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.addText}>
@@ -140,9 +186,45 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: colors.text,
   },
-  // A swiping row covers its Remove until it slides.
-  swipeRow: {
-    backgroundColor: colors.background,
+  // Rows sit on the card's white, which also covers a row's Remove until it slides.
+  card: {
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 64,
+    paddingVertical: 12,
+    paddingLeft: 16,
+    paddingRight: 12,
+    backgroundColor: colors.surface,
+  },
+  divider: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceMuted,
+  },
+  pressed: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  middle: {
+    flex: 1,
+    gap: 3,
+  },
+  name: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 16,
+    color: colors.text,
+  },
+  meta: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.textMuted,
+  },
+  value: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 15,
+    color: colors.text,
   },
   swipeRemove: {
     justifyContent: 'center',
@@ -153,41 +235,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bodyBold,
     fontSize: 15,
     color: colors.onPrimary,
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceMuted,
-  },
-  name: {
-    flex: 1,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    color: colors.text,
-  },
-  amount: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  amountText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 15,
-    color: colors.text,
-  },
-  kcal: {
-    width: 72,
-    textAlign: 'right',
-    fontFamily: fonts.body,
-    fontSize: 15,
-    color: colors.textMuted,
   },
   add: {
     alignSelf: 'flex-start',
