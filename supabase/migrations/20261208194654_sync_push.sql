@@ -10,8 +10,11 @@ $$;
 
 -- One record as a phone sees it: what pull returns, and the winner a losing push gets back.
 -- Null if it doesn't exist. STABLE, so inside sync_pull it reads the same snapshot as the rest.
+-- Numbers reach JSON through their text form, which is rounded to 15 digits whenever a session
+-- has extra_float_digits at 0; at 1 it's the shortest exact form, so a phone gets back exactly
+-- the double it sent (0.30000000000000004 stays 0.30000000000000004).
 create function private.record_json(uid uuid, kind text, rid text) returns jsonb
-language plpgsql stable set search_path = '' as $$
+language plpgsql stable set search_path = '' set extra_float_digits = 1 as $$
 declare
   r jsonb;
 begin

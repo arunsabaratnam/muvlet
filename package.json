@@ -54,7 +54,8 @@
     "foods:build": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-foods.ts",
     "db:start": "supabase start -x studio,imgproxy,realtime,storage-api,logflare,vector,supavisor",
     "db:test": "supabase test db supabase/tests/database",
-    "test:integration": "node --test --test-concurrency=1 supabase/tests/integration/*.test.ts"
+    "test:integration": "node --test --test-concurrency=1 supabase/tests/integration/*.test.ts",
+    "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts"
   },
   "private": true,
   "jest": {
