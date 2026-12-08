@@ -44,6 +44,24 @@ export const MIGRATIONS: ((db: Db) => Promise<void>)[] = [
       );
       CREATE INDEX log_item_entry ON log_item (entry_id, position);
     `),
+  // 3: foods people saved from a nutrition label, with their values per serving.
+  (db) =>
+    db.execAsync(`
+      CREATE TABLE custom_food (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        serving_label TEXT NOT NULL,
+        serving_grams REAL,
+        calories REAL NOT NULL,
+        protein REAL NOT NULL,
+        carbs REAL NOT NULL,
+        fat REAL NOT NULL,
+        photo_uri TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+    `),
 ];
 
 /** Runs the migrations this database hasn't had yet, each with its version bump, or none. */

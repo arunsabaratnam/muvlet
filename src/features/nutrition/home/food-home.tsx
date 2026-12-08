@@ -9,12 +9,28 @@ import { colors, fonts } from '@/constants/theme';
 
 import { addDays, useToday } from '../log/dates';
 import { useDayLog } from '../log/store';
+import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { food, TEXT_GROWTH } from '../styles';
 
 import { DaySwitcher } from './day-switcher';
 import { MealRow } from './meal-row';
 import { SummaryCard } from './summary-card';
 import { UndoToast } from './undo-toast';
+
+function CameraIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24">
+      <Path
+        d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"
+        fill="none"
+        stroke={colors.surface}
+        strokeWidth={2}
+        strokeLinejoin="round"
+      />
+      <Circle cx={12} cy={13} r={3.5} fill="none" stroke={colors.surface} strokeWidth={2} />
+    </Svg>
+  );
+}
 
 function SearchIcon() {
   return (
@@ -40,6 +56,7 @@ export default function FoodHome() {
   const today = useToday();
   // Days back from today, so the tab follows the clock past midnight.
   const [back, setBack] = useState(0);
+  const [snapping, setSnapping] = useState(false);
   const day = addDays(today, -back);
   const { entries, loading, error, retry } = useDayLog(day);
 
@@ -60,15 +77,20 @@ export default function FoodHome() {
 
         <SummaryCard day={day} today={today} entries={entries} />
 
-        <Button
-          title="Search"
-          variant="secondary"
-          icon={<SearchIcon />}
-          // Logging while looking at another day logs to that day.
-          onPress={() =>
-            router.push({ pathname: '/log/search', params: back ? { day } : {} })
-          }
-        />
+        <View style={styles.actions}>
+          <View style={styles.snap}>
+            <Button title="Snap a meal" icon={<CameraIcon />} onPress={() => setSnapping(true)} />
+          </View>
+          <Button
+            title="Search"
+            variant="secondary"
+            icon={<SearchIcon />}
+            // Logging while looking at another day logs to that day.
+            onPress={() =>
+              router.push({ pathname: '/log/search', params: back ? { day } : {} })
+            }
+          />
+        </View>
 
         <View style={styles.section}>
           <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityRole="header" style={food.heading}>
@@ -101,11 +123,27 @@ export default function FoodHome() {
         </View>
       </ScrollView>
       <UndoToast />
+      <PhotoSourceSheet
+        visible={snapping}
+        title="Snap a meal"
+        onClose={() => setSnapping(false)}
+        onPicked={(photo) => {
+          setSnapping(false);
+          router.push({ pathname: '/log/photo-meal', params: back ? { photo, day } : { photo } });
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  actions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  snap: {
+    flex: 1,
+  },
   section: {
     gap: 12,
   },

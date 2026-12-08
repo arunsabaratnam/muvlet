@@ -8,6 +8,7 @@ import { Kcal } from '../kcal';
 import { clockLabel, SLOT_LABELS } from '../log/dates';
 import { entryTotals } from '../log/totals';
 import type { LogEntry } from '../log/types';
+import { photoSource } from '../photos/photos';
 import { plateColors, TEXT_GROWTH } from '../styles';
 
 /** The meal's photo, or an empty plate when there isn't one. */
@@ -15,7 +16,12 @@ export function MealThumb({ uri, size = 54 }: { uri: string | null; size?: numbe
   return (
     <View style={[styles.thumb, { width: size, height: size }]}>
       {uri ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image
+          testID="meal-photo"
+          source={{ uri: photoSource(uri) ?? undefined }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
       ) : (
         <Svg width={size * 0.8} height={size * 0.8} viewBox="0 0 100 100">
           <Circle cx={50} cy={50} r={44} fill={colors.surface} stroke={plateColors.rim} strokeWidth={3} />

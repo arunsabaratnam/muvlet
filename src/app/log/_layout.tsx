@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/theme';
+import { MealDraftProvider } from '@/features/nutrition/photos/meal-draft';
 
 /**
  * Logging screens, in a sheet over the tabs that closes back to where it was opened. The sheet
@@ -10,9 +11,12 @@ import { colors } from '@/constants/theme';
 export default function LogLayout() {
   return (
     <SafeAreaProvider>
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
-      />
+      {/* A photo meal's foods, while Search and food pages add to it. */}
+      <MealDraftProvider>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+        />
+      </MealDraftProvider>
     </SafeAreaProvider>
   );
 }

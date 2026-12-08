@@ -1,8 +1,13 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+import { Text } from 'react-native';
 
 import { addDays, today } from '../log/dates';
 import { getDay, getEntry } from '../log/repo';
+import { saveCustomFood } from '../custom/custom-foods';
+import { useMealDraft } from '../photos/meal-draft';
+import { pickPhoto } from '../photos/photos';
 import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import SearchScreen from './search-screen';
@@ -11,6 +16,23 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
+
+jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+/** Shows what the photo meal's draft holds. */
+function DraftProbe() {
+  const { items } = useMealDraft();
+  return <Text>{items.length ? `draft: ${items.map((i) => i.name).join(', ')}` : 'draft: empty'}</Text>;
+}
 
 const yesterday = addDays(today(), -1);
 const seed = [
@@ -138,4 +160,98 @@ test('a recent meal of one database food opens its page at the amount logged', a
     pathname: '/log/food/[id]',
     params: { id: '1004', grams: '63' },
   });
+});
+
+test('adding to a photo meal puts the food in its draft and goes back to it', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ addTo: 'draft' });
+  await renderFood(
+    <>
+      <SearchScreen />
+      <DraftProbe />
+    </>,
+  );
+  await type('banana');
+  await fireEvent.press(await screen.findByLabelText('Add Banana'));
+  expect(screen.getByText('draft: Banana')).toBeOnTheScreen();
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('Snap it instead names the meal with the words typed', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'p.jpg' });
+  await renderFood(<SearchScreen />);
+  await type('pad thai');
+  await fireEvent.press(await screen.findByText('Snap it instead'));
+  await fireEvent.press(screen.getByText('Choose from photos'));
+  expect(router.push).toHaveBeenCalledWith({
+    pathname: '/log/photo-meal',
+    params: { photo: 'p.jpg', name: 'pad thai' },
+  });
+});
+
+test('Scan a label opens the photo sheet, and a picked photo opens the label', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'l.jpg' });
+  await renderFood(<SearchScreen />);
+  await fireEvent.press(await screen.findByLabelText('Scan a label'));
+  await fireEvent.press(screen.getByText('Choose from photos'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { photo: 'l.jpg' } });
+});
+
+const savedBar = {
+  name: 'Peanut butter protein bar',
+  servingLabel: '1 bar',
+  servingGrams: 60,
+  perServing: { calories: 240, protein: 20, carbs: 22, fat: 8 },
+  photoUri: null,
+};
+
+test('saved foods show first under Your foods', async () => {
+  const db = await foodDb();
+  await saveCustomFood(db, savedBar);
+  await renderFood(<SearchScreen />, { db });
+  await type('bar');
+  expect(await screen.findByText('Your foods')).toBeOnTheScreen();
+  expect(screen.getByText('1 bar · 240 kcal')).toBeOnTheScreen();
+});
+
+test('+ on a saved food logs one serving of it', async () => {
+  const db = await foodDb();
+  const saved = await saveCustomFood(db, savedBar);
+  await renderFood(<SearchScreen />, { db });
+  await type('protein bar');
+  await fireEvent.press(await screen.findByLabelText('Add Peanut butter protein bar'));
+  const [entry] = await getDay(db, today());
+  expect(entry.items[0]).toMatchObject({ foodId: `custom:${saved.id}`, amountLabel: '1 bar (60 g)' });
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('tapping a saved food opens it to log again', async () => {
+  const db = await foodDb();
+  const saved = await saveCustomFood(db, savedBar);
+  await renderFood(<SearchScreen />, { db });
+  await type('bar');
+  await fireEvent.press(await screen.findByText('Peanut butter protein bar'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { food: saved.id } });
+});
+
+test('a saved food can go into a meal being added to', async () => {
+  const db = await foodDb();
+  await saveCustomFood(db, savedBar);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ addTo: 'draft' });
+  await renderFood(
+    <>
+      <SearchScreen />
+      <DraftProbe />
+    </>,
+    { db },
+  );
+  await type('bar');
+  await fireEvent.press(await screen.findByLabelText('Add Peanut butter protein bar'));
+  expect(screen.getByText('draft: Peanut butter protein bar')).toBeOnTheScreen();
+});
+
+test('a recent saved food opens its label to log again, not the food database', async () => {
+  const bar = { ...quickItem('Protein bar', 240, 20), foodId: 'custom:abc', grams: 60, amountLabel: '1 bar (60 g)' };
+  await renderFood(<SearchScreen />, { seed: [mealOn('Protein bar', [bar], { day: yesterday })] });
+  await fireEvent.press(await screen.findByText('Protein bar'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { food: 'abc' } });
 });

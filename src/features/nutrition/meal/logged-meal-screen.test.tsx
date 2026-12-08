@@ -153,3 +153,21 @@ test('a food added while editing joins the edits instead of wiping them', async 
   expect(saved?.portion).toBe(0.5);
   expect(saved?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice', 'Banana']);
 });
+
+test('an item can be removed from a logged meal', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(screen.getByText('Remove from meal'));
+  expect(screen.queryByText('Grilled chicken')).toBeNull();
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect((await getEntry(db, id))?.items.map((i) => i.name)).toEqual(['White rice']);
+});
+
+test('an item without a weight can be removed too', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Edit White rice'));
+  expect(screen.queryByLabelText('Grams')).toBeNull();
+  await fireEvent.press(screen.getByText('Remove from meal'));
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect((await getEntry(db, id))?.items.map((i) => i.name)).toEqual(['Grilled chicken']);
+});

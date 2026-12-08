@@ -14,6 +14,7 @@ import { useDayLog, useEntry, useFoodLog } from '../log/store';
 import { dayTotals, itemNutrients } from '../log/totals';
 import { AmountSheet } from '../meal/amount-sheet';
 import { WhenSheet, type When } from '../meal/when-sheet';
+import { useOptionalMealDraft } from '../photos/meal-draft';
 import { useNutritionSettings } from '../settings-store';
 import { food as foodStyles, nutrientColors, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
@@ -65,7 +66,10 @@ function FoodDetail({ food }: { food: Food }) {
   const { settings } = useNutritionSettings();
   const current = useToday();
   const { busy, run } = useBusy();
-  const { entry: meal } = useEntry(addTo ?? '');
+  const draft = useOptionalMealDraft();
+  // 'draft' is the photo meal being put together; any other `addTo` is a logged meal.
+  const toDraft = addTo === 'draft';
+  const { entry: meal } = useEntry(addTo && !toDraft ? addTo : '');
   const tiles = portionTiles(food);
 
   const [amount, setAmount] = useState(() => startingAmount(food, tiles, grams));
@@ -87,13 +91,16 @@ function FoodDetail({ food }: { food: Food }) {
     run(async () => {
       const item = foodItem(food, amount.grams, amount.label);
       try {
-        if (addTo) await log.addItem(addTo, item);
+        if (toDraft) draft?.add(item);
+        else if (addTo) await log.addItem(addTo, item);
         else await log.add(entryOf(when, item));
       } catch {
         Alert.alert("Couldn't save that", 'Nothing was logged. Check your phone has space, then try again.');
         return;
       }
-      if (addTo) router.dismissTo({ pathname: '/food/meal/[id]', params: { id: addTo } });
+      // Back past Search to the photo meal; or to the logged meal; or close logging.
+      if (toDraft) router.dismiss(2);
+      else if (addTo) router.dismissTo({ pathname: '/food/meal/[id]', params: { id: addTo } });
       else router.dismissTo('/food');
     });
 
@@ -162,8 +169,14 @@ function FoodDetail({ food }: { food: Food }) {
           </Text>
         ) : null}
         <Button
-          title={addTo ? `Add to ${meal?.name ?? 'meal'}` : `Add to ${SLOT_LABELS[when.slot].toLowerCase()}`}
-          disabled={busy || (!!addTo && !meal)}
+          title={
+            toDraft
+              ? 'Add to meal'
+              : addTo
+                ? `Add to ${meal?.name ?? 'meal'}`
+                : `Add to ${SLOT_LABELS[when.slot].toLowerCase()}`
+          }
+          disabled={busy || (!!addTo && !toDraft && !meal)}
           onPress={add}
         />
       </View>

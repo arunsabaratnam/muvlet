@@ -31,6 +31,14 @@
       ],
       "expo-sqlite",
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "muvlet uses the camera to photograph your meals and nutrition labels.",
+          "photosPermission": "muvlet lets you choose a meal or label photo from your library.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "ios": {

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
 import { useDb } from '@/lib/db/context';
 
+import { customItem, searchCustomFoods, type CustomFood } from '../custom/custom-foods';
 import { useFoodSearch } from '../foods/hooks';
 import { foodItem } from '../foods/portions';
 import type { FoodHit } from '../foods/types';
@@ -17,14 +18,32 @@ import { copyToNow, entryOf, whenNow } from '../log/copy';
 import { addDays, today } from '../log/dates';
 import { recentEntries } from '../log/repo';
 import { useFoodLog } from '../log/store';
-import { entryTotals } from '../log/totals';
+import { entryTotals, itemNutrients } from '../log/totals';
 import type { LogEntry } from '../log/types';
+import { useOptionalMealDraft } from '../photos/meal-draft';
+import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { food, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
 
 import { CloseButton } from './close-button';
 import { FoodRow, rowStyles } from './food-row';
 import { PlusIcon } from './plus-icon';
+
+/** A label-scan mark: corners around lines of text. */
+function LabelIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24">
+      <Path
+        d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"
+        fill="none"
+        stroke={colors.text}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 
 /** How far back Recent looks. */
 const RECENT_DAYS = 14;
@@ -46,27 +65,54 @@ function useRecent() {
   return recent;
 }
 
-/** The database food a recent meal is, if it's just one. */
+/** Saved foods whose names hold what's typed. */
+function useCustomFoods(typed: string) {
+  const db = useDb();
+  const [found, setFound] = useState<CustomFood[]>([]);
+  useEffect(() => {
+    let live = true;
+    searchCustomFoods(db, typed)
+      .then((foods) => live && setFound(foods))
+      // Your foods is a shortcut: the rest of Search works without it.
+      .catch(() => live && setFound([]));
+    return () => {
+      live = false;
+    };
+  }, [db, typed]);
+  return typed ? found : [];
+}
+
+/**
+ * Where a recent meal of a single food opens: a saved label food's label, or a database food's
+ * page at the amount logged. Null for anything else.
+ */
 function singleFood(entry: LogEntry) {
   const [item, ...rest] = entry.items;
-  return item?.foodId && item.grams !== null && !rest.length ? item : null;
+  if (!item?.foodId || rest.length) return null;
+  if (item.foodId.startsWith('custom:')) return { kind: 'label' as const, id: item.foodId.slice(7) };
+  return item.grams !== null ? { kind: 'food' as const, id: item.foodId, grams: item.grams } : null;
 }
 
 /**
  * Find something to log: recent meals, foods from the database, and Quick add for anything
- * else. With `addTo`, it finds a food to add to that logged meal instead.
+ * else. With `addTo`, it finds a food to add to that logged meal instead ('draft': the photo
+ * meal being put together).
  */
 export default function SearchScreen() {
   const { day, addTo } = useLocalSearchParams<{ day?: string; addTo?: string }>();
   const log = useFoodLog();
+  const draft = useOptionalMealDraft();
   const recent = useRecent();
+  // Which photo the sheet is for: a meal ("Snap it instead") or a nutrition label.
+  const [photoFor, setPhotoFor] = useState<'meal' | 'label' | null>(null);
   const [query, setQuery] = useState('');
   const typed = query.trim();
   const { hits, status } = useFoodSearch(typed);
+  const yours = useCustomFoods(typed);
   const matching = addTo
     ? []
     : recent.filter((entry) => entry.name.toLowerCase().includes(typed.toLowerCase()));
-  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length;
+  const noMatch = typed !== '' && status === 'done' && !hits.length && !matching.length && !yours.length;
 
   const { busy, run } = useBusy();
   // Saves once however fast it's tapped, says so if it fails, and closes logging if it worked.
@@ -81,11 +127,14 @@ export default function SearchScreen() {
       router.back();
     });
   const relog = (entry: LogEntry) => save(() => log.add(copyToNow(entry, new Date(), day)));
-  const addFood = (hit: FoodHit) =>
+  // Logs an item now, or adds it to the meal being added to (a logged meal, or the photo meal).
+  const addItem = (item: ReturnType<typeof foodItem>) =>
     save(() => {
-      const item = foodItem(hit, hit.portion.grams, hit.portion.label);
+      if (addTo === 'draft') return Promise.resolve(draft?.add(item));
       return addTo ? log.addItem(addTo, item) : log.add(entryOf(whenNow(day), item));
     });
+  const addFood = (hit: FoodHit) => addItem(foodItem(hit, hit.portion.grams, hit.portion.label));
+  const addSaved = (food: CustomFood) => addItem(customItem(food, 1, food.id));
 
   const openFood = (id: string, grams?: number) =>
     router.push({
@@ -125,6 +174,15 @@ export default function SearchScreen() {
               returnKeyType="search"
               style={styles.input}
             />
+            {addTo ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Scan a label"
+                onPress={() => setPhotoFor('label')}
+                style={styles.scan}>
+                <LabelIcon />
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -153,7 +211,14 @@ export default function SearchScreen() {
                     <Pressable
                       accessibilityRole={single ? 'button' : undefined}
                       disabled={!single}
-                      onPress={() => single && openFood(single.foodId!, single.grams!)}
+                      onPress={() => {
+                        if (single?.kind === 'label')
+                          router.push({
+                            pathname: '/log/label',
+                            params: day ? { food: single.id, day } : { food: single.id },
+                          });
+                        else if (single) openFood(single.id, single.grams);
+                      }}
                       style={({ pressed }) => [rowStyles.open, pressed && rowStyles.pressed]}>
                       <MealThumb uri={entry.photoUri} size={50} />
                       <View style={rowStyles.middle}>
@@ -184,6 +249,36 @@ export default function SearchScreen() {
           </View>
         ) : null}
 
+        {yours.length ? (
+          <View style={styles.section}>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
+              Your foods
+            </Text>
+            <View style={[food.card, styles.list]}>
+              {yours.map((saved, i) => (
+                <FoodRow
+                  key={saved.id}
+                  name={saved.name}
+                  amountLabel={saved.servingLabel}
+                  nutrients={saved.perServing}
+                  last={i === yours.length - 1}
+                  busy={busy}
+                  // Adding to a meal, a tap adds it too; otherwise it opens to log again.
+                  onOpen={() =>
+                    addTo
+                      ? addSaved(saved)
+                      : router.push({
+                          pathname: '/log/label',
+                          params: day ? { food: saved.id, day } : { food: saved.id },
+                        })
+                  }
+                  onAdd={() => addSaved(saved)}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {hits.length ? (
           <View style={styles.section}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
@@ -193,7 +288,9 @@ export default function SearchScreen() {
               {hits.map((hit, i) => (
                 <FoodRow
                   key={hit.id}
-                  hit={hit}
+                  name={hit.name}
+                  amountLabel={hit.portion.label}
+                  nutrients={itemNutrients(hit.per100g, hit.portion.grams)}
                   last={i === hits.length - 1}
                   busy={busy}
                   onOpen={() => openFood(hit.id)}
@@ -209,7 +306,16 @@ export default function SearchScreen() {
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.noMatchText}>
               {`No match for “${typed}”`}
             </Text>
-            {addTo ? null : <Button title={`Quick add “${typed}”`} onPress={quickAdd} />}
+            {addTo ? null : (
+              <>
+                <Button title={`Quick add “${typed}”`} onPress={quickAdd} />
+                <Pressable accessibilityRole="button" onPress={() => setPhotoFor('meal')} style={styles.snap}>
+                  <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.quickAddText}>
+                    Snap it instead
+                  </Text>
+                </Pressable>
+              </>
+            )}
           </View>
         ) : null}
 
@@ -219,6 +325,21 @@ export default function SearchScreen() {
           </Text>
         ) : null}
       </ScrollView>
+      <PhotoSourceSheet
+        visible={photoFor !== null}
+        title={photoFor === 'label' ? 'Scan a label' : 'Snap a meal'}
+        onClose={() => setPhotoFor(null)}
+        onPicked={(photo) => {
+          const forLabel = photoFor === 'label';
+          setPhotoFor(null);
+          if (forLabel) router.push({ pathname: '/log/label', params: day ? { photo, day } : { photo } });
+          else
+            router.push({
+              pathname: '/log/photo-meal',
+              params: day ? { photo, name: typed, day } : { photo, name: typed },
+            });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -240,6 +361,15 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.primary,
     backgroundColor: colors.surface,
+  },
+  scan: {
+    width: 44,
+    height: 44,
+    marginRight: -8,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
   },
   input: {
     flex: 1,
@@ -281,6 +411,12 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: 16,
     paddingTop: 24,
+  },
+  snap: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: -6,
   },
   noMatchText: {
     textAlign: 'center',

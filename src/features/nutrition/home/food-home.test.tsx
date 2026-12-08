@@ -1,13 +1,26 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
 
 import { addDays, dayLabel, today } from '../log/dates';
+import { pickPhoto } from '../photos/photos';
 import { failing, foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
 
 import FoodHome from './food-home';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+}));
+
+jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
 }));
 
 const now = today();
@@ -73,10 +86,24 @@ test('big figures grow with the text size, but only so far', async () => {
 });
 
 test('all of Food home grows with the text size, but only so far, in every mode', async () => {
-  // Search is the app-wide button, sized for the whole app.
+  // Search and Snap a meal are the app-wide button, sized for the whole app.
   for (const showFirst of ['meals', 'protein', 'calories'] as const) {
     await renderFood(<FoodHome />, { seed: [oats], overrides: { showFirst, targets: { protein: 140 } } });
     await screen.findByText('Oats');
-    expect(uncappedText(['Search'])).toEqual([]);
+    expect(uncappedText(['Search', 'Snap a meal'])).toEqual([]);
   }
+});
+
+test("a meal's photo shows from the app's photos folder", async () => {
+  await renderFood(<FoodHome />, { seed: [{ ...oats, photoUri: 'abc.jpg' }] });
+  const photo = await screen.findByTestId('meal-photo');
+  expect(JSON.stringify(photo.props.source)).toContain('"uri":"file:///documents/photos/abc.jpg"');
+});
+
+test('Snap a meal opens the photo sheet, and a picked photo opens the meal', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'p.jpg' });
+  await renderFood(<FoodHome />);
+  await fireEvent.press(await screen.findByText('Snap a meal'));
+  await fireEvent.press(screen.getByText('Choose from photos'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/photo-meal', params: { photo: 'p.jpg' } });
 });

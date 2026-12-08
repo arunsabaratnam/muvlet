@@ -1,0 +1,142 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Directory, File, Paths } from 'expo-file-system';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+import { Pressable, Text } from 'react-native';
+
+import { today, slotFor, SLOT_LABELS } from '../log/dates';
+import { getDay } from '../log/repo';
+import { quickItem, renderFood } from '../test-utils';
+
+import { useMealDraft } from './meal-draft';
+import PhotoMealScreen from './photo-meal-screen';
+import { pickPhoto } from './photos';
+
+const mockListeners: Record<string, () => void> = {};
+
+jest.mock('expo-router', () => ({
+  router: {
+    push: jest.fn(),
+    back: jest.fn(),
+    replace: jest.fn(),
+    dismissTo: jest.fn(),
+    dismiss: jest.fn(),
+    canGoBack: jest.fn(() => true),
+  },
+  useLocalSearchParams: jest.fn(() => ({})),
+  useNavigation: jest.fn(() => ({
+    addListener: (event: string, listener: () => void) => {
+      mockListeners[event] = listener;
+      return () => delete mockListeners[event];
+    },
+  })),
+}));
+jest.mock('./photos', () => ({ ...jest.requireActual('./photos'), pickPhoto: jest.fn() }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+const photo = (name: string) => new File(new Directory(Paths.document, 'photos'), name);
+const slot = () => SLOT_LABELS[slotFor(new Date())];
+
+/** Stands in for Search adding a food to the photo meal. */
+function AddBanana() {
+  const draft = useMealDraft();
+  return (
+    <Pressable onPress={() => draft.add({ ...quickItem('Banana', 122, 1), foodId: '1004', grams: 126 })}>
+      <Text>add a banana</Text>
+    </Pressable>
+  );
+}
+
+beforeEach(() => {
+  jest.mocked(router.dismissTo).mockClear();
+  jest.mocked(router.push).mockClear();
+  jest.mocked(useLocalSearchParams).mockReturnValue({ photo: 'p1.jpg' });
+  photo('p1.jpg').create();
+});
+
+test('the meal starts named after its slot, with the photo', async () => {
+  await renderFood(<PhotoMealScreen />);
+  expect(await screen.findByDisplayValue(slot())).toBeOnTheScreen();
+  expect(JSON.stringify(screen.getByTestId('photo-header').props.source)).toContain('photos/p1.jpg');
+});
+
+test('a meal named from Search starts with those words', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ photo: 'p1.jpg', name: 'pad thai' });
+  await renderFood(<PhotoMealScreen />);
+  expect(await screen.findByDisplayValue('pad thai')).toBeOnTheScreen();
+});
+
+test('foods added from Search land in the meal, and Add item opens Search for it', async () => {
+  await renderFood(
+    <>
+      <PhotoMealScreen />
+      <AddBanana />
+    </>,
+  );
+  await fireEvent.press(await screen.findByText('add a banana'));
+  expect(await screen.findByText('Banana')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Add item'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/search', params: { addTo: 'draft' } });
+});
+
+test('Log meal logs the photo, items and portion, then closes', async () => {
+  const { db } = await renderFood(
+    <>
+      <PhotoMealScreen />
+      <AddBanana />
+    </>,
+  );
+  await fireEvent.press(await screen.findByText('add a banana'));
+  await fireEvent.press(screen.getByLabelText('Half'));
+  await fireEvent.press(screen.getByText('Log meal'));
+  const [entry] = await getDay(db, today());
+  expect(entry).toMatchObject({ name: slot(), photoUri: 'p1.jpg', portion: 0.5 });
+  expect(entry.items.map((i) => i.name)).toEqual(['Banana']);
+  expect(router.dismissTo).toHaveBeenCalledWith('/food');
+  // Logging keeps the photo, even as the screen goes.
+  await act(async () => mockListeners.beforeRemove?.());
+  expect(photo('p1.jpg').exists).toBe(true);
+});
+
+test('a photo with nothing added can still be logged', async () => {
+  const { db } = await renderFood(<PhotoMealScreen />);
+  await fireEvent.press(await screen.findByText('Log meal'));
+  expect((await getDay(db, today()))[0]).toMatchObject({ photoUri: 'p1.jpg', items: [] });
+});
+
+test('leaving without logging deletes the photo', async () => {
+  await renderFood(<PhotoMealScreen />);
+  await screen.findByText('Log meal');
+  await act(async () => mockListeners.beforeRemove());
+  expect(photo('p1.jpg').exists).toBe(false);
+});
+
+test('retaking deletes the old photo and shows the new one', async () => {
+  jest.mocked(pickPhoto).mockResolvedValue({ status: 'picked', name: 'p2.jpg' });
+  await renderFood(<PhotoMealScreen />);
+  await fireEvent.press(await screen.findByText('Retake'));
+  await fireEvent.press(screen.getByText('Take a photo'));
+  expect(photo('p1.jpg').exists).toBe(false);
+  expect(JSON.stringify(screen.getByTestId('photo-header').props.source)).toContain('photos/p2.jpg');
+});
+
+test('Just meals shows no calories', async () => {
+  await renderFood(
+    <>
+      <PhotoMealScreen />
+      <AddBanana />
+    </>,
+    { overrides: { showFirst: 'meals' } },
+  );
+  await fireEvent.press(await screen.findByText('add a banana'));
+  expect(screen.queryByText(/kcal/)).toBeNull();
+  expect(useNavigation).toHaveBeenCalled();
+});
