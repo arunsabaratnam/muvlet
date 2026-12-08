@@ -2,7 +2,9 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
-import { Pressable, Text } from 'react-native';
+import { Dimensions, Pressable, Text } from 'react-native';
+
+import { RemountOnTextSize } from '@/components/remount-on-text-size';
 
 import { today, slotFor, SLOT_LABELS } from '../log/dates';
 import { getDay } from '../log/repo';
@@ -22,6 +24,7 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     dismissTo: jest.fn(),
     dismiss: jest.fn(),
+    setParams: jest.fn(),
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
@@ -171,4 +174,29 @@ test('a photo meal saved at half a portion saves the half that was eaten', async
   await fireEvent.press(screen.getByText('Log meal'));
   const [saved] = await listSavedMeals(db);
   expect(perServing(saved).calories).toBeCloseTo(61);
+});
+
+test('after Retake, a redraw at a new text size keeps the new photo', async () => {
+  // Picking copies the photo into the app's photos, as the real picker does.
+  jest.mocked(pickPhoto).mockImplementation(async () => {
+    if (!photo('p2.jpg').exists) photo('p2.jpg').create();
+    return { status: 'picked', name: 'p2.jpg' };
+  });
+  // The route's params change as the app's would.
+  jest.mocked(router.setParams).mockImplementation((changes) => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ photo: 'p1.jpg', ...(changes as object) } as never);
+  });
+  await renderFood(
+    <RemountOnTextSize>
+      <PhotoMealScreen />
+    </RemountOnTextSize>,
+  );
+  await fireEvent.press(await screen.findByText('Retake'));
+  await fireEvent.press(screen.getByText('Take a photo'));
+  const window = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...window, fontScale: 1.353 } }));
+  expect(JSON.stringify(screen.getByTestId('photo-header').props.source)).toContain('photos/p2.jpg');
+  // The redraw isn't leaving: the photo stays on the phone.
+  expect(photo('p2.jpg').exists).toBe(true);
+  await act(async () => Dimensions.set({ window }));
 });

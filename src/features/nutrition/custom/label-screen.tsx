@@ -267,6 +267,8 @@ function LabelForm({ saved }: { saved: CustomFood | null }) {
         onPicked={(next) => {
           if (isNew(photo)) deletePhoto(photo);
           setPhoto(next);
+          // The route keeps the new photo too, so a redraw (a text-size change) starts from it.
+          router.setParams({ photo: next });
           setRetaking(false);
         }}
       />

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { remountOnTextSize } from '@/components/remount-on-text-size';
 import { colors } from '@/constants/theme';
 import { ForYouProvider } from '@/features/for-you/store';
 
@@ -9,6 +10,8 @@ export default function TodayLayout() {
     <ForYouProvider>
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+        // Screens redraw when the text size changes, so nothing clips.
+        screenLayout={remountOnTextSize}
       />
     </ForYouProvider>
   );
