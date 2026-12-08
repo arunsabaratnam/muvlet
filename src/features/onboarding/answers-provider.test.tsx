@@ -59,3 +59,20 @@ test('onboarding reopens with the answers already saved', async () => {
   );
   expect(screen.getByText('Lose some fat')).toBeOnTheScreen();
 });
+
+test("a save that fails doesn't escape as an unhandled error", async () => {
+  const unhandled = jest.fn();
+  process.on('unhandledRejection', unhandled);
+  try {
+    await render(
+      <AnswersProvider onSave={() => Promise.reject(new Error('disk I/O error'))}>
+        <PickGoal />
+      </AnswersProvider>,
+    );
+    await fireEvent.press(screen.getByText('no goal'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(unhandled).not.toHaveBeenCalled();
+  } finally {
+    process.off('unhandledRejection', unhandled);
+  }
+});

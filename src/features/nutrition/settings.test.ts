@@ -1,6 +1,6 @@
 import { DEFAULT_ANSWERS, type Answers } from '@/features/onboarding/answers';
 
-import { deriveSettings } from './settings';
+import { deriveSettings, readOverrides } from './settings';
 
 function answers(changes: Partial<Answers>): Answers {
   return { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, ...changes };
@@ -96,4 +96,15 @@ test('details only count once About you is answered, not from the starting defau
 test('a goal this version does not know falls back to protein first', () => {
   const unknown = answers({ goal: 'Run a marathon' as never });
   expect(deriveSettings(unknown, {}).mode).toBe('protein');
+});
+
+test('saved overrides keep only what this version understands', () => {
+  expect(readOverrides(null)).toEqual({});
+  expect(
+    readOverrides({ showFirst: 'party', targets: { calories: 'lots', protein: 140, fat: -3, carbs: Infinity } }),
+  ).toEqual({ targets: { protein: 140 } });
+  expect(readOverrides({ showFirst: 'meals', targets: { calories: 2300 } })).toEqual({
+    showFirst: 'meals',
+    targets: { calories: 2300 },
+  });
 });

@@ -209,3 +209,18 @@ test('a food added to a part-eaten meal counts in full, as it was eaten', async 
   expect(read?.items[2].extra).toBe(true);
   expect(entryTotals(read!).calories).toBeCloseTo((210 + 260) * 0.5 + 122);
 });
+
+test('delete and undo mark the entry as changed', async () => {
+  const db = await freshDb();
+  const added = await addEntry(db, meal());
+  const stamp = async () =>
+    (await db.getFirstAsync<{ updated_at: string }>('SELECT updated_at FROM log_entry WHERE id = ?', added.id))!.updated_at;
+  const before = await stamp();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await softDelete(db, added.id);
+  const deleted = await stamp();
+  expect(deleted > before).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await restore(db, added.id);
+  expect((await stamp()) > deleted).toBe(true);
+});

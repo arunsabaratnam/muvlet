@@ -42,6 +42,24 @@ export type Prefs = { diet: Diet[]; avoid: Avoid[] };
 export const PREFS_KEY = 'food.prefs';
 export const NO_PREFS: Prefs = { diet: [], avoid: [] };
 
+const MODES: Mode[] = ['calories', 'protein', 'meals'];
+const TARGET_KEYS = ['calories', 'protein', 'carbs', 'fat'] as const;
+
+/** Saved overrides, keeping only a known Show first and targets that are real positive numbers. */
+export function readOverrides(saved: { showFirst?: unknown; targets?: unknown } | null): Overrides {
+  const overrides: Overrides = {};
+  if (MODES.includes(saved?.showFirst as Mode)) overrides.showFirst = saved!.showFirst as Mode;
+  const targets = (saved?.targets ?? {}) as Record<string, unknown>;
+  const kept = Object.fromEntries(
+    TARGET_KEYS.filter((key) => {
+      const value = targets[key];
+      return typeof value === 'number' && Number.isFinite(value) && value > 0;
+    }).map((key) => [key, targets[key] as number]),
+  );
+  if (Object.keys(kept).length) overrides.targets = kept;
+  return overrides;
+}
+
 /** Saved prefs, keeping only the choices this version knows. */
 export function readPrefs(saved: Partial<Record<keyof Prefs, unknown>> | null): Prefs {
   const known = <T extends string>(list: unknown, allowed: readonly T[]): T[] =>

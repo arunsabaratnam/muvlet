@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
@@ -129,4 +129,21 @@ test('no daily targets card once details are known', async () => {
   await renderFood(<FoodHome />);
   expect(await screen.findByText('No meals yet today')).toBeOnTheScreen();
   expect(screen.queryByText('Want daily targets?')).toBeNull();
+});
+
+test('a past day being looked at stays on its date at midnight', async () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 11, 7, 23, 59, 30));
+  try {
+    await renderFood(<FoodHome />);
+    await fireEvent.press(await screen.findByLabelText('Previous day'));
+    expect(await screen.findByText(dayLabel('2026-12-06', '2026-12-07'))).toBeOnTheScreen();
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    // Now it's the 8th, and the 6th is still the day showing.
+    expect(await screen.findByText(dayLabel('2026-12-06', '2026-12-08'))).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -139,7 +139,7 @@ type AnswersProviderProps = {
   /** Answers saved before, so coming back to onboarding doesn't start from scratch. */
   initial?: Answers | null;
   /** Called with the whole set of answers after each change, so they outlast the app closing. */
-  onSave?: (answers: Answers) => void;
+  onSave?: (answers: Answers) => unknown;
 };
 
 export function AnswersProvider({ children, initial, onSave }: AnswersProviderProps) {
@@ -150,7 +150,10 @@ export function AnswersProvider({ children, initial, onSave }: AnswersProviderPr
     setAnswered(true);
     setAnswers((current) => ({ ...current, ...changes }));
   };
-  const save = useEffectEvent((latest: Answers) => onSave?.(latest));
+  // Saving is best effort: a failed write mustn't surface as an unhandled error mid-onboarding.
+  const save = useEffectEvent((latest: Answers) => {
+    Promise.resolve(onSave?.(latest)).catch(() => {});
+  });
   useEffect(() => {
     if (answered) save(answers);
   }, [answered, answers]);

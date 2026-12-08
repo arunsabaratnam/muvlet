@@ -11,6 +11,7 @@ import {
   NO_PREFS,
   OVERRIDES_KEY,
   PREFS_KEY,
+  readOverrides,
   readPrefs,
   type Overrides,
   type Prefs,
@@ -46,7 +47,7 @@ async function readSaved(db: Db): Promise<Saved> {
     getJson<Overrides>(db, OVERRIDES_KEY),
     getJson<Prefs>(db, PREFS_KEY),
   ]);
-  return { answers, overrides: overrides ?? {}, prefs: readPrefs(prefs) };
+  return { answers, overrides: readOverrides(overrides), prefs: readPrefs(prefs) };
 }
 
 /** Loads onboarding answers and Goal & diet changes, and works out Food's settings from them. */
