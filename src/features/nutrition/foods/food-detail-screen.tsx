@@ -134,7 +134,16 @@ function FoodDetail({ food }: { food: Food }) {
           <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.sectionLabel}>
             Amount
           </Text>
-          <PortionTiles tiles={tiles} selected={selected} onSelect={(i) => setAmount(tiles[i])} />
+          <PortionTiles
+            tiles={tiles.map((tile) => ({
+              label: tile.label,
+              size: tile.grams,
+              detail: `${Math.round(tile.grams)} g`,
+              accessibilityLabel: `${tile.label}, ${Math.round(tile.grams)} grams`,
+            }))}
+            selected={selected}
+            onSelect={(i) => setAmount(tiles[i])}
+          />
           <Pressable accessibilityRole="button" onPress={() => setChoosingOther(true)} style={styles.other}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.otherText}>
               Other amount

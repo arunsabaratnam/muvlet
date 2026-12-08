@@ -5,13 +5,14 @@ import { colors, fonts } from '@/constants/theme';
 
 import { plateColors, TEXT_GROWTH } from '../styles';
 
-import type { Portion } from './types';
-
-/** The largest drawn plate's radius; smaller amounts shrink so their area matches the grams. */
+/** The largest drawn plate's radius; smaller amounts shrink so their area matches the amount. */
 const MAX_RADIUS = 46;
 
+/** One amount to choose: its words, how much it is (sets the plate's size), and a line under it. */
+export type Tile = { label: string; size: number; detail: string; accessibilityLabel: string };
+
 type PortionTilesProps = {
-  tiles: Portion[];
+  tiles: Tile[];
   /** Index of the chosen tile, or -1 when another amount is chosen. */
   selected: number;
   onSelect: (index: number) => void;
@@ -19,18 +20,17 @@ type PortionTilesProps = {
 
 /** Amount choices drawn as plates sized by how much food each is, so "½" looks like half. */
 export function PortionTiles({ tiles, selected, onSelect }: PortionTilesProps) {
-  const most = Math.max(...tiles.map((tile) => tile.grams));
+  const most = Math.max(...tiles.map((tile) => tile.size));
   return (
     <View style={styles.row}>
       {tiles.map((tile, i) => {
-        const r = MAX_RADIUS * Math.sqrt(tile.grams / most);
+        const r = MAX_RADIUS * Math.sqrt(tile.size / most);
         const chosen = i === selected;
-        const grams = Math.round(tile.grams);
         return (
           <Pressable
             key={tile.label}
             accessibilityRole="button"
-            accessibilityLabel={`${tile.label}, ${grams} grams`}
+            accessibilityLabel={tile.accessibilityLabel}
             accessibilityState={{ selected: chosen }}
             onPress={() => onSelect(i)}
             style={[styles.tile, chosen && styles.chosen]}>
@@ -42,7 +42,7 @@ export function PortionTiles({ tiles, selected, onSelect }: PortionTilesProps) {
               {tile.label}
             </Text>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.grams}>
-              {`${grams} g`}
+              {tile.detail}
             </Text>
           </Pressable>
         );

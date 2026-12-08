@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 import { Text } from 'react-native';
@@ -6,6 +6,7 @@ import { Text } from 'react-native';
 import { addDays, today } from '../log/dates';
 import { getDay, getEntry } from '../log/repo';
 import { saveCustomFood } from '../custom/custom-foods';
+import { saveSavedMeal } from '../meals/saved-meals';
 import { useMealDraft } from '../photos/meal-draft';
 import { pickPhoto } from '../photos/photos';
 import { foodDb, mealOn, quickItem, renderFood, uncappedText } from '../test-utils';
@@ -15,7 +16,15 @@ import SearchScreen from './search-screen';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(() => ({})),
+  useNavigation: jest.fn(() => ({
+    addListener: (event: string, listener: () => void) => {
+      mockListeners[event] = listener;
+      return () => delete mockListeners[event];
+    },
+  })),
 }));
+
+const mockListeners: Record<string, () => void> = {};
 
 jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
 jest.mock(
@@ -254,4 +263,74 @@ test('a recent saved food opens its label to log again, not the food database', 
   await renderFood(<SearchScreen />, { seed: [mealOn('Protein bar', [bar], { day: yesterday })] });
   await fireEvent.press(await screen.findByText('Protein bar'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/log/label', params: { food: 'abc' } });
+});
+
+const chiliMeal = {
+  name: 'My turkey chili',
+  photoUri: null,
+  makes: 4,
+  items: [quickItem('Ground turkey', 900, 120), quickItem('Kidney beans', 980, 48)],
+};
+
+test('Your meals lists saved meals with their calories a serving', async () => {
+  const db = await foodDb();
+  await saveSavedMeal(db, chiliMeal);
+  await renderFood(<SearchScreen />, { db });
+  expect(await screen.findByText('Your meals')).toBeOnTheScreen();
+  expect(screen.getByText('My turkey chili')).toBeOnTheScreen();
+  expect(screen.getByText('1 serving · 470 kcal')).toBeOnTheScreen();
+});
+
+test('+ on a saved meal logs one serving of it', async () => {
+  const db = await foodDb();
+  const meal = await saveSavedMeal(db, chiliMeal);
+  await renderFood(<SearchScreen />, { db });
+  await fireEvent.press(await screen.findByLabelText('Add My turkey chili'));
+  const [entry] = await getDay(db, today());
+  expect(entry).toMatchObject({ name: 'My turkey chili', savedMealId: meal.id, servings: 1 });
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('tapping a saved meal opens it to choose how much', async () => {
+  const db = await foodDb();
+  const meal = await saveSavedMeal(db, chiliMeal);
+  await renderFood(<SearchScreen />, { db });
+  await fireEvent.press(await screen.findByText('My turkey chili'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/saved-meal/[id]', params: { id: meal.id } });
+});
+
+test('New opens the meal editor', async () => {
+  await renderFood(<SearchScreen />);
+  await fireEvent.press(await screen.findByText('New'));
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/log/new-meal', params: {} });
+});
+
+test('typing filters Your meals', async () => {
+  const db = await foodDb();
+  await saveSavedMeal(db, chiliMeal);
+  await saveSavedMeal(db, { ...chiliMeal, name: 'Overnight oats' });
+  await renderFood(<SearchScreen />, { db });
+  await type('chili');
+  expect(await screen.findByText('My turkey chili')).toBeOnTheScreen();
+  expect(screen.queryByText('Overnight oats')).toBeNull();
+});
+
+test('Your meals stays out of the way when adding to a meal', async () => {
+  const db = await foodDb();
+  await saveSavedMeal(db, chiliMeal);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ addTo: 'draft' });
+  await renderFood(<SearchScreen />, { db });
+  await screen.findByLabelText('Search foods');
+  expect(screen.queryByText('Your meals')).toBeNull();
+});
+
+test('a saved meal edited elsewhere shows its new numbers when Search comes back into view', async () => {
+  const db = await foodDb();
+  const meal = await saveSavedMeal(db, chiliMeal);
+  await renderFood(<SearchScreen />, { db });
+  await screen.findByText('My turkey chili');
+  await saveSavedMeal(db, { ...meal, name: 'Turkey chili', makes: 2 });
+  await act(async () => mockListeners.focus());
+  expect(await screen.findByText('Turkey chili')).toBeOnTheScreen();
+  expect(screen.getByText('1 serving · 940 kcal')).toBeOnTheScreen();
 });

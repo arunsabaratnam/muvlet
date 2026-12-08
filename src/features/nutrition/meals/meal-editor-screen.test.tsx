@@ -1,0 +1,153 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+import { Alert, Pressable, Text } from 'react-native';
+
+import { slotFor, SLOT_LABELS, today } from '../log/dates';
+import { addEntry, getDay } from '../log/repo';
+import { useMealDraft } from '../photos/meal-draft';
+import { foodDb, quickItem, renderFood } from '../test-utils';
+
+import MealEditorScreen from './meal-editor-screen';
+import { entryForSavedMeal, getSavedMeal, listSavedMeals, saveSavedMeal } from './saved-meals';
+
+jest.mock('expo-router', () => ({
+  router: {
+    push: jest.fn(),
+    back: jest.fn(),
+    replace: jest.fn(),
+    dismissTo: jest.fn(),
+    dismiss: jest.fn(),
+    canGoBack: jest.fn(() => true),
+  },
+  useLocalSearchParams: jest.fn(() => ({})),
+  useNavigation: jest.fn(() => ({ addListener: () => () => {} })),
+}));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+
+/** Stands in for Search adding ingredients to the meal being made. */
+function AddIngredients() {
+  const draft = useMealDraft();
+  return (
+    <Pressable
+      onPress={() => {
+        draft.add(quickItem('Ground turkey', 900, 120));
+        draft.add(quickItem('Kidney beans', 600, 40));
+      }}>
+      <Text>add ingredients</Text>
+    </Pressable>
+  );
+}
+
+const alsoLog = () => `Also log 1 serving for ${SLOT_LABELS[slotFor(new Date())].toLowerCase()}`;
+const chili = {
+  name: 'My turkey chili',
+  photoUri: null,
+  makes: 4,
+  items: [quickItem('Ground turkey', 900, 120), quickItem('Kidney beans', 980, 48)],
+};
+
+async function openNew() {
+  const rendered = await renderFood(
+    <>
+      <MealEditorScreen />
+      <AddIngredients />
+    </>,
+  );
+  await screen.findByText('New meal');
+  return rendered;
+}
+
+beforeEach(() => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
+  jest.mocked(router.dismissTo).mockClear();
+  jest.mocked(router.back).mockClear();
+});
+
+test('a new meal with a name and ingredients saves, and logs a serving for now', async () => {
+  const { db } = await openNew();
+  await fireEvent.press(screen.getByText('add ingredients'));
+  await fireEvent.changeText(screen.getByLabelText('Meal name'), 'My turkey chili');
+  for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByLabelText('More servings'));
+  expect(screen.getByText('4 servings')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Save meal'));
+  const [saved] = await listSavedMeals(db);
+  expect(saved).toMatchObject({ name: 'My turkey chili', makes: 4 });
+  expect(saved.items.map((i) => i.name)).toEqual(['Ground turkey', 'Kidney beans']);
+  const [logged] = await getDay(db, today());
+  expect(logged).toMatchObject({ name: 'My turkey chili', savedMealId: saved.id, servings: 1 });
+  expect(router.dismissTo).toHaveBeenCalledWith('/food');
+});
+
+test('unchecking also-log only saves the meal', async () => {
+  const { db } = await openNew();
+  await fireEvent.press(screen.getByText('add ingredients'));
+  await fireEvent.changeText(screen.getByLabelText('Meal name'), 'Chili');
+  await fireEvent.press(screen.getByRole('checkbox', { name: alsoLog() }));
+  await fireEvent.press(screen.getByText('Save meal'));
+  expect(await listSavedMeals(db)).toHaveLength(1);
+  expect(await getDay(db, today())).toEqual([]);
+});
+
+test('Save stays off without a name or an ingredient', async () => {
+  await openNew();
+  const save = () => screen.getByRole('button', { name: 'Save meal' });
+  expect(save()).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText('Meal name'), 'Chili');
+  expect(save()).toBeDisabled();
+  await fireEvent.press(screen.getByText('add ingredients'));
+  expect(save()).toBeEnabled();
+  await fireEvent.changeText(screen.getByLabelText('Meal name'), '  ');
+  expect(save()).toBeDisabled();
+});
+
+test('makes changes the per-serving numbers, and never goes below 1', async () => {
+  await openNew();
+  await fireEvent.press(screen.getByText('add ingredients'));
+  expect(screen.getByText('1,500 kcal')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('More servings'));
+  expect(screen.getByText('750 kcal')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Fewer servings'));
+  await fireEvent.press(screen.getByLabelText('Fewer servings'));
+  expect(screen.getByText('1 serving')).toBeOnTheScreen();
+});
+
+test('editing loads the meal and saves changes', async () => {
+  const db = await foodDb();
+  const saved = await saveSavedMeal(db, chili);
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db });
+  expect(await screen.findByDisplayValue('My turkey chili')).toBeOnTheScreen();
+  expect(screen.getByText('Edit meal')).toBeOnTheScreen();
+  expect(screen.getByText('Kidney beans')).toBeOnTheScreen();
+  expect(screen.getByText('4 servings')).toBeOnTheScreen();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Meal name'), 'Turkey chili');
+  await fireEvent.press(screen.getByText('Save changes'));
+  expect((await getSavedMeal(db, saved.id))?.name).toBe('Turkey chili');
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('deleting asks first, then the meal is gone and past logs stay', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const db = await foodDb();
+  const saved = await saveSavedMeal(db, chili);
+  await addEntry(db, entryForSavedMeal(saved, 1, { day: today(), slot: 'dinner', time: '18:30' }));
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: saved.id });
+  await renderFood(<MealEditorScreen />, { db });
+  await fireEvent.press(await screen.findByText('Delete this meal'));
+  expect(alert).toHaveBeenCalledWith('Delete My turkey chili?', "Meals you've logged stay.", expect.any(Array));
+  const remove = alert.mock.calls[0][2]!.find((b) => b.style === 'destructive')!;
+  await act(async () => remove.onPress!());
+  expect(await getSavedMeal(db, saved.id)).toBeNull();
+  expect((await getDay(db, today())).map((e) => e.name)).toEqual(['My turkey chili']);
+  alert.mockRestore();
+});

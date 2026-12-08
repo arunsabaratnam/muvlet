@@ -6,11 +6,18 @@ import { Kcal } from '../kcal';
 import type { Nutrients } from '../log/types';
 import { food, nutrientColors, TEXT_GROWTH } from '../styles';
 
-/** A meal's calories (unless Just meals) and its protein, carbs and fat. */
-export function MealTotals({ totals }: { totals: Nutrients }) {
+/** A meal's calories (unless Just meals) and its protein, carbs and fat; `label` says for what. */
+export function MealTotals({ totals, label }: { totals: Nutrients; label?: string }) {
   return (
     <View style={[food.card, styles.totals]}>
-      <Kcal value={totals.calories} style={styles.totalKcal} />
+      <View>
+        {label ? (
+          <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.label}>
+            {label}
+          </Text>
+        ) : null}
+        <Kcal value={totals.calories} style={styles.totalKcal} />
+      </View>
       <View style={styles.macros}>
         {(['protein', 'carbs', 'fat'] as const).map((key) => (
           <View key={key} style={styles.macro}>
@@ -39,6 +46,11 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 16,
     paddingHorizontal: 18,
+  },
+  label: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 13,
+    color: colors.textMuted,
   },
   totalKcal: {
     fontFamily: fonts.headingHeavy,

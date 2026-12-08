@@ -16,10 +16,20 @@ type MealItemsProps = {
   /** The items after an amount change or a removal. */
   onChange: (items: LogItem[]) => void;
   onAddItem: () => void;
+  /** "In this meal" unless given ("Ingredients", "Added this time"). */
+  heading?: string;
+  /** "Add item" unless given ("Add ingredient"). */
+  addLabel?: string;
 };
 
 /** "In this meal": each food with its amount (tap to change or remove), and "Add item". */
-export function MealItems({ items, onChange, onAddItem }: MealItemsProps) {
+export function MealItems({
+  items,
+  onChange,
+  onAddItem,
+  heading = 'In this meal',
+  addLabel = 'Add item',
+}: MealItemsProps) {
   const [editing, setEditing] = useState<LogItem | null>(null);
 
   const setGrams = (item: LogItem, grams: number) =>
@@ -32,7 +42,7 @@ export function MealItems({ items, onChange, onAddItem }: MealItemsProps) {
   return (
     <View style={styles.items}>
       <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityRole="header" style={styles.heading}>
-        In this meal
+        {heading}
       </Text>
       {items.map((item) => {
         // Foods with a weight change by grams; anything else can only be removed.
@@ -58,7 +68,7 @@ export function MealItems({ items, onChange, onAddItem }: MealItemsProps) {
       <Pressable accessibilityRole="button" onPress={onAddItem} style={styles.add}>
         <PlusIcon />
         <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.addText}>
-          Add item
+          {addLabel}
         </Text>
       </Pressable>
 

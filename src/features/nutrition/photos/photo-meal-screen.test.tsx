@@ -6,6 +6,7 @@ import { Pressable, Text } from 'react-native';
 
 import { today, slotFor, SLOT_LABELS } from '../log/dates';
 import { getDay } from '../log/repo';
+import { listSavedMeals, perServing } from '../meals/saved-meals';
 import { quickItem, renderFood } from '../test-utils';
 
 import { useMealDraft } from './meal-draft';
@@ -139,4 +140,35 @@ test('Just meals shows no calories', async () => {
   await fireEvent.press(await screen.findByText('add a banana'));
   expect(screen.queryByText(/kcal/)).toBeNull();
   expect(useNavigation).toHaveBeenCalled();
+});
+
+test('a photo meal can be saved to my meals as it is logged', async () => {
+  const { db } = await renderFood(
+    <>
+      <PhotoMealScreen />
+      <AddBanana />
+    </>,
+  );
+  await fireEvent.press(await screen.findByText('add a banana'));
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Save to my meals' }));
+  await fireEvent.press(screen.getByText('Log meal'));
+  const [saved] = await listSavedMeals(db);
+  expect(saved).toMatchObject({ name: slot(), photoUri: 'p1.jpg', makes: 1 });
+  expect(saved.items.map((i) => i.name)).toEqual(['Banana']);
+  expect(await getDay(db, today())).toHaveLength(1);
+});
+
+test('a photo meal saved at half a portion saves the half that was eaten', async () => {
+  const { db } = await renderFood(
+    <>
+      <PhotoMealScreen />
+      <AddBanana />
+    </>,
+  );
+  await fireEvent.press(await screen.findByText('add a banana'));
+  await fireEvent.press(screen.getByLabelText('Half'));
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Save to my meals' }));
+  await fireEvent.press(screen.getByText('Log meal'));
+  const [saved] = await listSavedMeals(db);
+  expect(perServing(saved).calories).toBeCloseTo(61);
 });

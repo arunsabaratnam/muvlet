@@ -23,6 +23,7 @@ import { deletePhoto } from '../photos/photos';
 import { useShowCalories } from '../settings-store';
 import { food as foodStyles, TEXT_GROWTH } from '../styles';
 import { useBusy } from '../use-busy';
+import { Checkbox } from '../checkbox';
 
 import { customItem, getCustomFood, saveCustomFood, type CustomFood } from './custom-foods';
 import { servingsLabel, stepServings } from './servings';
@@ -57,28 +58,6 @@ export default function LabelScreen() {
 
   if (saved === undefined) return <SafeAreaView style={[foodStyles.screen, styles.screen]} />;
   return <LabelForm saved={saved} />;
-}
-
-function Checkbox({ checked, label, onChange }: { checked: boolean; label: string; onChange: (checked: boolean) => void }) {
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      accessibilityLabel={label}
-      onPress={() => onChange(!checked)}
-      style={styles.checkRow}>
-      <View style={[styles.box, checked && styles.boxOn]}>
-        {checked ? (
-          <Svg width={16} height={16} viewBox="0 0 24 24">
-            <Path d="M5 12l5 5 9-10" fill="none" stroke={colors.surface} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        ) : null}
-      </View>
-      <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.checkText}>
-        {label}
-      </Text>
-    </Pressable>
-  );
 }
 
 function LabelForm({ saved }: { saved: CustomFood | null }) {
@@ -354,30 +333,6 @@ const styles = StyleSheet.create({
   third: {
     flexGrow: 1,
     flexBasis: 96,
-  },
-  checkRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  box: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxOn: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
-  },
-  checkText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
-    color: colors.text,
   },
   footer: {
     paddingHorizontal: 16,
