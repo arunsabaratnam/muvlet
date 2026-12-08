@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 import { Text } from 'react-native';
@@ -67,8 +67,34 @@ test('recent meals re-log to today with one tap', async () => {
 test('typing filters recent meals', async () => {
   await renderFood(<SearchScreen />, { seed });
   await fireEvent.changeText(await screen.findByLabelText('Search foods'), 'soup');
+  await waitFor(() => expect(screen.queryByText('Oats & berries')).toBeNull());
   expect(screen.getByText('Lentil soup')).toBeOnTheScreen();
-  expect(screen.queryByText('Oats & berries')).toBeNull();
+});
+
+test('typing keeps Recent up, with its + off, until the results arrive', async () => {
+  await renderFood(<SearchScreen />, { seed });
+  await fireEvent.changeText(await screen.findByLabelText('Search foods'), 'soup');
+  // Nothing has answered for "soup" yet: the list doesn't empty, but it can't be logged from.
+  expect(screen.getByText('Oats & berries')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Add Oats & berries')).toBeDisabled();
+  await waitFor(() => expect(screen.queryByText('Oats & berries')).toBeNull());
+  expect(screen.getByLabelText('Add Lentil soup')).toBeEnabled();
+});
+
+test('clearing the box brings Recent back at once', async () => {
+  await renderFood(<SearchScreen />, { seed });
+  await fireEvent.changeText(await screen.findByLabelText('Search foods'), 'soup');
+  await waitFor(() => expect(screen.queryByText('Oats & berries')).toBeNull());
+  await fireEvent.changeText(screen.getByLabelText('Search foods'), '');
+  expect(screen.getByText('Oats & berries')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Add Oats & berries')).toBeEnabled();
+});
+
+test("a food database that won't open doesn't leave the old list up", async () => {
+  await renderFood(<SearchScreen />, { seed, foods: 'unavailable' });
+  await fireEvent.changeText(await screen.findByLabelText('Search foods'), 'soup');
+  await waitFor(() => expect(screen.queryByText('Oats & berries')).toBeNull());
+  expect(screen.getByText("Food search isn't available right now")).toBeOnTheScreen();
 });
 
 test('Quick add carries what you typed', async () => {
