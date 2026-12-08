@@ -77,6 +77,18 @@ test('Other amount takes 1.5 servings, and never less than a quarter', async () 
   expect(screen.getByRole('button', { name: 'Log 1½ servings' })).toBeOnTheScreen();
 });
 
+test('Other amount starts empty, so typing 2 means 2 servings, not 12', async () => {
+  await openChili();
+  await fireEvent.press(screen.getByText('Other amount'));
+  const field = screen.getByLabelText('Servings');
+  expect(field).toHaveDisplayValue('');
+  expect(field).toHaveProp('placeholder', '1');
+  expect(screen.getByRole('button', { name: 'Done' })).toBeDisabled();
+  await fireEvent.changeText(field, '2');
+  await fireEvent.press(screen.getByText('Done'));
+  expect(screen.getByRole('button', { name: 'Log 2 servings' })).toBeOnTheScreen();
+});
+
 test('logging adds the meal to the day being looked at, then closes', async () => {
   const yesterday = addDays(today(), -1);
   const { db, meal } = await openChili({ day: yesterday });

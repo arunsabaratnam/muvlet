@@ -1,7 +1,17 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { addDays, clockLabel, dayLabel, slotFor, timeOf, today, useToday } from './dates';
+import {
+  addDays,
+  clockLabel,
+  dayLabel,
+  pastDayLabel,
+  slotFor,
+  timeOf,
+  today,
+  useToday,
+  weekdayOf,
+} from './dates';
 
 test('11:59 PM belongs to that day', () => {
   expect(today(new Date(2026, 11, 7, 23, 59))).toBe('2026-12-07');
@@ -36,6 +46,14 @@ test('labels say Today, Yesterday or the weekday', () => {
   expect(dayLabel('2026-12-07', '2026-12-07')).toBe('Today, Dec 7');
   expect(dayLabel('2026-12-06', '2026-12-07')).toBe('Yesterday, Dec 6');
   expect(dayLabel('2026-12-05', '2026-12-07')).toBe('Sat, Dec 5');
+});
+
+test("past days read Yesterday, the weekday and date, and the year when it isn't this one", () => {
+  expect(pastDayLabel('2026-12-06', '2026-12-07')).toBe('Yesterday');
+  expect(pastDayLabel('2026-12-05', '2026-12-07')).toBe('Sat, Dec 5');
+  expect(pastDayLabel('2025-12-05', '2026-12-07')).toBe('Fri, Dec 5, 2025');
+  expect(pastDayLabel('2026-12-31', '2027-01-01')).toBe('Yesterday');
+  expect(weekdayOf('2026-12-01')).toBe('Tue');
 });
 
 function Probe() {

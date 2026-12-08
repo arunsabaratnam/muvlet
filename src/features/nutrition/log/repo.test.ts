@@ -4,15 +4,16 @@ import { createTestDb } from '@/lib/db/test-db';
 import {
   addEntry,
   addItem,
-  dayCalories,
+  dayNutrients,
   getDay,
   getEntry,
+  pastDays,
   recentEntries,
   restore,
   saveEntry,
   softDelete,
 } from './repo';
-import { entryTotals } from './totals';
+import { dayTotals, entryTotals } from './totals';
 import type { NewEntry, NewItem } from './types';
 
 async function freshDb() {
@@ -96,16 +97,78 @@ test('saving replaces the fields and the items', async () => {
   expect(await getEntry(db, added.id)).toEqual(edited);
 });
 
-test('dayCalories sums each day and skips deleted entries', async () => {
+test('dayNutrients sums each day and skips deleted entries', async () => {
   const db = await freshDb();
   await addEntry(db, meal());
   await addEntry(db, meal({ day: '2026-12-06', portion: 0.5 }));
   const gone = await addEntry(db, meal({ day: '2026-12-06' }));
   await softDelete(db, gone.id);
-  expect(await dayCalories(db, '2026-12-01', '2026-12-07')).toEqual([
-    { day: '2026-12-06', calories: 235 },
-    { day: '2026-12-07', calories: 470 },
+  expect(await dayNutrients(db, '2026-12-01', '2026-12-07')).toEqual([
+    { day: '2026-12-06', calories: 235, protein: 0 },
+    { day: '2026-12-07', calories: 470, protein: 0 },
   ]);
+});
+
+test("day totals in SQL match the day's meals", async () => {
+  const db = await freshDb();
+  const protein = (name: string, calories: number, grams: number, extra = false) =>
+    food(name, calories, { nutrients: { calories, protein: grams, carbs: 0, fat: 0 }, extra });
+  // A saved meal at 2 servings with cheese added once, half a bowl, and a deleted snack.
+  await addEntry(
+    db,
+    meal({
+      savedMealId: 'chili',
+      servings: 2,
+      items: [protein('Turkey chili', 470, 42), protein('Cheese', 110, 7, true)],
+    }),
+  );
+  await addEntry(db, meal({ portion: 0.5, items: [protein('Rice bowl', 580, 44)] }));
+  const gone = await addEntry(db, meal({ items: [protein('Protein bar', 240, 20)] }));
+  await softDelete(db, gone.id);
+
+  const totals = dayTotals(await getDay(db, '2026-12-07'));
+  const [day] = await dayNutrients(db, '2026-12-07', '2026-12-07');
+  expect(day.calories).toBeCloseTo(totals.calories);
+  expect(day.protein).toBeCloseTo(totals.protein);
+  expect(day).toEqual({ day: '2026-12-07', calories: 470 * 2 + 110 + 290, protein: 42 * 2 + 7 + 22 });
+});
+
+test('a day logged only as photo meals is listed, but its totals count only days with foods', async () => {
+  const db = await freshDb();
+  await addEntry(db, meal({ day: '2026-12-05', photoUri: 'lunch.jpg', items: [] }));
+  await addEntry(db, meal({ day: '2026-12-06', photoUri: 'dinner.jpg', items: [] }));
+  await addEntry(db, meal({ day: '2026-12-06', items: [food('Toast', 120)] }));
+  // The week's average and protein count know nothing about a day with no foods.
+  expect(await dayNutrients(db, '2026-12-01', '2026-12-07')).toEqual([
+    { day: '2026-12-06', calories: 120, protein: 0 },
+  ]);
+  expect(await pastDays(db, '2026-12-07', 30)).toEqual([
+    { day: '2026-12-06', calories: 120, protein: 0, meals: 2, foods: 1, photos: ['dinner.jpg', null] },
+    { day: '2026-12-05', calories: 0, protein: 0, meals: 1, foods: 0, photos: ['lunch.jpg'] },
+  ]);
+});
+
+test('past days come newest first with up to three photos, before the given day', async () => {
+  const db = await freshDb();
+  const on = (day: string, time: string, photoUri: string | null) =>
+    addEntry(db, meal({ day, time, photoUri, items: [food('Meal', 100)] }));
+  await on('2026-12-07', '08:00', 'today.jpg');
+  await on('2026-12-06', '19:00', 'dinner.jpg');
+  await on('2026-12-06', '08:00', null);
+  await on('2026-12-06', '12:00', 'lunch.jpg');
+  await on('2026-12-06', '21:00', 'late.jpg');
+  await on('2026-12-04', '12:00', null);
+  const deleted = await on('2026-12-03', '12:00', null);
+  await softDelete(db, deleted.id);
+  await on('2026-12-01', '12:00', 'old.jpg');
+
+  expect(await pastDays(db, '2026-12-07', 30)).toEqual([
+    { day: '2026-12-06', calories: 400, protein: 0, meals: 4, foods: 4, photos: [null, 'lunch.jpg', 'dinner.jpg'] },
+    { day: '2026-12-04', calories: 100, protein: 0, meals: 1, foods: 1, photos: [null] },
+    { day: '2026-12-01', calories: 100, protein: 0, meals: 1, foods: 1, photos: ['old.jpg'] },
+  ]);
+  // A page at a time: the next page starts before the last day shown.
+  expect((await pastDays(db, '2026-12-07', 2)).map((d) => d.day)).toEqual(['2026-12-06', '2026-12-04']);
 });
 
 test('nutrients are stored as numbers SQL can add up, for long histories', async () => {

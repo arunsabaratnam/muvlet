@@ -71,6 +71,20 @@ test('going over is calm: kcal over, and the week in one line', async () => {
   expect(await screen.findByText('This week: 1,790 a day, under your 1,850')).toBeOnTheScreen();
 });
 
+test("a day logged only as photos doesn't pull the week line down", async () => {
+  const pastWeek = [1, 2, 3, 4, 5].map((n) =>
+    on(addDays(now, -n), 'Usual day', [quickItem('Usual', 1750, 100)]),
+  );
+  // A photo with no foods added says nothing about how much was eaten.
+  const photoOnly = mealOn('Lunch photo', [], { day: addDays(now, -6), photoUri: 'lunch.jpg' });
+  await renderFood(<FoodHome />, {
+    answers: { goal: 'Lose some fat' },
+    overrides: { targets: { calories: 1850, protein: 120 } },
+    seed: [...pastWeek, photoOnly, on(now, 'Big day', [quickItem('Pizza night', 2030, 97)])],
+  });
+  expect(await screen.findByText('This week: 1,797 a day, under your 1,850')).toBeOnTheScreen();
+});
+
 test('Just meals counts meals, protein and fruit and veg, with calories one tap away', async () => {
   const fruity = { ...quickItem('Apple', 95, 0), fruitVegGrams: 240 };
   await renderFood(<FoodHome />, {

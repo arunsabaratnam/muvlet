@@ -107,3 +107,26 @@ test('Snap a meal opens the photo sheet, and a picked photo opens the meal', asy
   await fireEvent.press(screen.getByText('Choose from photos'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/log/photo-meal', params: { photo: 'p.jpg' } });
 });
+
+test("Food's Past meals button opens Past meals", async () => {
+  await renderFood(<FoodHome />);
+  await fireEvent.press(await screen.findByLabelText('Past meals'));
+  expect(router.push).toHaveBeenCalledWith('/food/history');
+});
+
+test('Food offers daily targets without height, weight and age, and Add opens Your details', async () => {
+  for (const answers of [{ goal: 'Get stronger' as const, sex: null, aboutDone: false, skippedAbout: true }, null]) {
+    jest.mocked(router.push).mockClear();
+    await renderFood(<FoodHome />, { answers });
+    expect(await screen.findByText('Want daily targets?')).toBeOnTheScreen();
+    expect(screen.getByText('Add your height, weight and age.')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add' }));
+    expect(router.push).toHaveBeenCalledWith('/food/details');
+  }
+});
+
+test('no daily targets card once details are known', async () => {
+  await renderFood(<FoodHome />);
+  expect(await screen.findByText('No meals yet today')).toBeOnTheScreen();
+  expect(screen.queryByText('Want daily targets?')).toBeNull();
+});

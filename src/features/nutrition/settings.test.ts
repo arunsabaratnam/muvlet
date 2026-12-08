@@ -72,6 +72,13 @@ test('edited calories and protein carry through to fat and carbs', () => {
   expect(settings.targets).toEqual({ calories: 2300, protein: 140, fat: 75, carbs: 265 });
 });
 
+test('carbs never go below 0 when protein and fat fill the calories', () => {
+  const settings = deriveSettings(answers({ goal: 'Get stronger' }), {
+    targets: { calories: 1000, protein: 200 },
+  });
+  expect(settings.targets).toEqual({ calories: 1000, protein: 200, fat: 35, carbs: 0 });
+});
+
 test('edited fat and carbs are kept as typed', () => {
   const settings = deriveSettings(answers({ goal: 'Get stronger' }), {
     targets: { fat: 60, carbs: 300 },

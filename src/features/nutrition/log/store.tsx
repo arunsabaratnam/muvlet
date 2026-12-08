@@ -3,7 +3,19 @@ import { AccessibilityInfo } from 'react-native';
 
 import { useDb } from '@/lib/db/context';
 
-import { addEntry, addItem, dayCalories, getDay, getEntry, restore, saveEntry, softDelete } from './repo';
+import {
+  addEntry,
+  addItem,
+  dayNutrients,
+  getDay,
+  getEntry,
+  pastDays,
+  restore,
+  saveEntry,
+  softDelete,
+  type DayNutrients,
+  type PastDay,
+} from './repo';
 import type { LogEntry, NewEntry, NewItem } from './types';
 
 /** How long "Undo" stays after a delete; longer with a screen reader, to reach the button. */
@@ -130,7 +142,7 @@ export function useAverageCalories(from: string, to: string) {
 
   useEffect(() => {
     let live = true;
-    dayCalories(db, from, to)
+    dayNutrients(db, from, to)
       .then((days) => {
         if (!live) return;
         const total = days.reduce((sum, d) => sum + d.calories, 0);
@@ -144,6 +156,55 @@ export function useAverageCalories(from: string, to: string) {
   }, [db, from, to, version]);
 
   return average;
+}
+
+/**
+ * A read from the log that runs again whenever the log changes, or on `retry`. `key` says what's
+ * read; `size` only how much of it (a bigger page keeps showing the rows already read).
+ */
+function useLogRead<T>(key: string, read: () => Promise<T[]>, size = '') {
+  const db = useDb();
+  const { version } = useFoodLog();
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ key: string; rows: T[]; error: boolean } | null>(null);
+  const current = `${key}#${size}#${version}#${attempt}`;
+
+  useEffect(() => {
+    let live = true;
+    const done = (rows: T[], error: boolean) => {
+      if (live) setLoaded({ key: current, rows, error });
+    };
+    read().then(
+      (rows) => done(rows, false),
+      () => done([], true),
+    );
+    return () => {
+      live = false;
+    };
+    // `read` closes over `key` and `db`; the key says when it needs to run again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, current]);
+
+  // Keep showing the last read while a newer one loads, unless what's asked for changed.
+  const same = loaded?.key.startsWith(`${key}#`);
+  return {
+    days: same ? loaded!.rows : [],
+    loading: loaded?.key !== current,
+    error: !!same && loaded!.error,
+    retry: () => setAttempt(attempt + 1),
+  };
+}
+
+/** Calories and protein for each day with meals from `from` to `to`, oldest first. */
+export function useDayNutrients(from: string, to: string) {
+  const db = useDb();
+  return useLogRead<DayNutrients>(`${from}..${to}`, () => dayNutrients(db, from, to));
+}
+
+/** Up to `limit` days before `before` that have meals, newest first. */
+export function usePastDays(before: string, limit: number) {
+  const db = useDb();
+  return useLogRead<PastDay>(`<${before}`, () => pastDays(db, before, limit), String(limit));
 }
 
 /**
