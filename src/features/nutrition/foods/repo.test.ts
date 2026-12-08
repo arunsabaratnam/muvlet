@@ -6,7 +6,7 @@ import { wrapSqlite } from '@/lib/db/test-db';
 import { writeFoodsDb } from '../../../../scripts/foods/build';
 
 import { FIXTURE_FOODS } from './fixtures';
-import { getFood, searchFoods, toMatch } from './repo';
+import { getFood, getFoodsById, searchFoods, toMatch } from './repo';
 
 function foodsDb() {
   const sqlite = new DatabaseSync(':memory:');
@@ -96,4 +96,16 @@ test('getFood gives portions in order and the usual one', async () => {
     defaultPortion: 1,
   });
   expect(await getFood(foodsDb(), 'nope')).toBeNull();
+});
+
+test('foods by id come back in one read, missing ones left out', async () => {
+  const foods = await getFoodsById(foodsDb(), ['1001', 'nope', '1001']);
+  expect([...foods.keys()]).toEqual(['1001']);
+  expect(foods.get('1001')).toEqual({
+    id: '1001',
+    name: 'Egg, boiled',
+    per100g: { calories: 155, protein: 12.6, carbs: 1.1, fat: 10.6 },
+    fruitVeg: false,
+  });
+  expect((await getFoodsById(foodsDb(), [])).size).toBe(0);
 });

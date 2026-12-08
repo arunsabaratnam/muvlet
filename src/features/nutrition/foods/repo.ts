@@ -119,3 +119,36 @@ export async function getFood(db: Db, id: string): Promise<Food | null> {
     defaultPortion: row.default_portion,
   };
 }
+
+/** What a recipe needs of a food: its name, nutrients and whether it's fruit or veg. */
+export type FoodBasics = Pick<Food, 'id' | 'name' | 'per100g' | 'fruitVeg'>;
+
+/** The foods with these ids, in one read. Ids the database doesn't have are simply missing. */
+export async function getFoodsById(db: Db, ids: string[]): Promise<Map<string, FoodBasics>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return new Map();
+  const rows = await db.getAllAsync<{
+    id: string;
+    name: string;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fruit_veg: number;
+  }>(
+    `SELECT id, name, calories, protein, carbs, fat, fruit_veg FROM food
+      WHERE id IN (${unique.map(() => '?').join(', ')})`,
+    ...unique,
+  );
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        name: row.name,
+        per100g: { calories: row.calories, protein: row.protein, carbs: row.carbs, fat: row.fat },
+        fruitVeg: row.fruit_veg === 1,
+      },
+    ]),
+  );
+}

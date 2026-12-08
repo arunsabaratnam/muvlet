@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { colors } from '@/constants/theme';
 
 import { AddDetailsCard } from '../goal/add-details-card';
+import { HomeIdeas } from '../ideas/home-ideas';
 import { addDays, useToday } from '../log/dates';
 import { useDayLog } from '../log/store';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
@@ -109,6 +110,8 @@ export default function FoodHome() {
           heading={back === 0 ? 'Today' : 'Meals'}
           empty={back === 0 ? 'No meals yet today' : 'No meals this day'}
         />
+        {/* Ideas are for what's next today, not for days gone by. */}
+        {back === 0 ? <HomeIdeas entries={dayLog.entries} /> : null}
       </ScrollView>
       <UndoToast />
       <PhotoSourceSheet
