@@ -12,9 +12,6 @@ import { useAuth } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 import { SignInOptions } from './sign-in-options';
 
-/** Back to where Account was opened from, or Today. */
-const leave = () => (router.canGoBack() ? router.back() : router.replace('/today'));
-
 /**
  * Who's signed in, and signing out or deleting the account (spec §12, D12, D13). A guest is
  * offered an account; a session that ended by itself is offered Sign in.
@@ -68,7 +65,6 @@ function SignedIn({ name, email }: { name: string | null; email: string | null }
     run(async () => {
       // Until sync exists, signing out keeps everything on this phone (spec D12).
       await auth.signOut();
-      leave();
     });
 
   const deleteAccount = () =>
@@ -77,7 +73,6 @@ function SignedIn({ name, email }: { name: string | null; email: string | null }
       const result = await auth.deleteAccount();
       if (!result.ok) return setError(ERROR_TEXT[result.error]);
       setConfirming(false);
-      leave();
     });
 
   return (

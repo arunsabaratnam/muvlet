@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -13,6 +13,7 @@ import Animated, {
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { useAuth } from '@/features/account/auth-provider';
 import { SignInOptions } from '@/features/account/sign-in-options';
 import type { CoachName } from '@/features/welcome/coach';
 
@@ -190,6 +191,7 @@ export function PlanStep() {
 export function SaveStep() {
   const { answers } = useAnswers();
   const play = usePlayCoach();
+  const auth = useAuth();
 
   // Apple and Google create or sign into an account in one step, with the consent box ticked
   // first (spec §12). Email goes to the sign-up form, carrying that consent; Later stays a guest.
@@ -198,12 +200,15 @@ export function SaveStep() {
     goOn('save');
   }
 
+  // Signed in, here or before onboarding reached this step: the account is saved, so on to Reminders.
+  if (auth.status === 'signedIn') return <Redirect href="/onboarding/reminders" />;
+
   return (
     <StepScreen
       footer={
         <SignInOptions
           consentRequired
-          onSignedIn={moveOn}
+          onSignedIn={() => play('jump')}
           onEmail={() => {
             play('jump');
             router.push({ pathname: '/onboarding/sign-up', params: { consent: '1' } });

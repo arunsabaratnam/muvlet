@@ -43,7 +43,8 @@ export function CodeScreen({
   email: string;
   type: CodeType;
   consent?: boolean;
-  onVerified(result: { consent: Consent }): void;
+  /** Most callers leave moving on to the sign-in gate. */
+  onVerified?(result: { consent: Consent }): void;
 }) {
   const auth = useAuth();
   const { busy, run } = useBusy();
@@ -57,7 +58,7 @@ export function CodeScreen({
     return run(async () => {
       const result = await auth.verifyCode(email, digits, type, { consent });
       if (result.ok) {
-        onVerified(result);
+        onVerified?.(result);
       } else {
         setCode('');
         setError(ERROR_TEXT[result.error]);

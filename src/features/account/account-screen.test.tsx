@@ -42,23 +42,24 @@ const button = (name: string) => screen.getByRole('button', { name });
 test('a signed-in person sees their email and can sign out', async () => {
   const fake = fakeAuth();
   fake.signedInAs('ada@example.com', { name: 'Ada', consent: 1 });
-  const app = await start(fake);
+  await start(fake);
   expect(await screen.findByText('ada@example.com')).toBeOnTheScreen();
   expect(screen.getByText('Ada')).toBeOnTheScreen();
   await fireEvent.press(button('Sign out'));
-  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  // Signed out. Where it lands is the gate's job (gate-flows.test.tsx); here the screen just settles.
+  expect(await screen.findByText('Create an account to back up your data')).toBeOnTheScreen();
   expect(await fake.client.getSession()).toEqual({ status: 'none' });
 });
 
 test('deleting asks first, then deletes', async () => {
   const fake = fakeAuth();
   fake.signedInAs('ada@example.com', { consent: 1 });
-  const app = await start(fake);
+  await start(fake);
   await fireEvent.press(await screen.findByRole('button', { name: 'Delete account' }));
   expect(screen.getByText('Delete your account?')).toBeOnTheScreen();
   expect(fake.users.has('ada@example.com')).toBe(true); // nothing yet
   await fireEvent.press(button('Delete my account'));
-  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  expect(await screen.findByText('Create an account to back up your data')).toBeOnTheScreen();
   expect(fake.users.has('ada@example.com')).toBe(false);
 });
 

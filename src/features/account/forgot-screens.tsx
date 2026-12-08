@@ -11,7 +11,6 @@ import { AuthFrame, authText } from './auth-frame';
 import { useAuth } from './auth-provider';
 import { CodeScreen } from './code-screen';
 import { ERROR_TEXT } from './errors';
-import { leaveSignIn } from './sign-in-screen';
 import { TextField } from './text-field';
 
 /* Forgot password: an 8-digit code to the email, then a new password (spec D5). */
@@ -60,10 +59,8 @@ export function ForgotScreen() {
 /** The code from Forgot password, or from a sign-up that was never finished (Sign in sends both). */
 export function SignInCodeScreen() {
   const { email = '', type } = useLocalSearchParams<{ email?: string; type?: string }>();
-  // A sign-up code signs the person in, as after any sign-in.
-  if (type === 'signup') return <CodeScreen email={email} type="signup" onVerified={leaveSignIn} />;
-  // A recovery code signs the person in too, so the new password can be saved straight after.
-  return <CodeScreen email={email} type="recovery" onVerified={() => router.replace('/sign-in/new-password')} />;
+  // Either code signs the person in; the gate then opens what's next (for a reset, the new password).
+  return <CodeScreen email={email} type={type === 'signup' ? 'signup' : 'recovery'} />;
 }
 
 export function NewPasswordScreen() {
@@ -77,7 +74,6 @@ export function NewPasswordScreen() {
       setError('');
       const result = await auth.setPassword(password);
       if (!result.ok) return setError(ERROR_TEXT[result.error]);
-      leaveSignIn({ consent: auth.status === 'signedIn' ? auth.consent : 'unknown' });
     });
   }
 

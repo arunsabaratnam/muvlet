@@ -8,21 +8,17 @@ import { isEmail } from '@/features/onboarding/sign-up-step';
 import { useBusy } from '@/lib/use-busy';
 
 import { AuthFrame, authText } from './auth-frame';
-import { useAuth, type Consent } from './auth-provider';
+import { useAuth } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 import { SignInOptions } from './sign-in-options';
 import { TextField } from './text-field';
-
-/** After signing in: consent first if it hasn't been given (spec §12), otherwise Today. */
-export function leaveSignIn({ consent }: { consent: Consent }) {
-  router.replace(consent === 'needed' ? '/consent' : '/today');
-}
 
 /** "I already have an account": Apple, Google, or email and password (spec §12). */
 export function SignInScreen() {
   const auth = useAuth();
   const { busy, run } = useBusy();
-  const [email, setEmail] = useState('');
+  // After a session ended by itself, the person it belonged to is filled in.
+  const [email, setEmail] = useState(() => (auth.status === 'expired' ? (auth.email ?? '') : ''));
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const passwordInput = useRef<TextInput>(null);
@@ -33,7 +29,8 @@ export function SignInScreen() {
       setError('');
       const address = email.trim();
       const result = await auth.signIn(address, password);
-      if (result.ok) return leaveSignIn(result);
+      // Signed in: the gate opens what comes next (consent, onboarding or the app).
+      if (result.ok) return;
       if (result.error === 'not_confirmed') {
         // Sign-up never got past the code, which lasts 15 minutes: a new one finishes it.
         const sent = await auth.sendCode(address, 'signup');
@@ -46,7 +43,7 @@ export function SignInScreen() {
 
   return (
     <AuthFrame title="Welcome back">
-      <SignInOptions consentRequired={false} onSignedIn={leaveSignIn} />
+      <SignInOptions consentRequired={false} />
       <Text style={styles.or}>or with your email</Text>
       <TextField
         label="Email"

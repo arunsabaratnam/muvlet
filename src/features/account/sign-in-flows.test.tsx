@@ -2,33 +2,55 @@ import { Stack } from 'expo-router';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 
+import SignInLayout from '@/app/sign-in/_layout';
+import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
+import { FINISHED_KEY, OnboardingFinishedProvider } from '@/features/onboarding/finished';
 import type { NativeSignIn } from '@/lib/auth/native-sign-in';
+import { DbContext } from '@/lib/db/context';
+import { setJson } from '@/lib/db/kv';
+import { migrate } from '@/lib/db/migrate';
+import { createTestDb } from '@/lib/db/test-db';
 
 import { AuthProvider } from './auth-provider';
 import { ConsentScreen } from './consent-screen';
 import { ERROR_TEXT } from './errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from './fake-auth';
 import { SignInCodeScreen, ForgotScreen, NewPasswordScreen } from './forgot-screens';
+import { RootStack } from './root-stack';
 import { SignInScreen } from './sign-in-screen';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(), hideAsync: jest.fn(async () => {}) }));
 
 async function start(fake = fakeAuth(), native: NativeSignIn = fakeNativeSignIn()) {
+  const db = await createTestDb();
+  await migrate(db);
+  await setJson(db, FINISHED_KEY, true);
   const app = renderRouter(
     {
       _layout: () => (
         <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <DbContext value={db}>
+            <OnboardingFinishedProvider>
+              <NutritionSettingsProvider>
+                <RootStack />
+              </NutritionSettingsProvider>
+            </OnboardingFinishedProvider>
+          </DbContext>
         </AuthProvider>
       ),
       index: () => <Text>Welcome</Text>,
-      '(tabs)/today': () => <Text>Today</Text>,
-      'sign-in/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      '(tabs)/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      '(tabs)/today/index': () => <Text>Today</Text>,
+      'sign-in/_layout': SignInLayout,
       'sign-in/index': SignInScreen,
       'sign-in/forgot': ForgotScreen,
       'sign-in/code': SignInCodeScreen,
       'sign-in/new-password': NewPasswordScreen,
       consent: ConsentScreen,
+      'log/index': () => <Text>Log</Text>,
+      'badge/[id]': () => <Text>Badge</Text>,
+      privacy: () => <Text>Privacy</Text>,
     },
     { initialUrl: '/sign-in' },
   );
@@ -93,13 +115,13 @@ test('giving consent goes to Today', async () => {
   expect(fake.users.get('new@example.com')?.consent).toBe(1);
 });
 
-test('declining consent signs out and stays a guest', async () => {
+test('declining consent signs out, back to Welcome', async () => {
   const fake = fakeAuth();
   const app = await start(fake, fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
   await fireEvent.press(button('Continue with Apple'));
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
   await fireEvent.press(button('Not now'));
-  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  await waitFor(() => expect(app.pathname()).toBe('/'));
   expect(await fake.client.getSession()).toEqual({ status: 'none' });
   expect(fake.users.get('new@example.com')?.consent).toBeNull();
 });

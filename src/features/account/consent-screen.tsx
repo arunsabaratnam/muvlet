@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
@@ -26,13 +25,11 @@ export function ConsentScreen() {
     run(async () => {
       setError('');
       const result = await auth.giveConsent();
-      if (result.ok) router.replace('/today');
-      else setError(ERROR_TEXT[result.error]);
+      if (!result.ok) setError(ERROR_TEXT[result.error]);
     });
   const decline = () =>
     run(async () => {
       await auth.signOut();
-      router.replace('/today');
     });
 
   return (

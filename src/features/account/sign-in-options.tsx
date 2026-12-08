@@ -30,7 +30,7 @@ export function SignInOptions({
   onLater,
 }: {
   consentRequired: boolean;
-  onSignedIn(result: { consent: Consent }): void;
+  onSignedIn?(result: { consent: Consent }): void;
   onEmail?: () => void;
   onLater?: () => void;
 }) {
@@ -45,7 +45,7 @@ export function SignInOptions({
     return run(async () => {
       setError('');
       const result = await start({ consent: consentRequired && consent });
-      if (result.ok) onSignedIn({ consent: result.consent });
+      if (result.ok) onSignedIn?.({ consent: result.consent });
       // Closing Apple's or Google's sheet isn't an error, so it says nothing.
       else setError(ERROR_TEXT[result.error]);
     });
