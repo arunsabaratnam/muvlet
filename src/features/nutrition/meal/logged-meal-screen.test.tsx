@@ -24,6 +24,16 @@ jest.mock('expo-router', () => ({
     },
   })),
 }));
+// The swipe itself is a native gesture; here its Remove is simply shown beside each row.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
+  __esModule: true,
+  default: ({ children, renderRightActions }: { children: React.ReactNode; renderRightActions?: () => React.ReactNode }) => (
+    <>
+      {children}
+      {renderRightActions?.()}
+    </>
+  ),
+}));
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -220,6 +230,50 @@ test('an item can be removed from a logged meal', async () => {
   await fireEvent.press(screen.getByText('Remove from meal'));
   expect(screen.queryByText('Grilled chicken')).toBeNull();
   await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['White rice']));
+});
+
+test('removing a food saves at once, and Undo puts it back where it was', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(screen.getByText('Remove from meal'));
+  expect(screen.getByText('Grilled chicken removed')).toBeOnTheScreen();
+  await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['White rice']));
+  await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+  await storedSoon(db, id, (entry) =>
+    expect(entry?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice']),
+  );
+  expect(screen.queryByText('Grilled chicken removed')).toBeNull();
+});
+
+test('Undo after a further edit puts the food back and keeps the edit', async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByLabelText('Grilled chicken amount, 130 grams'));
+  await fireEvent.press(screen.getByText('Remove from meal'));
+  await fireEvent.press(screen.getByLabelText('Edit White rice'));
+  await fireEvent.changeText(screen.getByLabelText('Calories'), '310');
+  await fireEvent.press(screen.getByText('Done'));
+  await storedSoon(db, id, (entry) => expect(entry?.items[0].nutrients.calories).toBe(310));
+  await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+  await storedSoon(db, id, (entry) => {
+    expect(entry?.items.map((i) => i.name)).toEqual(['Grilled chicken', 'White rice']);
+    expect(entry?.items[1].nutrients.calories).toBe(310);
+  });
+});
+
+test("a food's swipe Remove removes it, with Undo", async () => {
+  const { db, id } = await openBowl();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Remove Grilled chicken' }));
+  expect(screen.getByText('Grilled chicken removed')).toBeOnTheScreen();
+  await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['White rice']));
+});
+
+test("VoiceOver's Remove action on a food removes it", async () => {
+  const { db, id } = await openBowl();
+  await fireEvent(await screen.findByLabelText('Edit White rice'), 'accessibilityAction', {
+    nativeEvent: { actionName: 'remove' },
+  });
+  expect(screen.getByText('White rice removed')).toBeOnTheScreen();
+  await storedSoon(db, id, (entry) => expect(entry?.items.map((i) => i.name)).toEqual(['Grilled chicken']));
 });
 
 test('an item without a weight can be removed too', async () => {

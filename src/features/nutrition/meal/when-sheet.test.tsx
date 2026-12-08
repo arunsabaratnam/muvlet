@@ -13,6 +13,16 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: jest.fn(),
   useNavigation: jest.fn(() => ({ addListener: () => () => {} })),
 }));
+// The swipe itself is a native gesture; here its Remove is simply shown beside each row.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
+  __esModule: true,
+  default: ({ children, renderRightActions }: { children: React.ReactNode; renderRightActions?: () => React.ReactNode }) => (
+    <>
+      {children}
+      {renderRightActions?.()}
+    </>
+  ),
+}));
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,

@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -19,13 +20,14 @@ import { withCommas } from '@/features/onboarding/plan';
 import { useDb } from '@/lib/db/context';
 
 import { BackButton } from '../add/back-button';
+import { Toast } from '../home/undo-toast';
 import { PortionTiles } from '../foods/portion-tiles';
 import { scaleLabel } from '../foods/portions';
 import { copyToNow } from '../log/copy';
 import { clockLabel, dayLabel, SLOT_LABELS, useToday } from '../log/dates';
-import { useEntry, useFoodLog } from '../log/store';
+import { UNDO_MS, UNDO_SCREEN_READER_MS, useEntry, useFoodLog } from '../log/store';
 import { entryTotals } from '../log/totals';
-import type { LogEntry } from '../log/types';
+import type { LogEntry, LogItem } from '../log/types';
 import { isSameMeal, listSavedMeals, mealFromLog, saveSavedMeal } from '../meals/saved-meals';
 import { ServingsSheet } from '../meals/servings-sheet';
 import { photoSource } from '../photos/photos';
@@ -72,6 +74,10 @@ export default function LoggedMealScreen() {
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(savedTimer.current), []);
+  // The food just removed, offered back for a few seconds.
+  const [removed, setRemoved] = useState<{ item: LogItem; index: number } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
   // The name as it's being typed; null when it isn't.
   const [typedName, setTypedName] = useState<string | null>(null);
   const [choosingWhen, setChoosingWhen] = useState(false);
@@ -122,6 +128,30 @@ export default function LoggedMealScreen() {
         Alert.alert("Couldn't save that", 'The meal is as it was. Check your phone has space, then try again.');
       },
     );
+  };
+
+  // Takes a food out at once, with Undo.
+  const removeItem = (item: LogItem) => {
+    if (!entry) return;
+    const index = entry.items.findIndex((i) => i.id === item.id);
+    apply({ items: entry.items.filter((i) => i.id !== item.id) });
+    setRemoved({ item, index });
+    clearTimeout(undoTimer.current);
+    AccessibilityInfo.announceForAccessibility(`${item.name} removed. Undo is available.`);
+    AccessibilityInfo.isScreenReaderEnabled()
+      .catch(() => false)
+      .then((reader) => {
+        undoTimer.current = setTimeout(() => setRemoved(null), reader ? UNDO_SCREEN_READER_MS : UNDO_MS);
+      });
+  };
+  // Puts the food back where it was in the meal as it is now, so later changes stay.
+  const undoRemove = () => {
+    if (!removed || !entry) return;
+    clearTimeout(undoTimer.current);
+    setRemoved(null);
+    const items = [...entry.items];
+    items.splice(Math.min(removed.index, items.length), 0, removed.item);
+    apply({ items });
   };
 
   // A typed name saves when typing ends, or when the screen is left mid-word. A blank one keeps
@@ -198,129 +228,136 @@ export default function LoggedMealScreen() {
   const remove = () => act(() => log.remove(entry.id, entry.name));
 
   return (
-    // Top only: the tab bar sits below.
-    <SafeAreaView edges={['top']} style={food.screen}>
-      <ScrollView contentContainerStyle={food.content}>
-        <View style={styles.top}>
-          <BackButton />
-          {saved ? (
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityLiveRegion="polite" style={styles.saved}>
-              Saved
-            </Text>
+    // Its own gesture root, so a food's row can swipe to Remove. Top only: the tab bar sits below.
+    <GestureHandlerRootView style={styles.fill}>
+      <SafeAreaView edges={['top']} style={food.screen}>
+        <ScrollView contentContainerStyle={food.content}>
+          <View style={styles.top}>
+            <BackButton />
+            {saved ? (
+              <Text maxFontSizeMultiplier={TEXT_GROWTH} accessibilityLiveRegion="polite" style={styles.saved}>
+                Saved
+              </Text>
+            ) : null}
+            {isSaved ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: alreadySaved || busy }}
+                disabled={alreadySaved || busy}
+                onPress={saveToMeals}
+                style={styles.saveMeal}>
+                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.saveMealText}>
+                  {alreadySaved ? 'Saved to my meals' : 'Save to my meals'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          {entry.photoUri ? (
+            <Image
+              source={{ uri: photoSource(entry.photoUri) ?? undefined }}
+              style={styles.photo}
+              contentFit="cover"
+              accessibilityLabel="Your photo of this meal"
+            />
           ) : null}
-          {isSaved ? null : (
+
+          <View style={styles.titleBlock}>
+            <TextInput
+              maxFontSizeMultiplier={TEXT_GROWTH}
+              accessibilityLabel="Meal name"
+              value={typedName ?? entry.name}
+              onChangeText={setTypedName}
+              onEndEditing={commitName}
+              returnKeyType="done"
+              style={styles.name}
+            />
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: alreadySaved || busy }}
-              disabled={alreadySaved || busy}
-              onPress={saveToMeals}
-              style={styles.saveMeal}>
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.saveMealText}>
-                {alreadySaved ? 'Saved to my meals' : 'Save to my meals'}
-              </Text>
+              accessibilityHint="Change the day, meal or time"
+              onPress={() => setChoosingWhen(true)}
+              style={styles.pill}>
+              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.pillText}>{whenLabel(entry, today)}</Text>
             </Pressable>
+          </View>
+
+          {isSaved ? (
+            <View style={styles.servings}>
+              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.servingsLabel}>
+                How much did you have?
+              </Text>
+              <PortionTiles
+                tiles={SERVING_TILES.map(servingTile)}
+                selected={SERVING_TILES.indexOf(entry.servings ?? 1)}
+                onSelect={(i) => apply({ servings: SERVING_TILES[i] })}
+              />
+              <Pressable accessibilityRole="button" onPress={() => setChoosingServings(true)} style={styles.other}>
+                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.otherText}>
+                  Other amount
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <PortionSwitch value={entry.portion} onChange={(portion) => apply({ portion })} />
           )}
-        </View>
-        {entry.photoUri ? (
-          <Image
-            source={{ uri: photoSource(entry.photoUri) ?? undefined }}
-            style={styles.photo}
-            contentFit="cover"
-            accessibilityLabel="Your photo of this meal"
-          />
-        ) : null}
 
-        <View style={styles.titleBlock}>
-          <TextInput
-            maxFontSizeMultiplier={TEXT_GROWTH}
-            accessibilityLabel="Meal name"
-            value={typedName ?? entry.name}
-            onChangeText={setTypedName}
-            onEndEditing={commitName}
-            returnKeyType="done"
-            style={styles.name}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Change the day, meal or time"
-            onPress={() => setChoosingWhen(true)}
-            style={styles.pill}>
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.pillText}>{whenLabel(entry, today)}</Text>
-          </Pressable>
-        </View>
+          <MealTotals totals={totals} />
 
-        {isSaved ? (
-          <View style={styles.servings}>
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.servingsLabel}>
-              How much did you have?
-            </Text>
-            <PortionTiles
-              tiles={SERVING_TILES.map(servingTile)}
-              selected={SERVING_TILES.indexOf(entry.servings ?? 1)}
-              onSelect={(i) => apply({ servings: SERVING_TILES[i] })}
-            />
-            <Pressable accessibilityRole="button" onPress={() => setChoosingServings(true)} style={styles.other}>
-              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.otherText}>
-                Other amount
-              </Text>
+          <MealItems
+            items={isSaved ? extras : entry.items}
+            heading={isSaved ? 'Added this time' : undefined}
+            onChange={(items) =>
+              apply({ items: isSaved ? [...entry.items.filter((i) => !i.extra), ...items] : items })
+            }
+            onAddItem={() => router.push({ pathname: '/log/search', params: { addTo: entry.id } })}
+            onRemove={removeItem}
+            swipeToRemove
+          />
+
+          <View style={styles.actions}>
+            <View style={styles.action}>
+              <Button title="Log again" variant="secondary" disabled={busy} onPress={logAgain} />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={remove}
+              style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
+              <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.deleteText}>Delete meal</Text>
             </Pressable>
           </View>
-        ) : (
-          <PortionSwitch value={entry.portion} onChange={(portion) => apply({ portion })} />
-        )}
+        </ScrollView>
 
-        <MealTotals totals={totals} />
 
-        <MealItems
-          items={isSaved ? extras : entry.items}
-          heading={isSaved ? 'Added this time' : undefined}
-          onChange={(items) =>
-            apply({ items: isSaved ? [...entry.items.filter((i) => !i.extra), ...items] : items })
-          }
-          onAddItem={() => router.push({ pathname: '/log/search', params: { addTo: entry.id } })}
+        <ServingsSheet
+          visible={choosingServings}
+          servings={entry.servings ?? 1}
+          onClose={() => setChoosingServings(false)}
+          onDone={(servings) => {
+            apply({ servings });
+            setChoosingServings(false);
+          }}
         />
-
-        <View style={styles.actions}>
-          <View style={styles.action}>
-            <Button title="Log again" variant="secondary" disabled={busy} onPress={logAgain} />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={remove}
-            style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-            <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.deleteText}>Delete meal</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
-
-
-      <ServingsSheet
-        visible={choosingServings}
-        servings={entry.servings ?? 1}
-        onClose={() => setChoosingServings(false)}
-        onDone={(servings) => {
-          apply({ servings });
-          setChoosingServings(false);
-        }}
-      />
-      <WhenSheet
-        visible={choosingWhen}
-        value={{ day: entry.day, slot: entry.slot, time: entry.time }}
-        today={today}
-        onClose={() => setChoosingWhen(false)}
-        onDone={(when) => {
-          apply(when);
-          setChoosingWhen(false);
-        }}
-      />
-
-    </SafeAreaView>
+        <WhenSheet
+          visible={choosingWhen}
+          value={{ day: entry.day, slot: entry.slot, time: entry.time }}
+          today={today}
+          onClose={() => setChoosingWhen(false)}
+          onDone={(when) => {
+            apply(when);
+            setChoosingWhen(false);
+          }}
+        />
+        {removed ? <Toast text={`${removed.item.name} removed`} onUndo={undoRemove} /> : null}
+      </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   pressed: {
     backgroundColor: colors.surfaceMuted,
   },

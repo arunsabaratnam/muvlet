@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { colors, fonts } from '@/constants/theme';
 
@@ -20,6 +21,10 @@ type MealItemsProps = {
   heading?: string;
   /** "Add item" unless given ("Add ingredient"). */
   addLabel?: string;
+  /** Takes a removal instead of `onChange`, e.g. to offer Undo. */
+  onRemove?: (item: LogItem) => void;
+  /** Rows swipe left to show Remove. Needs a gesture root around the screen. */
+  swipeToRemove?: boolean;
 };
 
 /** "In this meal": each food with its amount (tap to change or remove), and "Add item". */
@@ -29,8 +34,12 @@ export function MealItems({
   onAddItem,
   heading = 'In this meal',
   addLabel = 'Add item',
+  onRemove,
+  swipeToRemove = false,
 }: MealItemsProps) {
   const [editing, setEditing] = useState<LogItem | null>(null);
+  const remove = (item: LogItem) =>
+    onRemove ? onRemove(item) : onChange(items.filter((i) => i.id !== item.id));
 
   const setGrams = (item: LogItem, grams: number) =>
     onChange(
@@ -47,14 +56,17 @@ export function MealItems({
       {items.map((item) => {
         // Foods with a weight change by grams; anything else can only be removed.
         const weighed = item.grams !== null && item.per100g !== null;
-        return (
-          <View key={item.id} style={styles.item}>
+        const row = (
+          <View key={item.id} style={[styles.item, swipeToRemove && styles.swipeRow]}>
             <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.name}>
               {item.name}
             </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={weighed ? `${item.name} amount, ${item.grams} grams` : `Edit ${item.name}`}
+              // VoiceOver's actions rotor offers Remove too.
+              accessibilityActions={[{ name: 'remove', label: 'Remove' }]}
+              onAccessibilityAction={(event) => event.nativeEvent.actionName === 'remove' && remove(item)}
               onPress={() => setEditing(item)}
               style={styles.amount}>
               <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.amountText}>
@@ -63,6 +75,26 @@ export function MealItems({
             </Pressable>
             <Kcal value={item.nutrients.calories} style={styles.kcal} />
           </View>
+        );
+        if (!swipeToRemove) return row;
+        return (
+          <ReanimatedSwipeable
+            key={item.id}
+            friction={2}
+            rightThreshold={40}
+            renderRightActions={() => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${item.name}`}
+                onPress={() => remove(item)}
+                style={styles.swipeRemove}>
+                <Text maxFontSizeMultiplier={TEXT_GROWTH} style={styles.swipeRemoveText}>
+                  Remove
+                </Text>
+              </Pressable>
+            )}>
+            {row}
+          </ReanimatedSwipeable>
         );
       })}
       <Pressable accessibilityRole="button" onPress={onAddItem} style={styles.add}>
@@ -88,7 +120,7 @@ export function MealItems({
           setEditing(null);
         }}
         onRemove={() => {
-          if (editing) onChange(items.filter((i) => i.id !== editing.id));
+          if (editing) remove(editing);
           setEditing(null);
         }}
       />
@@ -105,6 +137,20 @@ const styles = StyleSheet.create({
     fontFamily: fonts.heading,
     fontSize: 20,
     color: colors.text,
+  },
+  // A swiping row covers its Remove until it slides.
+  swipeRow: {
+    backgroundColor: colors.background,
+  },
+  swipeRemove: {
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    backgroundColor: colors.danger,
+  },
+  swipeRemoveText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 15,
+    color: colors.onPrimary,
   },
   item: {
     flexDirection: 'row',
