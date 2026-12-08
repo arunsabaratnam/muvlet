@@ -151,6 +151,8 @@ export default function PhotoMealScreen() {
         onPicked={(next) => {
           deletePhoto(photo);
           setPhoto(next);
+          // The route keeps the new photo too, so a redraw (a text-size change) starts from it.
+          router.setParams({ photo: next });
           setRetaking(false);
         }}
       />

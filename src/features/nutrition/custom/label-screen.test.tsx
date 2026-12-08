@@ -1,11 +1,14 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Dimensions } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { slotFor, SLOT_LABELS, today } from '../log/dates';
 import { getDay } from '../log/repo';
+import { RemountOnTextSize } from '@/components/remount-on-text-size';
+
+import { pickPhoto } from '../photos/photos';
 import { failingTransaction, foodDb, renderFood, slowReads, slowWrites } from '../test-utils';
 
 import { saveCustomFood, searchCustomFoods } from './custom-foods';
@@ -20,6 +23,7 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     dismissTo: jest.fn(),
     dismiss: jest.fn(),
+    setParams: jest.fn(),
     canGoBack: jest.fn(() => true),
   },
   useLocalSearchParams: jest.fn(() => ({})),
@@ -30,6 +34,7 @@ jest.mock('expo-router', () => ({
     },
   })),
 }));
+jest.mock('../photos/photos', () => ({ ...jest.requireActual('../photos/photos'), pickPhoto: jest.fn() }));
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -213,4 +218,43 @@ test('while a saved food loads there is a way back', async () => {
   expect(await screen.findByLabelText('Back')).toBeOnTheScreen();
   await act(async () => open());
   expect(await screen.findByDisplayValue('Bar')).toBeOnTheScreen();
+});
+
+test('after Retake, a redraw at a new text size keeps the new photo', async () => {
+  // Picking copies the photo into the app's photos, as the real picker does.
+  jest.mocked(pickPhoto).mockImplementation(async () => {
+    if (!photo('l2.jpg').exists) photo('l2.jpg').create();
+    return { status: 'picked', name: 'l2.jpg' };
+  });
+  // The route's params change as the app's would.
+  jest.mocked(router.setParams).mockImplementation((changes) => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ photo: 'l1.jpg', ...(changes as object) } as never);
+  });
+  await renderFood(
+    <RemountOnTextSize>
+      <LabelScreen />
+    </RemountOnTextSize>,
+  );
+  await fireEvent.press(await screen.findByText('Retake'));
+  await fireEvent.press(screen.getByText('Take a photo'));
+  const window = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...window, fontScale: 1.353 } }));
+  expect(JSON.stringify(screen.getByTestId('photo-header').props.source)).toContain('photos/l2.jpg');
+  // The redraw isn't leaving: the photo stays on the phone.
+  expect(photo('l2.jpg').exists).toBe(true);
+  await act(async () => Dimensions.set({ window }));
+});
+
+test('a redraw at a new text size keeps the label photo', async () => {
+  await renderFood(
+    <RemountOnTextSize>
+      <LabelScreen />
+    </RemountOnTextSize>,
+  );
+  await screen.findByText('Retake');
+  const window = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...window, fontScale: 1.353 } }));
+  expect(photo('l1.jpg').exists).toBe(true);
+  expect(JSON.stringify(screen.getByTestId('photo-header').props.source)).toContain('photos/l1.jpg');
+  await act(async () => Dimensions.set({ window }));
 });
