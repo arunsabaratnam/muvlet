@@ -16,6 +16,7 @@ import GoalScreen from './goal-screen';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
   useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+  useNavigationContainerRef: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
 }));
 jest.mock('expo-router/react-navigation', () => ({
   usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>

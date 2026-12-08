@@ -1,4 +1,4 @@
-import { useNavigation } from 'expo-router';
+import { useNavigation, useNavigationContainerRef } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { Alert } from 'react-native';
@@ -24,6 +24,9 @@ export function useLeaveGuard(
   }: LeaveGuardOptions = {},
 ) {
   const navigation = useNavigation();
+  // Leaves are sent again from the top: a screen's own navigation would tag them as its own, and
+  // the root stack drops one aimed past it (dismissTo('/food') from inside the logging sheet).
+  const root = useNavigationContainerRef();
   const allowed = useRef(false);
   // The latest onLeave, for the leave the guard lets through.
   const latestOnLeave = useRef(onLeave);
@@ -35,7 +38,7 @@ export function useLeaveGuard(
     // Sent again, the same leave isn't stopped a second time.
     const go = () => {
       latestOnLeave.current?.();
-      navigation.dispatch(data.action);
+      root.dispatch(data.action);
     };
     if (allowed.current) {
       go();

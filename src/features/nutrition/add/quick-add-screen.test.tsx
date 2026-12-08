@@ -19,6 +19,7 @@ jest.mock('expo-router', () => ({
   },
   useLocalSearchParams: jest.fn(() => ({})),
   useNavigation: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
+  useNavigationContainerRef: () => jest.requireActual<typeof import('../test-utils')>('../test-utils').testNavigation,
 }));
 jest.mock('expo-router/react-navigation', () => ({
   usePreventRemove: (prevent: boolean, callback: (options: unknown) => void) =>
