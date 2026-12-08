@@ -135,7 +135,7 @@ function spotFor(step: StepId, index: number, width: number, height: number): Sp
   };
   const below = { ...row, y: height * 0.6, opacity: 0 };
   if (step === 'build') return row;
-  if (step === 'sign-up') return below;
+  if (step === 'sign-up' || step === 'verify') return below;
   if ((step === 'plan' || step === 'save') && index !== owner) return below;
   if (step === 'intro') {
     return index === 0

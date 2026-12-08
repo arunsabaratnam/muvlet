@@ -24,6 +24,7 @@ export type StepId =
   | 'plan'
   | 'save'
   | 'sign-up'
+  | 'verify'
   | 'reminders';
 
 type Step = {
@@ -70,7 +71,9 @@ export const STEPS: Record<StepId, Step> = {
   build: { coach: 'rex', next: 'plan' },
   plan: { coach: 'rex', next: 'save', question: 'Your plan is ready!', bar: true },
   save: { coach: 'rex', next: 'reminders', question: 'Save your plan', bar: true },
-  'sign-up': { coach: 'rex', next: 'reminders' },
+  'sign-up': { coach: 'rex', next: 'verify' },
+  // The emailed code that confirms the new account.
+  verify: { coach: 'rex', next: 'reminders' },
   reminders: { coach: 'luna', next: null, question: 'How should I nudge you?' },
 };
 

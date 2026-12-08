@@ -7,7 +7,9 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import * as Reanimated from 'react-native-reanimated';
 
 import { AuthProvider } from '@/features/account/auth-provider';
+import { ERROR_TEXT } from '@/features/account/errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from '@/features/account/fake-auth';
+import { CodeStep } from './code-step';
 import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutrition/settings-store';
 import type { NativeSignIn } from '@/lib/auth/native-sign-in';
 import { DbContext } from '@/lib/db/context';
@@ -47,8 +49,7 @@ jest.mock('expo-notifications', () => ({
 // With reduced motion Rex's hello shows at once, so nothing types in the background.
 Object.assign(Reanimated, { useReducedMotion: () => true });
 
-async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn()) {
-  const fake = fakeAuth();
+async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth()) {
   const app = renderRouter(
     {
       _layout: () => (
@@ -72,7 +73,9 @@ async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn()) 
       'onboarding/plan': PlanStep,
       'onboarding/save': SaveStep,
       'onboarding/sign-up': SignUpStep,
+      'onboarding/verify': CodeStep,
       'onboarding/reminders': RemindersStep,
+      'sign-in/index': () => <Text>Sign in</Text>,
     },
     { initialUrl: `/onboarding/${step}` },
   );
@@ -472,7 +475,7 @@ test('Later on Save your plan moves on as a guest', async () => {
   expect(app.fake.calls).toEqual([]);
 });
 
-test('email sign-up checks the form before moving on', async () => {
+test('email sign-up checks the form, then the emailed code signs up and goes to Reminders', async () => {
   const app = await start('save');
   await tickConsent();
   await fireEvent.press(screen.getByText('Continue with email'));
@@ -494,7 +497,51 @@ test('email sign-up checks the form before moving on', async () => {
   await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
   expect(create()).toBeEnabled();
   await fireEvent.press(create());
-  expect(app.pathname()).toBe('/onboarding/reminders');
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/verify'));
+
+  await fireEvent.changeText(screen.getByLabelText('8-digit code'), app.fake.codes.get('arun@example.com')!);
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
+  // The consent ticked on Save your plan is on the new account.
+  expect(app.fake.users.get('arun@example.com')).toMatchObject({ name: 'Arun', consent: 1 });
+});
+
+test('the first name is optional', async () => {
+  await start('save');
+  await tickConsent();
+  await fireEvent.press(screen.getByText('Continue with email'));
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
+  expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled();
+});
+
+test('a double tap on Create account sends one code', async () => {
+  const app = await start('save');
+  await tickConsent();
+  await fireEvent.press(screen.getByText('Continue with email'));
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
+  const create = screen.getByRole('button', { name: 'Create account' });
+  const tap = { nativeEvent: {}, isDefaultPrevented: () => false, preventDefault() {}, stopPropagation() {} };
+  await act(async () => {
+    create.props.onClick(tap);
+    create.props.onClick(tap);
+  });
+  expect(app.fake.calls.filter((call) => call === 'signUp')).toHaveLength(1);
+});
+
+test('an email that has an account says so and offers Sign in', async () => {
+  const fake = fakeAuth();
+  fake.addUser('arun@example.com', { password: 'muvlet12' });
+  const app = await start('save', fakeNativeSignIn(), fake);
+  await tickConsent();
+  await fireEvent.press(screen.getByText('Continue with email'));
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
+  await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+  expect(await screen.findByText(ERROR_TEXT.email_taken)).toBeOnTheScreen();
+  expect(app.pathname()).toBe('/onboarding/sign-up');
+  await fireEvent.press(screen.getByRole('link', { name: 'Sign in' }));
+  expect(app.pathname()).toBe('/sign-in');
 });
 
 test('turning on reminders asks the phone first', async () => {
