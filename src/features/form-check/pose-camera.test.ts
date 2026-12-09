@@ -22,3 +22,16 @@ test('a build with permissionStatus gives the camera', () => {
   nativeModule.mockReturnValue({ requestPermission: jest.fn(), permissionStatus: () => 'granted' });
   expect(getPoseCamera()?.permissionStatus()).toBe('granted');
 });
+
+test('the audio route comes from the module, and a build from before audioRoute says speaker', async () => {
+  const route = jest.fn(async () => 'headphones');
+  nativeModule.mockReturnValue({ requestPermission: jest.fn(), permissionStatus: () => 'granted', audioRoute: route });
+  expect(await getPoseCamera()?.audioRoute()).toBe('headphones');
+  route.mockResolvedValue('speaker');
+  expect(await getPoseCamera()?.audioRoute()).toBe('speaker');
+  // A read that fails is the speaker too.
+  route.mockRejectedValue(new Error('no session'));
+  expect(await getPoseCamera()?.audioRoute()).toBe('speaker');
+  nativeModule.mockReturnValue({ requestPermission: jest.fn(), permissionStatus: () => 'granted' });
+  expect(await getPoseCamera()?.audioRoute()).toBe('speaker');
+});

@@ -15,18 +15,20 @@ import { DbContext } from '@/lib/db/context';
 import { serialized } from '@/lib/db/serial';
 import type { Db } from '@/lib/db/types';
 
-import type { PermissionStatus, PoseCameraProps } from './pose-camera';
+import type { AudioRoute, PermissionStatus, PoseCameraProps } from './pose-camera';
 import { SessionScreen } from './session-screen';
 import { FormCheckProvider } from './store';
 import { curlFrames, FRAME_MS, type TimedFrame } from './synthetic-frames';
 
-/** The props the fake camera last drew with, and the permission it reports. */
+/** The props the fake camera last drew with, the permission it reports, and where sound plays. */
 export const session = {
   camera: undefined as PoseCameraProps | undefined,
   status: 'granted' as PermissionStatus,
+  route: 'speaker' as AudioRoute,
 };
 export const requestPermission = jest.fn<Promise<boolean>, []>();
 export const permissionStatus = jest.fn((): PermissionStatus => session.status);
+export const audioRoute = jest.fn(async (): Promise<AudioRoute> => session.route);
 
 export const fake = () => ({
   Camera: (props: PoseCameraProps) => {
@@ -35,6 +37,7 @@ export const fake = () => ({
   },
   requestPermission,
   permissionStatus,
+  audioRoute,
 });
 
 const listeners = new Set<(state: AppStateStatus) => void>();
@@ -52,8 +55,10 @@ export function prepareSessionTests() {
     jest.setSystemTime(1_000_000);
     session.status = 'granted';
     session.camera = undefined;
+    session.route = 'speaker';
     requestPermission.mockReset().mockResolvedValue(true);
     permissionStatus.mockReset().mockImplementation(() => session.status);
+    audioRoute.mockReset().mockImplementation(async () => session.route);
     listeners.clear();
     jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, listener) => {
       listeners.add(listener);
