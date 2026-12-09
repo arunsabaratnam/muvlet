@@ -276,3 +276,19 @@ test('Test says connect headphones when headphones-only and on the speaker', asy
   expect(screen.queryByText('Connect headphones to hear Axel.')).toBeNull();
   expect(Speech.speak).toHaveBeenCalledWith("Hi, it's Axel. This is how loud I'll be.", expect.anything());
 });
+
+test('the countdown waits while the voice sheet is open', async () => {
+  await renderSession();
+  const frames = curlFrames(0, { lead: 6000 });
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  // Long past the second it usually takes: the checks keep up underneath, but nothing starts.
+  await play(20, frames);
+  expect(screen.getByLabelText('In view: done')).toBeOnTheScreen();
+  expect(screen.queryByText('Get into position')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  // Closed, it takes a fresh second of all four checks.
+  await play(7, frames.slice(20));
+  expect(screen.queryByText('Get into position')).toBeNull();
+  await play(2, frames.slice(27));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+});

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -42,7 +42,7 @@ export function setLine(move: MoveProfile, side: Side, goal: number) {
  * Get in frame: the live outline against the target, and the four checks that start the set.
  * Axel's voice can be changed and tested here, before the set starts.
  */
-export function GetInFrame({ move, side, goal, checks, frame, route, onTest, onCancel }: {
+export function GetInFrame({ move, side, goal, checks, frame, route, onTest, onHold, onCancel }: {
   move: MoveProfile;
   side: Side;
   goal: number;
@@ -50,6 +50,8 @@ export function GetInFrame({ move, side, goal, checks, frame, route, onTest, onC
   frame?: PoseFrame;
   route: AudioRoute;
   onTest: () => void;
+  /** The voice sheet is open (true) or gone (false): the countdown waits while it's open. */
+  onHold: (held: boolean) => void;
   onCancel: () => void;
 }) {
   const fix = FIRST_FIX.find(item => !checks[item.key]);
@@ -57,6 +59,11 @@ export function GetInFrame({ move, side, goal, checks, frame, route, onTest, onC
   const { voice } = useFormCheck().settings;
   const [voiceOpen, setVoiceOpen] = useState(false);
   const test = useVoiceTest(voice, route, onTest);
+  useEffect(() => {
+    if (!voiceOpen) return;
+    onHold(true);
+    return () => onHold(false);
+  }, [voiceOpen, onHold]);
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>

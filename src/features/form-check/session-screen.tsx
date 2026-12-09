@@ -163,6 +163,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const end = useCallback(() => dispatch({ type: 'end', now: Date.now() }), [dispatch]);
   const hurt = useCallback((area: string) => dispatch({ type: 'hurt', area, now: Date.now() }), [dispatch]);
   const redo = useCallback(() => dispatch({ type: 'redo', now: Date.now() }), [dispatch]);
+  const hold = useCallback((held: boolean) => dispatch({ type: 'hold', held }), [dispatch]);
 
   async function ask() {
     if (!camera || asking) return;
@@ -189,7 +190,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
       {phase === 'ask' && <CameraAsk asking={asking} error={askFailed} onAsk={ask} onGuide={() => toGuide(false)} onBack={leave} />}
       {phase === 'frame' && (
         <GetInFrame move={move} side={side} goal={goalNumber} checks={state.checks} onCancel={leave}
-          route={voice.route} onTest={voice.test}
+          route={voice.route} onTest={voice.test} onHold={hold}
           frame={seen && seen.at === state.lastFrameAt ? seen.frame : undefined} />
       )}
       {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={leave} />}

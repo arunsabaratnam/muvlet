@@ -21,6 +21,8 @@ export type SessionState = {
   checks: FrameCheck;
   /** When all four checks last turned true in Get in frame. */
   readySince?: number;
+  /** Something is open over Get in frame (the voice sheet): the checks keep up, but nothing starts. */
+  held?: boolean;
   /** 3, 2, 1 while phase is countdown. */
   countdown: number;
   countdownAt?: number;
@@ -44,7 +46,7 @@ export type SessionState = {
 export type SessionEvent =
   | { type: 'allowed'; now: number } | { type: 'frame'; frame: PoseFrame; now: number } | { type: 'tick'; now: number }
   | { type: 'tap' } | { type: 'carryOn'; now: number } | { type: 'end'; now: number } | { type: 'hurt'; area: string; now: number }
-  | { type: 'background'; now: number } | { type: 'redo'; now: number };
+  | { type: 'background'; now: number } | { type: 'redo'; now: number } | { type: 'hold'; held: boolean };
 
 /** All four checks hold this long before the countdown starts. */
 const READY_MS = 1000;
@@ -98,6 +100,9 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
       return [...IN_SET, ...STOPPED].includes(phase) ? { ...offScreen(state), phase: 'done', endedAt: event.now, hurt: event.area } : state;
     case 'redo':
       return phase === 'resume' ? startSession(state.move, state.side, state.goal, true) : state;
+    case 'hold':
+      // Let go, the countdown waits for a fresh second of all four checks.
+      return state.held === event.held ? state : { ...state, held: event.held, readySince: undefined };
   }
 }
 
@@ -180,10 +185,10 @@ function checkFrame(state: SessionState, frame: PoseFrame, now: number, exercise
   return ready({ ...state, checks, lastFrameAt: now }, now);
 }
 
-/** Starts the countdown once all four checks have held for a second. */
+/** Starts the countdown once all four checks have held for a second, unless Get in frame is held. */
 function ready(state: SessionState, now: number): SessionState {
   const { steady, inView, light, onlyYou } = state.checks;
-  const readySince = steady && inView && light && onlyYou ? state.readySince ?? now : undefined;
+  const readySince = !state.held && steady && inView && light && onlyYou ? state.readySince ?? now : undefined;
   if (readySince !== undefined && now - readySince >= READY_MS) return toCountdown(state, now);
   return readySince === state.readySince ? state : { ...state, readySince };
 }

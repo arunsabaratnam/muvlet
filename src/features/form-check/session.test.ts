@@ -103,6 +103,25 @@ describe('session', () => {
     expect(startSession(curl, 'left', curl.goal, true).phase).toBe('frame');
   });
 
+  it('Get in frame waits while held, then needs a fresh second of all checks', () => {
+    const still = (from: number, to: number) => captured(curlFrames(0, { start: from, lead: to - from }), 90_000 + from);
+    let state = feed(startSession(curl, 'left', curl.goal, true), still(0, 500)).state;
+    expect(state.readySince).toBe(0);
+    state = send(state, { type: 'hold', held: true });
+    expect(state.readySince).toBeUndefined();
+    expect(send(state, { type: 'hold', held: true })).toBe(state);
+    // The checks keep up, but nothing starts.
+    state = feed(state, still(625, 3000)).state;
+    state = send(state, { type: 'tick', now: 3100 });
+    expect(state).toMatchObject({ phase: 'frame', readySince: undefined });
+    expect(state.checks).toEqual({ steady: true, inView: true, light: true, onlyYou: true });
+    state = send(state, { type: 'hold', held: false });
+    state = feed(state, still(3125, 4000)).state;
+    expect(state).toMatchObject({ phase: 'frame', readySince: 3125 });
+    state = feed(state, still(4125, 4125)).state;
+    expect(state.phase).toBe('countdown');
+  });
+
   it('countdown starts after 1 s of all checks and lasts 3 s', () => {
     // The camera's capture clock runs apart from the screen's: only `now` times the phases.
     const still = (from: number, to: number) => captured(curlFrames(0, { start: from, lead: to - from }), 90_000 + from);
