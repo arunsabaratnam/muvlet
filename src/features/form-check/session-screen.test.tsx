@@ -199,6 +199,15 @@ test('Cancel during Get in frame goes back and records nothing', async () => {
   expect(router.back).toHaveBeenCalled();
 });
 
+test("going back doesn't flash Pick up where you left off on the way out", async () => {
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  // Going back blurs the screen as it slides away.
+  await act(() => mockBlur?.());
+  expect(screen.queryByText('Pick up where you left off?')).toBeNull();
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+});
+
 test('demo=1 plays synthetic frames in dev, with no camera mounted', async () => {
   await renderSession({ demo: '1' });
   expect(screen.queryByTestId('pose-camera')).toBeNull();

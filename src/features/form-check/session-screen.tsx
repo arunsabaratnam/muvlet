@@ -68,6 +68,8 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const [askFailed, setAskFailed] = useState(false);
   const mounted = useRef(false);
   const focused = useRef(false);
+  /** Set on the way out, so the blur as the screen slides away doesn't pause the set on screen. */
+  const leaving = useRef(false);
   const request = useRef(0);
 
   const toGuide = useCallback((cameraOff: boolean) => router.replace({
@@ -93,7 +95,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
       focused.current = false;
       request.current++;
       setAsking(false);
-      dispatch({ type: 'background', now: Date.now() });
+      if (!leaving.current) dispatch({ type: 'background', now: Date.now() });
     };
   }, [dispatch]));
 
@@ -184,7 +186,10 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
 
   if (noCamera) return null;
   const Camera = !demo && cameraOn ? camera?.Camera : undefined;
-  const leave = () => router.back();
+  const leave = () => {
+    leaving.current = true;
+    router.back();
+  };
   return (
     <>
       {phase === 'ask' && <CameraAsk asking={asking} error={askFailed} onAsk={ask} onGuide={() => toGuide(false)} onBack={leave} />}
