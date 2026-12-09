@@ -1,7 +1,7 @@
 /** The dark screens read from 2 m away during a set: live, lost, and Everything OK?. */
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
@@ -10,22 +10,40 @@ import { Figure, poseFromFrame } from '../figure';
 import type { FigureJoint, MoveProfile } from '../moves/types';
 import { formCheckColors } from '../palette';
 import type { SessionState } from '../session';
+import { RangeBar, type RangeBarProps } from '../range-bar';
 import type { PoseFrame } from '../tracking';
-import { countOf, PauseIcon } from './parts';
+import { countOf, PauseIcon, useDisplayScale } from './parts';
 
 const { adjust, tracking, onDarkSoft, onDarkHint, onDarkDim, onDarkLine, onDarkGlass } = formCheckColors;
 /** The outline's size until its row has been measured. */
 const FIGURE = 240;
+/** A stage shorter than this drops the range bar's labels… */
+const LABELS_MIN = 150;
+/** …and shorter than this drops the outline and the range bar, leaving room for the cue and footer. */
+const FIGURE_MIN = 90;
 
 /**
- * One dark column filling the screen, so a long cue at a large text size pushes the outline
- * smaller instead of covering it. A tap anywhere pauses; VoiceOver uses the labelled Pause button.
+ * One dark column filling the screen, read from 2 m, so it adapts rather than scrolls: a long cue
+ * at a large text size squeezes the outline (and then hides it) instead of covering anything, and
+ * the footer stays pinned above the home indicator. A tap anywhere pauses; VoiceOver uses the
+ * labelled Pause button.
  */
-export function LiveScreen({ onPause, testID, children }: { onPause: () => void; testID: string; children: ReactNode }) {
+export function LiveScreen({ onPause, testID, children, footer }: {
+  onPause: () => void;
+  testID: string;
+  children: ReactNode;
+  footer: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <Pressable accessible={false} testID={testID} onPress={onPause} style={styles.column}>
-        {children}
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      <Pressable
+        accessible={false}
+        testID={testID}
+        onPress={onPause}
+        style={[styles.column, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={styles.body}>{children}</View>
+        {footer}
       </Pressable>
     </SafeAreaView>
   );
@@ -44,37 +62,58 @@ export function StatusRow({ label, line, paused }: { label: string; line?: strin
   );
 }
 
-/** The giant count (or hold timer) and its goal: display numerals, so they don't grow with text size. */
+/** Full-size display numerals on a tall screen: [font size, line height]. */
+const NUMERALS = { reps: [136, 144], repsGoal: [40, 44], timer: [116, 128], timerGoal: [30, 34] } as const;
+
+/**
+ * The giant count (or hold timer) and its goal: display numerals, so they don't grow with text
+ * size, and smaller on a short screen.
+ */
 export function BigCount({ state, dim }: { state: SessionState; dim?: boolean }) {
+  const scale = useDisplayScale();
   const { done, goal } = countOf(state);
   const hold = state.goal.type === 'hold';
   const said = hold ? `${done} of ${goal}` : `${done} of ${goal} reps`;
+  const sized = (key: keyof typeof NUMERALS) => ({
+    fontSize: Math.round(NUMERALS[key][0] * scale),
+    lineHeight: Math.round(NUMERALS[key][1] * scale),
+  });
   return (
     <View
       accessible
       accessibilityRole={hold ? 'timer' : 'text'}
       accessibilityLabel={dim ? `${said}, counting paused` : said}
       style={[styles.count, dim && styles.dim]}>
-      <Text maxFontSizeMultiplier={1} style={hold ? styles.timer : styles.reps}>{done}</Text>
-      <Text maxFontSizeMultiplier={1} style={[hold ? styles.timerGoal : styles.repsGoal, dim && { color: colors.surface }]}>
+      <Text maxFontSizeMultiplier={1} style={[styles.numeral, sized(hold ? 'timer' : 'reps'), { letterSpacing: -3 * scale }]}>
+        {done}
+      </Text>
+      <Text maxFontSizeMultiplier={1} style={[styles.goal, sized(hold ? 'timerGoal' : 'repsGoal'), dim && { color: colors.surface }]}>
         {`/ ${goal}`}
       </Text>
     </View>
   );
 }
 
-/** The flexible middle row: the outline from the camera, sized to the space left, and what sits beside it. */
-export function LiveStage({ frame, move, highlight, ghost, children }: {
+/**
+ * The flexible middle row: the outline from the camera, sized to the space left, and the range
+ * bar beside it. On a short stage the bar loses its labels, then both go.
+ */
+export function LiveStage({ frame, move, highlight, ghost, range }: {
   frame?: PoseFrame;
   move: MoveProfile;
   highlight?: FigureJoint;
   ghost?: boolean;
-  children?: ReactNode;
+  range?: Omit<RangeBarProps, 'labelled'>;
 }) {
+  const [room, setRoom] = useState<number>();
   const [box, setBox] = useState<{ width: number; height: number }>();
   const size = box ? Math.floor(Math.min(box.width, box.height)) : FIGURE;
+  // Until it's measured, the stage is taken to have room for everything.
+  if (room !== undefined && room < FIGURE_MIN) {
+    return <View testID="live-stage" style={styles.stage} onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.height)} />;
+  }
   return (
-    <View style={styles.stage}>
+    <View testID="live-stage" style={styles.stage} onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.height)}>
       <View
         testID="live-figure"
         style={styles.figure}
@@ -92,7 +131,7 @@ export function LiveStage({ frame, move, highlight, ghost, children }: {
           />
         ) : null}
       </View>
-      {children}
+      {range ? <RangeBar {...range} labelled={room === undefined || room >= LABELS_MIN} /> : null}
     </View>
   );
 }
@@ -124,7 +163,9 @@ export function LiveFooter({ title, note, onPause }: { title: string; note: stri
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.text },
-  column: { flex: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 12 },
+  column: { flex: 1, paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  // Only the stage inside gives way; anything still too tall is clipped here, never the footer.
+  body: { flex: 1, minHeight: 0, overflow: 'hidden', gap: 12 },
   status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: onDarkGlass },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: tracking },
@@ -132,10 +173,8 @@ const styles = StyleSheet.create({
   line: { flexShrink: 1, textAlign: 'right', fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: onDarkSoft },
   count: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
   dim: { opacity: 0.6 },
-  reps: { fontFamily: fonts.headingHeavy, fontSize: 136, lineHeight: 144, letterSpacing: -3, color: colors.surface, fontVariant: ['tabular-nums'] },
-  repsGoal: { fontFamily: fonts.headingHeavy, fontSize: 40, lineHeight: 44, color: onDarkDim },
-  timer: { fontFamily: fonts.headingHeavy, fontSize: 116, lineHeight: 128, letterSpacing: -3, color: colors.surface, fontVariant: ['tabular-nums'] },
-  timerGoal: { fontFamily: fonts.headingHeavy, fontSize: 30, lineHeight: 34, color: onDarkDim },
+  numeral: { fontFamily: fonts.headingHeavy, color: colors.surface, fontVariant: ['tabular-nums'] },
+  goal: { fontFamily: fonts.headingHeavy, color: onDarkDim },
   stage: { flex: 1, minHeight: 0, flexDirection: 'row', alignItems: 'stretch', gap: 8 },
   figure: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12 },

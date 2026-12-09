@@ -7,7 +7,6 @@ import { CoachStill } from '@/features/today/coach-face';
 
 import type { Cue } from '../moves/types';
 import { formCheckColors } from '../palette';
-import { RangeBar } from '../range-bar';
 import type { SessionState } from '../session';
 import type { PoseFrame } from '../tracking';
 import { BigCount, LiveFooter, LiveScreen, LiveStage, StatusRow } from './live-parts';
@@ -32,20 +31,25 @@ export function LiveSet({ state, frame, onPause }: { state: SessionState; frame?
     ? state.holdMs - quietFrom >= GOOD_HOLD_MS
     : records.length >= GOOD_REPS && records.slice(-GOOD_REPS).every(r => r.cues.length === 0);
   return (
-    <LiveScreen testID="live-set" onPause={onPause}>
+    <LiveScreen
+      testID="live-set"
+      onPause={onPause}
+      footer={<LiveFooter title="Walk to the phone to pause" note={`Ends by itself at ${countOf(state).goal}.`} onPause={onPause} />}>
       <StatusRow label="Tracking you" line={moveLine(move, side)} />
       <BigCount state={state} />
       <GoalDashes state={state} done={colors.surface} todo={onDarkTrack} />
-      <LiveStage frame={frame} move={move} highlight={cue?.joint ? onSide(cue.joint, side) : undefined}>
-        <RangeBar
-          value={state.tracking.range}
-          peaks={records.slice(-3).map(r => r.range)}
-          labels={move.rangeLabels}
-          target={hold ? 'middle' : 'top'}
-        />
-      </LiveStage>
+      <LiveStage
+        frame={frame}
+        move={move}
+        highlight={cue?.joint ? onSide(cue.joint, side) : undefined}
+        range={{
+          value: state.tracking.range,
+          peaks: records.slice(-3).map(r => r.range),
+          labels: move.rangeLabels,
+          target: hold ? 'middle' : 'top',
+        }}
+      />
       <CueCard cue={cue} good={!cue && clean ? move.goodLine : undefined} />
-      <LiveFooter title="Walk to the phone to pause" note={`Ends by itself at ${countOf(state).goal}.`} onPause={onPause} />
     </LiveScreen>
   );
 }

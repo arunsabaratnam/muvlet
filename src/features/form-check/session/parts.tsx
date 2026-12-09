@@ -1,5 +1,5 @@
 /** Copy and small pieces shared by the in-set screens: the count, its goal, and the set's line. */
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
@@ -11,6 +11,18 @@ import type { Side } from '../tracking';
 
 /** Goal dashes stop at this many; past it each dash stands for a share of the goal. */
 const MAX_DASHES = 20;
+/** Display numerals are full size on screens this tall or taller… */
+const TALL = 800;
+/** …and this share of it (the live count's 144 pt down to 104 pt) on screens this short or shorter. */
+const SHORT = 667;
+const SMALLEST = 104 / 144;
+
+/** How big the display numerals are drawn for this screen's height: 1 when tall, down to 104/144. */
+export function useDisplayScale() {
+  const { height } = useWindowDimensions();
+  const tall = Math.max(0, Math.min(1, (height - SHORT) / (TALL - SHORT)));
+  return SMALLEST + (1 - SMALLEST) * tall;
+}
 
 /** 42000 → '0:42'. */
 export function formatTime(ms: number) {

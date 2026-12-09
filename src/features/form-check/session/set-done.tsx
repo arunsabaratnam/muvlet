@@ -8,7 +8,7 @@ import { CoachStill } from '@/features/today/coach-face';
 
 import { formCheckColors } from '../palette';
 import type { SessionState } from '../session';
-import { countOf, moveLine, TickIcon } from './parts';
+import { countOf, moveLine, TickIcon, useDisplayScale } from './parts';
 
 const { good, onDarkSoft } = formCheckColors;
 /** The beat on Set done before the summary opens by itself. */
@@ -19,6 +19,10 @@ const CLEAN_LAST = 5;
 /** The set is over: the count with a tick, one line from Axel, then the summary opens. */
 export function SetDone({ state }: { state: SessionState }) {
   const reduced = useReducedMotion();
+  // The circle and its numeral shrink with the live count on a short screen.
+  const scale = useDisplayScale();
+  const circle = Math.round(180 * scale);
+  const badge = Math.round(52 * scale);
   const progress = useSharedValue(0);
   useEffect(() => {
     if (!reduced) progress.set(withTiming(1, { duration: SUMMARY_AFTER_MS, easing: Easing.linear }));
@@ -34,9 +38,17 @@ export function SetDone({ state }: { state: SessionState }) {
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.line}>{moveLine(state.move, state.side)}</Text>
       <View style={styles.centre}>
-        <View accessible accessibilityRole="text" accessibilityLabel={`Set done, ${amount}`} style={styles.circle}>
-          <Text maxFontSizeMultiplier={1} style={[styles.count, !reps && styles.time]}>{done}</Text>
-          <View style={styles.tick}>
+        <View
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={`Set done, ${amount}`}
+          style={[styles.circle, { width: circle, height: circle, borderRadius: circle / 2 }]}>
+          <Text
+            maxFontSizeMultiplier={1}
+            style={[styles.count, { fontSize: Math.round((reps ? 80 : 56) * scale), lineHeight: Math.round((reps ? 88 : 64) * scale) }]}>
+            {done}
+          </Text>
+          <View style={[styles.tick, { width: badge, height: badge, borderRadius: badge / 2 }]}>
             <TickIcon color={colors.surface} size={26} />
           </View>
         </View>
@@ -71,11 +83,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.text, paddingHorizontal: 16, paddingBottom: 12, gap: 16 },
   line: { paddingTop: 8, paddingLeft: 4, fontFamily: fonts.bodySemiBold, fontSize: 15, lineHeight: 20, color: onDarkSoft },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 },
-  circle: { width: 180, height: 180, borderRadius: 90, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  count: { fontFamily: fonts.headingHeavy, fontSize: 80, lineHeight: 88, color: colors.primaryPressed, fontVariant: ['tabular-nums'] },
-  time: { fontSize: 56, lineHeight: 64 },
+  circle: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  count: { fontFamily: fonts.headingHeavy, color: colors.primaryPressed, fontVariant: ['tabular-nums'] },
   tick: {
-    position: 'absolute', right: 4, bottom: 8, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', right: 4, bottom: 8, alignItems: 'center', justifyContent: 'center',
     borderWidth: 4, borderColor: colors.text, backgroundColor: coachColors.sage.ink,
   },
   title: { fontFamily: fonts.headingHeavy, fontSize: 44, lineHeight: 50, color: colors.surface },

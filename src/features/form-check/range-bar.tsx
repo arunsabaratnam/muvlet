@@ -20,14 +20,18 @@ const fromTop = (value: number): DimensionValue => `${(1 - value) * 100}%`;
  * middle target (a plank's hips) a marker shows where you are instead of a fill. `limit` draws
  * a dashed line at that height and turns the fill amber at or past it.
  */
-export function RangeBar({ value, peaks, labels, target, limit }: {
+export type RangeBarProps = {
   value: number;
   peaks: number[];
   /** Top then bottom. */
   labels: [string, string];
   target: 'top' | 'middle';
   limit?: number;
-}) {
+  /** False on a short stage: the labels need about 60 pt at the largest text size. */
+  labelled?: boolean;
+};
+
+export function RangeBar({ value, peaks, labels, target, limit, labelled = true }: RangeBarProps) {
   const v = clamp01(value);
   const level = v >= MIDDLE_BAND[0] && v <= MIDDLE_BAND[1];
   const over = limit !== undefined && v >= limit;
@@ -36,7 +40,7 @@ export function RangeBar({ value, peaks, labels, target, limit }: {
     : `Range: ${level ? 'level' : (v > MIDDLE_BAND[1] ? labels[0] : labels[1]).toLowerCase()}`;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={said} style={styles.bar}>
-      <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.label}>{labels[0]}</Text>
+      {labelled ? <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.label}>{labels[0]}</Text> : null}
       <View style={styles.track}>
         <View
           style={[
@@ -56,7 +60,7 @@ export function RangeBar({ value, peaks, labels, target, limit }: {
         ))}
         {limit !== undefined ? <View style={[styles.limit, { top: fromTop(clamp01(limit)) }]} /> : null}
       </View>
-      <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.label}>{labels[1]}</Text>
+      {labelled ? <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.label}>{labels[1]}</Text> : null}
     </View>
   );
 }

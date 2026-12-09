@@ -42,7 +42,10 @@ function whatHappened(state: SessionState) {
 export function Lost({ state, frame, onPause }: { state: SessionState; frame?: PoseFrame; onPause: () => void }) {
   const { title, body } = whatHappened(state);
   return (
-    <LiveScreen testID="lost" onPause={onPause}>
+    <LiveScreen
+      testID="lost"
+      onPause={onPause}
+      footer={<LiveFooter title="Walk to the phone to end the set" note="Or to get help if something hurts." onPause={onPause} />}>
       <StatusRow paused label="Counting paused" line={moveLine(state.move, state.side)} />
       <BigCount state={state} dim />
       <GoalDashes state={state} done={onDarkDone} todo={onDarkGlass} />
@@ -51,7 +54,6 @@ export function Lost({ state, frame, onPause }: { state: SessionState; frame?: P
         <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.title}>{title}</Text>
         <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.body}>{body}</Text>
       </View>
-      <LiveFooter title="Walk to the phone to end the set" note="Or to get help if something hurts." onPause={onPause} />
     </LiveScreen>
   );
 }

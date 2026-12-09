@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { Alert, PixelRatio } from 'react-native';
+import { Alert, Dimensions, PixelRatio, StyleSheet } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
 
 import { MAX_TEXT_GROWTH } from '@/constants/theme';
@@ -242,6 +242,46 @@ test('the count and cue render at font scale 1.4', async () => {
   // It wraps rather than cutting off.
   expect(cue.props.numberOfLines).toBeUndefined();
   expect(screen.getByText('Adjust')).toBeOnTheScreen();
+});
+
+test('a small phone at the largest text size keeps Pause and makes room for the cue', async () => {
+  // An iPhone SE (375 × 667) at the largest text size the app allows.
+  const window = Dimensions.get('window');
+  await act(async () => Dimensions.set({ window: { ...window, width: 375, height: 667, fontScale: 1.4 } }));
+  const stageOf = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 343, height } } });
+  try {
+    await renderSession();
+    await playUntil(curls(2, { drift: true }), () => screen.queryByText(ELBOW_CUE) !== null);
+    // The count is drawn smaller on a short screen: 104 pt instead of 144.
+    expect(StyleSheet.flatten(screen.getByText('0').props.style)).toMatchObject({ fontSize: 98, lineHeight: 104 });
+    // Room for the outline, but not the range bar's labels.
+    await fireEvent(screen.getByTestId('live-stage'), 'layout', stageOf(120));
+    expect(screen.getByLabelText(/^Range of motion/)).toBeOnTheScreen();
+    expect(screen.queryByText('Top')).toBeNull();
+    // No room: the outline and the bar go; the cue and Pause stay.
+    await fireEvent(screen.getByTestId('live-stage'), 'layout', stageOf(60));
+    expect(screen.queryByTestId('live-figure')).toBeNull();
+    expect(screen.queryByLabelText(/^Range of motion/)).toBeNull();
+    expect(screen.getByText(ELBOW_CUE)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeOnTheScreen();
+    // Room again brings them back, labels and all.
+    await fireEvent(screen.getByTestId('live-stage'), 'layout', stageOf(200));
+    expect(screen.getByTestId('live-figure')).toBeOnTheScreen();
+    expect(screen.getByText('Top')).toBeOnTheScreen();
+
+    // Lost, with its longer card, does the same.
+    await play(8, hiddenFrames(8, { start: 30_000 }));
+    expect(screen.getByText("I can't see your left arm")).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('live-stage'), 'layout', stageOf(60));
+    expect(screen.queryByTestId('live-figure')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeOnTheScreen();
+
+    // Everything OK? shrinks its title and leaves Axel out.
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(StyleSheet.flatten(screen.getByText('Everything OK?').props.style)).toMatchObject({ fontSize: 34 });
+  } finally {
+    await act(async () => Dimensions.set({ window }));
+  }
 });
 
 test('the right arm highlights the right elbow', async () => {
