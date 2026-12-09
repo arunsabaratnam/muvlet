@@ -168,6 +168,8 @@ test('a hold shows the time and no chart', async () => {
   await screen.findByText('Set summary');
   expect(screen.getByTestId('result-count')).toHaveTextContent('0:42');
   expect(screen.getByText('of 0:45 · nice effort')).toBeOnTheScreen();
+  expect(screen.getByText('Hips stayed level')).toBeOnTheScreen();
+  expect(screen.getByText('Lift your hips a little')).toBeOnTheScreen();
   expect(screen.queryByText('Good rep')).toBeNull();
   expect(screen.queryByTestId('rep-1')).toBeNull();
   expect(screen.queryByText('Fix')).toBeNull();
@@ -212,6 +214,21 @@ test('fix saves the new number and keeps fixedFrom', async () => {
   // The extra rep is a plain full bar with no cue.
   expect(bg('rep-9')).toBe(BLUE);
   expect(screen.queryByTestId('rep-short-9')).toBeNull();
+});
+
+test('lowering the count drops the cues from the reps taken away', async () => {
+  await renderSummary('bicep-curl', { results: [curl()] });
+  await fireEvent.press(await screen.findByText('Fix'));
+  for (let i = 0; i < 4; i++) await fireEvent.press(await screen.findByLabelText('One fewer'));
+  await fireEvent.press(screen.getByText('Save 4 reps'));
+  await act(async () => {});
+  // Only rep 4 is left with a cue (elbow drift).
+  expect(bg('rep-4')).toBe(AMBER);
+  expect(screen.getByText('1 rep')).toBeOnTheScreen();
+  expect(screen.queryByText('Lowered too fast')).toBeNull();
+  expect(screen.getByText('Torso stayed still')).toBeOnTheScreen();
+  expect(screen.getByText('All 4 reps')).toBeOnTheScreen();
+  expect(screen.getByText('It came up on 1 of your 4 reps.')).toBeOnTheScreen();
 });
 
 test('Keep closes the fix sheet without changing the count', async () => {

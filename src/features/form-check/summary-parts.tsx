@@ -14,7 +14,8 @@ const { adjust, good } = formCheckColors;
 
 /** What the set showed, one row per cue, and where it's saved. */
 export function WhatISaw({ hold, reps, seen, clean, saved }: { hold: boolean; reps: number } & Findings & { saved: boolean }) {
-  const rows = seen.length + (clean && reps > 0 ? 1 : 0);
+  const showClean = clean && (hold || reps > 0);
+  const rows = seen.length + (showClean ? 1 : 0);
   return (
     <View style={styles.section}>
       <View style={styles.heading}>
@@ -23,7 +24,7 @@ export function WhatISaw({ hold, reps, seen, clean, saved }: { hold: boolean; re
       </View>
       {rows === 0 ? null : (
         <View style={styles.list}>
-          {clean && reps > 0 ? (
+          {clean && showClean ? (
             <Row ok label={clean.clean} value={hold ? undefined : reps === 1 ? '1 rep' : `All ${reps} reps`} />
           ) : null}
           {seen.map(({ cue, reps: n }) => (

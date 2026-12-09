@@ -13,9 +13,11 @@ export type Findings = {
 
 /** What a set showed: the cues that came up and one that stayed clear. Muted cues are left out. */
 export function findings(move: MoveProfile, result: SetResult, muted: string[]): Findings {
+  // A corrected count lowers how many reps count; a hold's records all do.
+  const records = result.goal.type === 'hold' ? result.records : result.records.slice(0, result.reps);
   const shown = move.cues.filter(cue => !muted.includes(cue.id));
   const seen = shown
-    .map(cue => ({ cue, reps: result.records.filter(r => r.cues.includes(cue.id)).length }))
+    .map(cue => ({ cue, reps: records.filter(r => r.cues.includes(cue.id)).length }))
     .filter(({ reps }) => reps > 0)
     .sort((a, b) => b.reps - a.reps);
   const clean = shown.find(cue => !cue.safety && !seen.some(s => s.cue.id === cue.id));
