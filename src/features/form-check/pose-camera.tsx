@@ -21,9 +21,11 @@ export function getPoseCamera(): {
 } | null {
   if (Platform.OS !== 'ios') return null;
   try {
-    const module = requireNativeModule<{ requestPermission: () => Promise<boolean>; permissionStatus: () => PermissionStatus }>('MuvletPose');
+    const module = requireNativeModule<{ requestPermission: () => Promise<boolean>; permissionStatus?: () => PermissionStatus }>('MuvletPose');
+    // A dev build from before permissionStatus: no camera rather than a crash on the first read.
+    if (typeof module.permissionStatus !== 'function') return null;
     const Camera = requireNativeView<PoseCameraProps>('MuvletPose');
-    return { Camera, requestPermission: () => module.requestPermission(), permissionStatus: () => module.permissionStatus() };
+    return { Camera, requestPermission: () => module.requestPermission(), permissionStatus: () => module.permissionStatus!() };
   } catch {
     return null;
   }

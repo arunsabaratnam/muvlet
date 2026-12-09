@@ -47,6 +47,7 @@ let appState: (state: AppStateStatus) => void;
 let camera: PoseCameraProps | undefined;
 let status: PermissionStatus;
 const requestPermission = jest.fn<Promise<boolean>, []>();
+const permissionStatus = jest.fn(() => status);
 
 const fake = () => ({
   Camera: (props: PoseCameraProps) => {
@@ -54,7 +55,7 @@ const fake = () => ({
     return createElement(View, { testID: 'pose-camera' });
   },
   requestPermission,
-  permissionStatus: () => status,
+  permissionStatus,
 });
 
 async function renderSession(route: Record<string, string> = {}, cam: ReturnType<typeof fake> | null = fake()) {
@@ -89,6 +90,7 @@ beforeEach(() => {
   camera = undefined;
   mockBlur = undefined;
   requestPermission.mockReset().mockResolvedValue(true);
+  permissionStatus.mockReset().mockImplementation(() => status);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, callback) => {
     appState = callback;
     return { remove: jest.fn() };
@@ -121,12 +123,21 @@ test('Use the guide instead goes to the guide, and Back leaves without recording
   expect(router.back).toHaveBeenCalled();
 });
 
-test('a refused iOS prompt lands on the guide with the camera banner', async () => {
+test('a refused iOS prompt lands on the guide with the camera banner, once', async () => {
   status = 'undetermined';
-  requestPermission.mockResolvedValue(false);
+  // iOS reports denied from then on.
+  requestPermission.mockImplementation(async () => {
+    status = 'denied';
+    return false;
+  });
   await renderSession();
   await fireEvent.press(screen.getByRole('button', { name: 'Turn on the camera' }));
+  // Let the ask finish and the screen draw again.
+  await act(async () => {});
+  await act(() => jest.advanceTimersByTime(1000));
+  expect(router.replace).toHaveBeenCalledTimes(1);
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+  expect(permissionStatus).toHaveBeenCalledTimes(1);
 });
 
 test('granted skips the ask', async () => {

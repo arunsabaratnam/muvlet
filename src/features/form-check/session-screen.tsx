@@ -43,7 +43,8 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const side: Side = params.side === 'right' ? 'right' : 'left';
   const [goal] = useState(() => goalOf(move, params.goal));
   const goalNumber = goal.type === 'hold' ? goal.seconds : goal.reps;
-  const permission = demo ? 'granted' : camera?.permissionStatus();
+  // Read once: after a refused prompt iOS says denied, and the ask already went to the guide.
+  const [permission] = useState(() => (demo ? 'granted' : camera?.permissionStatus()));
   const [initial] = useState(() => startSession(move, side, goal, permission === 'granted'));
   const muted = useRef(settings.mutedCues);
   useEffect(() => {
