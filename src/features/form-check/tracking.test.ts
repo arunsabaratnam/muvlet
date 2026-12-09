@@ -204,6 +204,11 @@ describe('cue ids, range and rep events', () => {
     expect(stream('plank').feed(high).range).toBeGreaterThan(0.5);
     expect(stream('plank').feed(plank()).range).toBeCloseTo(0.5);
   });
+  it('a bent knee with the hips in line gives no hip cue, and a straight hold gives none', () => {
+    const bent = plank(); bent.joints.leftKnee = point(0.7, 0.65);
+    expect(stream('plank').feed(bent).cueId).toBeUndefined();
+    expect(stream('plank').feed(plank(), 5).cueId).toBeUndefined();
+  });
   it('knees-in maps to its cue id', () => {
     const s = stream('squat');
     s.feed(squat(), 15);

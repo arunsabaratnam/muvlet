@@ -187,7 +187,7 @@ export function track(state: TrackingState, exercise: Exercise, side: Side, fram
   const length = Math.hypot(run, rise);
   const across = ((hip.x - shoulder.x) * frame.aspectRatio * rise - (hip.y - shoulder.y) * run) / length;
   const offLine = length < 0.0001 ? 0 : Math.sign(run) * across / length;
-  const found: CueId[] = horizontal && supported && !holding ? [offLine < 0 ? 'hips-sag' : 'hips-high'] : [];
+  const found: CueId[] = horizontal && supported && alignment <= 155 ? [offLine < 0 ? 'hips-sag' : 'hips-high'] : [];
   // Count only adjacent valid hold frames, never a gap or an invalid pose.
   return finish(next, { ...next, phase: holding ? 'extended' : 'ready', holdMs: next.holdMs + (holding && base.phase === 'extended' && elapsed <= 500 ? elapsed : 0) }, found, clamp01(0.5 + offLine / 0.2));
 }
