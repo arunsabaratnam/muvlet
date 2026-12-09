@@ -90,8 +90,17 @@ export function hiddenJoints(frame: PoseFrame, required: Joint[]): Joint[] {
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
+/** Every cue id each rule can report; the profiles name each one (see profiles.test.ts). */
+export const TRACKER_CUES = {
+  squat: ['knees-in', 'stand-tall'],
+  curl: ['elbow-drift', 'torso-swing', 'too-fast'],
+  plank: ['hips-sag', 'hips-high'],
+} as const satisfies Record<Exercise, readonly CueId[]>;
+/** A cue id this rule can report: each rule's `found` takes only these. */
+type CueOf<E extends Exercise> = (typeof TRACKER_CUES)[E][number];
+
 /** Safety cues come first, then the profile order; the first one found is shown. */
-const SAFETY: CueId[] = ['knees-in', 'hips-sag'];
+export const SAFETY: CueId[] = ['knees-in', 'hips-sag'];
 function prioritise(found: CueId[]) {
   return [...found.filter(id => SAFETY.includes(id)), ...found.filter(id => !SAFETY.includes(id))];
 }
@@ -159,7 +168,7 @@ export function track(state: TrackingState, exercise: Exercise, side: Side, fram
     // Resting between the endpoints after a squat, without standing all the way up.
     const settling = next.phase === 'contracted' && ratio >= 0.8 && ratio <= 0.91;
     next = { ...next, zoneSince: settling ? next.zoneSince ?? frame.timestamp : undefined };
-    const found: CueId[] = [];
+    const found: CueOf<'squat'>[] = [];
     const ankleWidth = Math.abs(p('leftAnkle').x - p('rightAnkle').x);
     const kneeWidth = Math.abs(p('leftKnee').x - p('rightKnee').x);
     if (ankleWidth > 0.08 && kneeWidth / ankleWidth < 0.65) found.push('knees-in');
@@ -177,7 +186,7 @@ export function track(state: TrackingState, exercise: Exercise, side: Side, fram
     const prior = next;
     next = endpoint(next, flexion > 150 ? 'extended' : flexion < 65 ? 'contracted' : undefined, frame.timestamp);
     if (next.phase === 'contracted' && prior.phase !== 'contracted') next = { ...next, contractedAt: frame.timestamp };
-    const found: CueId[] = [];
+    const found: CueOf<'curl'>[] = [];
     const drift = Math.abs(elbow.x - shoulder.x) * frame.aspectRatio / torso;
     if (drift > 0.3) found.push('elbow-drift');
     if (flexion <= 150 && next.repStartX !== undefined && Math.abs(shoulder.x - next.repStartX) * frame.aspectRatio / torso > 0.25) found.push('torso-swing');
@@ -196,7 +205,7 @@ export function track(state: TrackingState, exercise: Exercise, side: Side, fram
   const length = Math.hypot(run, rise);
   const across = ((hip.x - shoulder.x) * frame.aspectRatio * rise - (hip.y - shoulder.y) * run) / length;
   const offLine = length < 0.0001 ? 0 : Math.sign(run) * across / length;
-  const found: CueId[] = horizontal && supported && alignment <= 155 ? [offLine < 0 ? 'hips-sag' : 'hips-high'] : [];
+  const found: CueOf<'plank'>[] = horizontal && supported && alignment <= 155 ? [offLine < 0 ? 'hips-sag' : 'hips-high'] : [];
   // Count only adjacent valid hold frames, never a gap or an invalid pose.
   return finish(next, { ...next, phase: holding ? 'extended' : 'ready', holdMs: next.holdMs + (holding && base.phase === 'extended' && elapsed <= 500 ? elapsed : 0) }, found, clamp01(0.5 + offLine / 0.2));
 }
