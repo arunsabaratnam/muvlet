@@ -73,7 +73,7 @@ test('no caution when the area is not in the limits', async () => {
 
 test('side choice and goal go into the session params', async () => {
   await renderSetup('bicep-curl');
-  expect(screen.getByRole('radio', { name: 'Left arm', selected: true })).toBeOnTheScreen();
+  expect(screen.getByRole('radio', { name: 'Left arm' })).toBeChecked();
   await fireEvent.press(screen.getByRole('radio', { name: 'Right arm' }));
   await fireEvent.press(screen.getByLabelText('More reps'));
   await fireEvent.press(screen.getByLabelText('More reps'));
@@ -148,6 +148,6 @@ test('text is capped', async () => {
     answers: { limits: ['Elbows'] },
     results: [result('a', 'bicep-curl', { type: 'reps', reps: 10 }, { reps: 8 }, 1)],
   });
-  // The shared Segmented control doesn't cap its labels; the goal numeral is a display numeral (uncapped on purpose).
-  expect(uncappedText(['Left arm', 'Right arm', '10'])).toEqual([]);
+  // The goal numeral is a display numeral (uncapped on purpose).
+  expect(uncappedText(['10'])).toEqual([]);
 });

@@ -8,7 +8,6 @@ import { Button, Card } from '@/components/ui';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors, workoutChipColors } from '@/constants/theme';
 import { BackButton } from '@/features/nutrition/add/back-button';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
-import { Segmented } from '@/features/onboarding/controls';
 
 import { Figure } from './figure';
 import { HowToSheet } from './how-to-sheet';
@@ -121,12 +120,23 @@ function Setup({ move }: { move: MoveProfile }) {
             <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.question}>
               {move.sideQuestion}
             </Text>
-            <Segmented
-              options={labels}
-              value={labels[side === 'left' ? 0 : 1]}
-              tint={AXEL}
-              onChange={(label) => setSide(label === labels[0] ? 'left' : 'right')}
-            />
+            <View accessibilityRole="radiogroup" accessibilityLabel={move.sideQuestion} style={styles.track}>
+              {labels.map((label, i) => {
+                const on = side === (i === 0 ? 'left' : 'right');
+                return (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => setSide(i === 0 ? 'left' : 'right')}
+                    style={[styles.option, on && styles.optionOn]}>
+                    <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.optionText, on && styles.optionTextOn]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </Card>
         ) : null}
 
@@ -276,6 +286,18 @@ const styles = StyleSheet.create({
   mark: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   tileText: { flex: 1, fontFamily: fonts.bodyExtraBold, fontSize: 15, lineHeight: 20, color: colors.text },
   sideCard: { paddingVertical: 12, paddingHorizontal: 14, gap: 8 },
+  track: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: colors.surfaceMuted },
+  option: { flex: 1, minHeight: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  optionOn: {
+    backgroundColor: colors.surface,
+    shadowColor: colors.text,
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  optionText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.textSoft },
+  optionTextOn: { fontFamily: fonts.bodyExtraBold, color: colors.text },
   question: { fontFamily: fonts.bodyExtraBold, fontSize: 15, lineHeight: 20, color: colors.text },
   caution: {
     backgroundColor: stopColors.wash,
