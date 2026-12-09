@@ -1,6 +1,6 @@
 import { render, type RenderResult } from '@testing-library/react-native';
 
-import { DemoFigure, Figure, poseFromFrame } from './figure';
+import { DemoFigure, Figure, jointsAt, lerpJoints, poseFromFrame, propSegments } from './figure';
 import { moveById } from './moves/profiles';
 import type { Pose } from './moves/types';
 import type { PoseFrame } from './tracking';
@@ -90,5 +90,32 @@ describe('DemoFigure', () => {
     );
     const coords = (r: typeof still) => lines(r).map((l) => [l.props.x1, l.props.y1, l.props.x2, l.props.y2]);
     expect(coords(demo)).toEqual(coords(still));
+  });
+});
+
+describe('animation geometry', () => {
+  it('keeps a joint that is missing at one end of a segment', () => {
+    const from = { neck: [0.5, 0.2] as [number, number] };
+    const to = { neck: [0.5, 0.4] as [number, number], wristL: [0.2, 0.6] as [number, number] };
+    const mid = lerpJoints(from, to, 0.5);
+    expect(mid.wristL).toEqual([0.2, 0.6]);
+    expect(mid.neck![1]).toBeCloseTo(0.3);
+    expect(lerpJoints(to, from, 0.5).wristL).toEqual([0.2, 0.6]);
+  });
+
+  it('moves the cable prop with the interpolated wrist', () => {
+    const poses: Pose[] = [
+      { joints: { wristR: [0.4, 0.2] }, prop: 'cable' },
+      { joints: { wristR: [0.6, 0.6] }, prop: 'cable' },
+    ];
+    const joints = jointsAt(poses, [0, 2, 4], 1);
+    expect(propSegments('cable', joints, 100)).toEqual([[100, 0, 50, 40]]);
+  });
+
+  it('follows the hips for a bench and draws nothing without an anchor', () => {
+    expect(propSegments('bench', { hipL: [0.4, 0.5], hipR: [0.6, 0.5] }, 100)[0][1]).toBeCloseTo(55);
+    expect(propSegments('bench', { wristL: [0.4, 0.5] }, 100)).toEqual([]);
+    expect(propSegments('cable', { hipL: [0.4, 0.5] }, 100)).toEqual([]);
+    expect(propSegments('floor', {}, 100)).toEqual([]);
   });
 });

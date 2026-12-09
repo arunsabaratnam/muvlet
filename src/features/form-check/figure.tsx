@@ -77,32 +77,68 @@ function line(joints: Pose['joints'], seg: Seg, size: number) {
   };
 }
 
-function Prop({ pose, size }: { pose: Pose; size: number }) {
-  if (!pose.prop) return null;
-  const ys = Object.values(pose.joints).map((p) => p![1]);
-  const low = ys.length ? Math.max(...ys) : 0.9;
-  const hip = at(pose.joints, 'midHip') ?? [0.5, 0.5];
-  const sw = Math.max(2, size * 0.03);
-  const p = { stroke: colors.textFaint, strokeWidth: sw, strokeLinecap: 'round' as const };
-  const L = (k: string, x1: number, y1: number, x2: number, y2: number) => (
-    <Line key={k} x1={x1 * size} y1={y1 * size} x2={x2 * size} y2={y2 * size} {...p} />
-  );
-  switch (pose.prop) {
-    case 'floor':
-      return <>{L('f', 0.05, Math.min(0.98, low + 0.03), 0.95, Math.min(0.98, low + 0.03))}</>;
-    case 'bench': {
-      const y = hip[1] + 0.05;
-      return <>{[L('b', 0.15, y, 0.85, y), L('l1', 0.25, y, 0.25, y + 0.12), L('l2', 0.75, y, 0.75, y + 0.12)]}</>;
-    }
-    case 'cable': {
-      const w = pose.joints.wristR ?? pose.joints.wristL ?? [0.5, 0.5];
-      return <>{L('c', 1, 0, w[0], w[1])}</>;
-    }
-    case 'table': {
-      const y = Math.min(0.9, low + 0.03);
-      return <>{[L('t', 0.1, y, 0.9, y), L('leg', 0.8, y, 0.8, Math.min(0.99, y + 0.09))]}</>;
-    }
+/** Prop geometry in pixels, derived from the joints; empty when its anchor joint is missing. */
+export function propSegments(prop: Pose['prop'], joints: Pose['joints'], size: number): [number, number, number, number][] {
+  'worklet';
+  const out: [number, number, number, number][] = [];
+  const L = (x1: number, y1: number, x2: number, y2: number) => out.push([x1 * size, y1 * size, x2 * size, y2 * size]);
+  let low = -1;
+  for (const k in joints) {
+    const p = joints[k as FigureJoint];
+    if (p && p[1] > low) low = p[1];
   }
+  if (prop === 'floor' && low >= 0) {
+    const y = Math.min(0.98, low + 0.03);
+    L(0.05, y, 0.95, y);
+  } else if (prop === 'bench') {
+    const hip = at(joints, 'midHip');
+    if (hip) {
+      const y = hip[1] + 0.05;
+      L(0.15, y, 0.85, y);
+      L(0.25, y, 0.25, y + 0.12);
+      L(0.75, y, 0.75, y + 0.12);
+    }
+  } else if (prop === 'cable') {
+    const w = joints.wristR ?? joints.wristL;
+    if (w) L(1, 0, w[0], w[1]);
+  } else if (prop === 'table' && low >= 0) {
+    const y = Math.min(0.9, low + 0.03);
+    L(0.1, y, 0.9, y);
+    L(0.8, y, 0.8, Math.min(0.99, y + 0.09));
+  }
+  return out;
+}
+const PROP_SLOTS = { floor: 1, bench: 3, cable: 1, table: 2 } as const;
+const propStroke = (size: number) => ({
+  stroke: colors.textFaint,
+  strokeWidth: Math.max(2, size * 0.03),
+  strokeLinecap: 'round' as const,
+});
+
+function Prop({ pose, size }: { pose: Pose; size: number }) {
+  return (
+    <>
+      {propSegments(pose.prop, pose.joints, size).map(([x1, y1, x2, y2], i) => (
+        <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} {...propStroke(size)} />
+      ))}
+    </>
+  );
+}
+
+function AnimatedPropLine({ slot, prop, poses, starts, progress, size }: {
+  slot: number;
+  prop: NonNullable<Pose['prop']>;
+  poses: Pose[];
+  starts: number[];
+  progress: { value: number };
+  size: number;
+}) {
+  const props = useAnimatedProps(() => {
+    const joints = jointsAt(poses, starts, progress.value);
+    const s = propSegments(prop, joints, size)[slot];
+    return s ? { x1: s[0], y1: s[1], x2: s[2], y2: s[3], opacity: 1 } : { x1: 0, y1: 0, x2: 0, y2: 0, opacity: 0 };
+  });
+  return <AnimatedLine animatedProps={props} {...propStroke(size)} />;
 }
 
 type Look = { color: string; strokeWidth: number; ghost?: boolean };
@@ -175,15 +211,27 @@ function strokeProps({ color, strokeWidth, ghost }: Look) {
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-function lerpJoints(from: Pose['joints'], to: Pose['joints'], f: number): Pose['joints'] {
+/** Blend two joint maps; a joint missing on one side holds the other side's position. */
+export function lerpJoints(from: Pose['joints'], to: Pose['joints'], f: number): Pose['joints'] {
   'worklet';
   const out: Pose['joints'] = {};
-  for (const k in from) {
-    const a = from[k as FigureJoint]!;
-    const b = to[k as FigureJoint] ?? a;
-    out[k as FigureJoint] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-  }
+  const lerp = (k: FigureJoint) => {
+    const a = from[k] ?? to[k];
+    const b = to[k] ?? from[k];
+    if (a && b) out[k] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  };
+  for (const k in from) lerp(k as FigureJoint);
+  for (const k in to) if (!(k in from)) lerp(k as FigureJoint);
   return out;
+}
+
+/** Joints at elapsed time t, given cumulative segment start times. */
+export function jointsAt(poses: Pose[], starts: number[], t: number): Pose['joints'] {
+  'worklet';
+  let i = 0;
+  while (i < starts.length - 2 && t >= starts[i + 1]) i++;
+  const f = Math.min(1, Math.max(0, (t - starts[i]) / (starts[i + 1] - starts[i])));
+  return lerpJoints(poses[i].joints, poses[(i + 1) % poses.length].joints, f);
 }
 
 function AnimatedSeg({ seg, poses, starts, progress, size, look }: {
@@ -195,11 +243,7 @@ function AnimatedSeg({ seg, poses, starts, progress, size, look }: {
   look: Look;
 }) {
   const props = useAnimatedProps(() => {
-    const t = progress.value;
-    let i = 0;
-    while (i < starts.length - 2 && t >= starts[i + 1]) i++;
-    const f = Math.min(1, Math.max(0, (t - starts[i]) / (starts[i + 1] - starts[i])));
-    const { x1, y1, x2, y2, opacity } = line(lerpJoints(poses[i].joints, poses[(i + 1) % poses.length].joints, f), seg, size);
+    const { x1, y1, x2, y2, opacity } = line(jointsAt(poses, starts, progress.value), seg, size);
     return { x1, y1, x2, y2, opacity };
   });
   return <AnimatedLine animatedProps={props} {...strokeProps(look)} />;
@@ -218,6 +262,7 @@ function AnimatedFigure({ poses, tempo, size, color, accessibilityLabel }: {
   const starts = [0];
   for (const d of durations) starts.push(starts[starts.length - 1] + d);
   const total = starts[starts.length - 1];
+  const prop = poses.find((p) => p.prop)?.prop;
   const progress = useSharedValue(0);
   useEffect(() => {
     progress.value = 0;
@@ -227,16 +272,16 @@ function AnimatedFigure({ poses, tempo, size, color, accessibilityLabel }: {
     };
   }, [progress, total]);
   const headProps = useAnimatedProps(() => {
-    const t = progress.value;
-    let i = 0;
-    while (i < starts.length - 2 && t >= starts[i + 1]) i++;
-    const f = Math.min(1, Math.max(0, (t - starts[i]) / (starts[i + 1] - starts[i])));
-    const h = lerpJoints(poses[i].joints, poses[(i + 1) % poses.length].joints, f).head;
+    const h = jointsAt(poses, starts, progress.value).head;
     return { cx: (h?.[0] ?? 0) * size, cy: (h?.[1] ?? 0) * size };
   });
   return (
     <Svg width={size} height={size} accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
-      <Prop pose={poses[0]} size={size} />
+      {prop
+        ? Array.from({ length: PROP_SLOTS[prop] }, (_, slot) => (
+            <AnimatedPropLine key={slot} slot={slot} prop={prop} poses={poses} starts={starts} progress={progress} size={size} />
+          ))
+        : null}
       {segs.map((s) => (
         <AnimatedSeg
           key={s.key}
