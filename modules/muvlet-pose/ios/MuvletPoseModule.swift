@@ -11,6 +11,15 @@ public class MuvletPoseModule: Module {
         promise.resolve(granted)
       }
     }
+    Function("permissionStatus") { () -> String in
+      switch AVCaptureDevice.authorizationStatus(for: .video) {
+      case .notDetermined: return "undetermined"
+      case .authorized: return "granted"
+      case .denied: return "denied"
+      case .restricted: return "restricted"
+      @unknown default: return "denied"
+      }
+    }
     View(MuvletPoseView.self) {
       Events("onPose", "onStatus")
       Prop("active") { (view: MuvletPoseView, active: Bool) in
