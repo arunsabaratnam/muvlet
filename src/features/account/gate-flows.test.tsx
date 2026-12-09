@@ -6,7 +6,10 @@ import * as Reanimated from 'react-native-reanimated';
 import OnboardingEntry from '@/app/onboarding/index';
 import SignInLayout from '@/app/sign-in/_layout';
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
-import { OnboardingFinishedProvider, FINISHED_KEY, useOnboardingFinished } from '@/features/onboarding/finished';
+import { FINISHED_KEY, OnboardingFinishedProvider, REACHED_PLAN_KEY, useOnboardingFinished } from '@/features/onboarding/finished';
+import { ANSWERS_KEY } from '@/features/onboarding/saved-answers';
+import { SignUpStep } from '@/features/onboarding/sign-up-step';
+import { CodeStep } from '@/features/onboarding/code-step';
 import OnboardingLayout from '@/features/onboarding/onboarding-layout';
 import { SaveStep } from '@/features/onboarding/plan-steps';
 import { RemindersStep } from '@/features/onboarding/reminders-step';
@@ -59,15 +62,29 @@ type Start = {
   native?: NativeSignIn;
   lastUser?: ReturnType<typeof memoryLastUser>;
   finished?: boolean;
+  /** The person accepted their plan on this phone (the quiz is done). */
+  reachedPlan?: boolean;
+  /** Answers already saved on this phone. */
+  answers?: object;
   url?: string;
 };
 
-async function start({ fake = fakeAuth(), native = fakeNativeSignIn(), lastUser = memoryLastUser(), finished = false, url = '/' }: Start = {}) {
+async function start({
+  fake = fakeAuth(),
+  native = fakeNativeSignIn(),
+  lastUser = memoryLastUser(),
+  finished = false,
+  reachedPlan = false,
+  answers,
+  url = '/',
+}: Start = {}) {
   welcomeRendered.mockClear();
   privacyRendered.mockClear();
   const db = await createTestDb();
   await migrate(db);
   if (finished) await setJson(db, FINISHED_KEY, true);
+  if (reachedPlan) await setJson(db, REACHED_PLAN_KEY, true);
+  if (answers) await setJson(db, ANSWERS_KEY, answers);
   const app = renderRouter(
     {
       _layout: () => (
@@ -89,6 +106,8 @@ async function start({ fake = fakeAuth(), native = fakeNativeSignIn(), lastUser 
       'onboarding/index': OnboardingEntry,
       'onboarding/intro': () => <Text>Intro</Text>,
       'onboarding/save': SaveStep,
+      'onboarding/sign-up': SignUpStep,
+      'onboarding/verify': CodeStep,
       'onboarding/reminders': RemindersStep,
       consent: ConsentScreen,
       'sign-in/_layout': SignInLayout,
@@ -145,7 +164,7 @@ test('signed out, the app opens on Welcome', async () => {
 });
 
 test('signing in on Save your plan goes on to Reminders', async () => {
-  const app = await start({ native: fakeNativeSignIn({ apple: tokenFor('new@example.com') }), url: '/onboarding/save' });
+  const app = await start({ native: fakeNativeSignIn({ apple: tokenFor('new@example.com') }), reachedPlan: true, url: '/onboarding/save' });
   await waitFor(() => expect(screen.getByText('Save your plan')).toBeOnTheScreen());
   await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
   await fireEvent.press(button('Continue with Apple'));
@@ -250,4 +269,59 @@ test('a recovery code leads to choosing a new password, then the app', async () 
   await fireEvent.changeText(screen.getByLabelText('New password'), 'battery-staple-7');
   await fireEvent.press(button('Save password'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
+});
+
+// From the final review (I-1 to I-4, M-1).
+
+test('expired offers another account, back to Welcome', async () => {
+  const lastUser = memoryLastUser(ada);
+  const app = await start({ lastUser, finished: true });
+  await waitFor(() => expect(app.pathname()).toBe('/sign-in'));
+  await fireEvent.press(screen.getByRole('link', { name: 'Use a different account' }));
+  await waitFor(() => expect(app.pathname()).toBe('/'));
+  expect(await lastUser.get()).toBeNull();
+});
+
+test('a signed-in relaunch partway through the quiz goes back to the quiz', async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com', { consent: 1 });
+  const app = await start({ fake, lastUser: memoryLastUser(ada), answers: { goal: 'strength' } });
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/intro'));
+});
+
+test('a signed-in relaunch after accepting the plan picks up at Reminders', async () => {
+  const fake = fakeAuth();
+  fake.signedInAs('ada@example.com', { consent: 1 });
+  const app = await start({ fake, lastUser: memoryLastUser(ada), reachedPlan: true, answers: { goal: 'strength' } });
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
+});
+
+test("signing in from the sign-up form's Sign in link goes on to Reminders", async () => {
+  const fake = fakeAuth();
+  fake.addUser('ada@example.com', { password: 'correct-horse-9', consent: 1 });
+  const app = await start({ fake, reachedPlan: true, url: '/onboarding/save' });
+  await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
+  await fireEvent.press(button('Continue with email'));
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/sign-up'));
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse-9');
+  await fireEvent.press(button('Create account'));
+  await fireEvent.press(await screen.findByRole('link', { name: 'Sign in' }));
+  await waitFor(() => expect(app.pathname()).toBe('/sign-in'));
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse-9');
+  await fireEvent.press(button('Sign in'));
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
+  expect(router.canGoBack()).toBe(false); // the sign-up form isn't left underneath
+});
+
+test("a guest can't open Reminders by link", async () => {
+  const app = await start({ url: '/onboarding/reminders' });
+  await waitFor(() => expect(app.pathname()).not.toBe('/onboarding/reminders'));
+  expect(app.pathname()).toBe('/onboarding/intro');
+});
+
+test('Sign in shows the agreement, since Apple and Google can make an account there', async () => {
+  await start({ url: '/sign-in' });
+  expect(await screen.findByText("By continuing you agree to the Terms of Use and Muvlet's Privacy Policy.")).toBeOnTheScreen();
 });

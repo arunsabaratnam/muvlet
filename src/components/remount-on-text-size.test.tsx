@@ -9,7 +9,14 @@ import FoodLayout from '@/app/(tabs)/food/_layout';
 import ProgressLayout from '@/app/(tabs)/progress/_layout';
 import TodayLayout from '@/app/(tabs)/today/_layout';
 import LogLayout from '@/app/log/_layout';
+import { AuthProvider } from '@/features/account/auth-provider';
+import { fakeAuth, fakeNativeSignIn, memoryLastUser } from '@/features/account/fake-auth';
+import { OnboardingFinishedProvider } from '@/features/onboarding/finished';
 import OnboardingLayout from '@/features/onboarding/onboarding-layout';
+import { DbContext } from '@/lib/db/context';
+import { migrate } from '@/lib/db/migrate';
+import { createTestDb } from '@/lib/db/test-db';
+import type { Db } from '@/lib/db/types';
 
 import { RemountOnTextSize } from './remount-on-text-size';
 
@@ -56,12 +63,30 @@ test('a text-size change puts what it wraps on screen afresh; other size changes
   expect(screen.getByText('probe')).toBeOnTheScreen();
 });
 
+let db: Db;
+beforeAll(async () => {
+  db = await createTestDb();
+  await migrate(db);
+});
+
 test.each<[string, () => JSX.Element]>([
   ['Food', FoodLayout],
   ['Today', TodayLayout],
   ['Progress', ProgressLayout],
   ['Logging', LogLayout],
-  ['Onboarding', OnboardingLayout],
+  [
+    'Onboarding',
+    // Onboarding's steps open and close with sign-in and the quiz's progress, so it sits inside both.
+    () => (
+      <AuthProvider client={fakeAuth().client} native={fakeNativeSignIn()} lastUser={memoryLastUser()}>
+        <DbContext value={db}>
+          <OnboardingFinishedProvider>
+            <OnboardingLayout />
+          </OnboardingFinishedProvider>
+        </DbContext>
+      </AuthProvider>
+    ),
+  ],
 ])('%s screens redraw at a new text size and stay where they are', async (_, Layout) => {
   const app = renderRouter(
     { _layout: Layout, index: () => <Text>first</Text>, page: Probe },

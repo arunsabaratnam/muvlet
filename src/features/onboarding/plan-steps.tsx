@@ -1,4 +1,4 @@
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -13,12 +13,13 @@ import Animated, {
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
-import { useAuth } from '@/features/account/auth-provider';
 import { AgreeFinePrint } from '@/features/account/fine-print';
+import { useAuth } from '@/features/account/auth-provider';
 import { SignInOptions } from '@/features/account/sign-in-options';
 import type { CoachName } from '@/features/welcome/coach';
 
 import { useAnswers } from './answers';
+import { useOnboardingFinished } from './finished';
 import { TextButton } from './controls';
 import { TickIcon } from './icons';
 import { usePlayCoach } from './onboarding-layout';
@@ -164,6 +165,15 @@ function popIn() {
 export function PlanStep() {
   const { answers } = useAnswers();
   const play = usePlayCoach();
+  const { reachPlan } = useOnboardingFinished();
+  const signedIn = useAuth().status === 'signedIn';
+
+  // Accepting the plan finishes the quiz. Someone already signed in (a returning person on a new
+  // phone) has their account, so the onboarding guard moves them straight on to Reminders.
+  async function accept() {
+    await reachPlan();
+    if (!signedIn) goOn('plan');
+  }
 
   // Rex celebrates each time the plan comes into view.
   useFocusEffect(
@@ -177,7 +187,7 @@ export function PlanStep() {
     <StepScreen
       footer={
         <>
-          <Button title="Looks good" color={coachColors.rex} onPress={() => goOn('plan')} />
+          <Button title="Looks good" color={coachColors.rex} onPress={accept} />
           <TextButton
             title="Change my answers"
             onPress={() => router.dismissTo('/onboarding/goal')}
@@ -192,14 +202,10 @@ export function PlanStep() {
 export function SaveStep() {
   const { answers } = useAnswers();
   const play = usePlayCoach();
-  const auth = useAuth();
 
   // Apple and Google create or sign into an account in one step, with the consent box ticked
   // first (spec §12). Email goes to the sign-up form, carrying that consent. An account is
   // required: there's no Later (sign-in-required design).
-
-  // Signed in, here or before onboarding reached this step: the account is saved, so on to Reminders.
-  if (auth.status === 'signedIn') return <Redirect href="/onboarding/reminders" />;
 
   return (
     <StepScreen

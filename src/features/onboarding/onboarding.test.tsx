@@ -15,10 +15,10 @@ import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutr
 import type { NativeSignIn } from '@/lib/auth/native-sign-in';
 import { DbContext } from '@/lib/db/context';
 import { migrate } from '@/lib/db/migrate';
-import { getJson } from '@/lib/db/kv';
+import { getJson, setJson } from '@/lib/db/kv';
 import { createTestDb } from '@/lib/db/test-db';
 
-import { FINISHED_KEY, OnboardingFinishedProvider, useOnboardingFinished } from './finished';
+import { FINISHED_KEY, OnboardingFinishedProvider, REACHED_PLAN_KEY, useOnboardingFinished } from './finished';
 import OnboardingLayout from './onboarding-layout';
 import { BuildStep, PlanStep, SaveStep } from './plan-steps';
 import {
@@ -61,6 +61,8 @@ function TodayStub() {
 async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth()) {
   const db = await createTestDb();
   await migrate(db);
+  // A step after the plan means the plan was accepted on the way there.
+  if (['save', 'sign-up', 'verify', 'reminders'].includes(step)) await setJson(db, REACHED_PLAN_KEY, true);
   const app = renderRouter(
     {
       _layout: () => (
@@ -629,12 +631,16 @@ test('answering About you saves the details as real, so Food can set targets', a
   await renderRouter(
     {
       _layout: () => (
-        <DbContext value={db}>
-          <NutritionSettingsProvider>
-            <DetailsProbe />
-            <Stack screenOptions={{ headerShown: false }} />
-          </NutritionSettingsProvider>
-        </DbContext>
+        <AuthProvider client={fakeAuth().client} native={fakeNativeSignIn()} lastUser={memoryLastUser()}>
+          <DbContext value={db}>
+            <OnboardingFinishedProvider>
+              <NutritionSettingsProvider>
+                <DetailsProbe />
+                <Stack screenOptions={{ headerShown: false }} />
+              </NutritionSettingsProvider>
+            </OnboardingFinishedProvider>
+          </DbContext>
+        </AuthProvider>
       ),
       'onboarding/_layout': OnboardingLayout,
       'onboarding/about': AboutStep,
