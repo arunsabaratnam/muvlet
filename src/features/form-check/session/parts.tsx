@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 import { CoachStill } from '@/features/today/coach-face';
 
+import { formatTime, repsLabel } from '../format';
 import type { CueId, FigureJoint, MoveProfile } from '../moves/types';
 import type { SessionState } from '../session';
 import type { RepRecord } from '../store';
@@ -25,12 +26,6 @@ export function useDisplayScale() {
   return SMALLEST + (1 - SMALLEST) * tall;
 }
 
-/** 42000 → '0:42'. */
-export function formatTime(ms: number) {
-  const seconds = Math.floor(Math.max(0, ms) / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 /** The count so far and the goal: reps as numbers, a hold as m:ss. */
 export function countOf(state: SessionState): { done: string; goal: string } {
   const { goal } = state;
@@ -41,9 +36,7 @@ export function countOf(state: SessionState): { done: string; goal: string } {
 
 /** What the set keeps so far: '1 rep', '6 reps', or a hold's '0:42'. */
 export function keptOf(state: SessionState) {
-  if (state.goal.type === 'hold') return formatTime(state.holdMs);
-  const n = state.tracking.reps;
-  return `${n} ${n === 1 ? 'rep' : 'reps'}`;
+  return state.goal.type === 'hold' ? formatTime(state.holdMs) : repsLabel(state.tracking.reps);
 }
 
 /** A rep with no cues, leaving out the ones turned off: they're still recorded, but don't count against it. */

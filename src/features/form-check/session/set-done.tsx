@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 import { CoachStill } from '@/features/today/coach-face';
 
+import { repsLabel } from '../format';
 import type { CueId } from '../moves/types';
 import { formCheckColors } from '../palette';
 import type { SessionState } from '../session';
@@ -34,7 +35,7 @@ export function SetDone({ state, muted }: { state: SessionState; muted: CueId[] 
   const reps = state.goal.type === 'reps';
   const last = state.records.slice(-CLEAN_LAST);
   const clean = reps && last.length === CLEAN_LAST && last.every(r => cleanRep(r, muted));
-  const amount = reps ? `${done} of ${goal} ${goal === '1' ? 'rep' : 'reps'}` : `${done} of ${goal}`;
+  const amount = `${done} of ${state.goal.type === 'reps' ? repsLabel(state.goal.reps) : goal}`;
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.line}>{moveLine(state.move, state.side)}</Text>

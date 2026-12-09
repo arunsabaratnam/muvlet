@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 
+import { repsLabel } from '../format';
 import type { CueId, MoveProfile } from '../moves/types';
 import { formCheckColors } from '../palette';
 import { isEmpty, type SessionState } from '../session';
@@ -28,7 +29,7 @@ export function soFar(move: MoveProfile, records: RepRecord[], muted: CueId[] = 
   const most = seen.reduce((top, cue) => (count(cue.id) > count(top.id) ? cue : top));
   const clean = shown.find(cue => !cue.safety && count(cue.id) === 0);
   const n = count(most.id);
-  return [clean && `${clean.clean}.`, `${most.seen} on ${n} ${n === 1 ? 'rep' : 'reps'}.`].filter(Boolean).join(' ');
+  return [clean && `${clean.clean}.`, `${most.seen} on ${repsLabel(n)}.`].filter(Boolean).join(' ');
 }
 
 /**

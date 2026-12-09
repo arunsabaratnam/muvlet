@@ -4,12 +4,11 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Button, Sheet } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
+import { BODY_AREAS } from '@/features/onboarding/body-areas';
 
 import { isEmpty, type SessionState } from '../session';
 import { yours } from './parts';
 
-/** The body areas onboarding asks to go easy on, in its order. */
-const AREAS = ['Knees', 'Lower back', 'Shoulders', 'Wrists', 'Neck', 'Hips', 'Elbows', 'Ankles'];
 /** The set ends once the sheet has slid away. */
 const AFTER_SHEET_MS = 260;
 
@@ -61,7 +60,7 @@ function HurtBody({ area, onPick, onEnd }: { area?: string; onPick: (area: strin
   return (
     <ScrollView contentContainerStyle={styles.body}>
       <View accessibilityRole="radiogroup" accessibilityLabel="Where it hurts" style={styles.grid}>
-        {AREAS.map(name => {
+        {BODY_AREAS.map(name => {
           const on = name === area;
           return (
             <Pressable

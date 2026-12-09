@@ -23,6 +23,3 @@ export function findings(move: MoveProfile, result: SetResult, muted: string[]):
   const clean = shown.find(cue => !cue.safety && !seen.some(s => s.cue.id === cue.id));
   return { seen, clean };
 }
-
-/** 1 → '1 rep', 8 → '8 reps'. */
-export const repsLabel = (n: number) => `${n} ${n === 1 ? 'rep' : 'reps'}`;

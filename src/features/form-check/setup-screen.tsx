@@ -5,30 +5,27 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg';
 
 import { Button, Card } from '@/components/ui';
-import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors, workoutChipColors } from '@/constants/theme';
+import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { BackButton } from '@/features/nutrition/add/back-button';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
 
 import { Figure } from './figure';
+import { formatTime } from './format';
 import { HowToSheet } from './how-to-sheet';
+import { KIND_COLORS, KIND_LABELS } from './kinds';
 import { SupportBadge } from './library-row';
 import { formCheckColors } from './palette';
-import type { Kind, MoveProfile, Pose } from './moves/types';
+import type { MoveProfile, Pose } from './moves/types';
 import { useRouteMove } from './route-move';
 import { useFormCheck } from './store';
 import type { Side } from './tracking';
+import { Chip } from './ui/chip';
+import { Step } from './ui/stepper';
 
 const AXEL = coachColors.axel;
 const FOOTER_PAD = 12;
 
-const KIND_COLORS: Record<Kind, { wash: string; ink: string }> = {
-  ...workoutChipColors,
-  core: formCheckColors.core,
-};
-const KIND_LABELS: Record<Kind, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core', stretch: 'Stretch' };
 const SUPPORT_LABELS = { coaching: 'Coaching', counts: 'Counts only', guide: 'Guide' } as const;
-
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 /** One move's setup before the camera starts: where the phone goes, which side, and the goal. */
 export default function SetupScreen() {
@@ -56,7 +53,7 @@ function Setup({ move }: { move: MoveProfile }) {
   const lastLine = !last
     ? null
     : last.goal.type === 'hold'
-      ? `Last time: ${clock(Math.round(last.holdSeconds ?? 0))}`
+      ? `Last time: ${formatTime(Math.round(last.holdSeconds ?? 0) * 1000)}`
       : `Last time: ${last.reps} of ${last.goal.reps}`;
 
   const go = () =>
@@ -171,7 +168,7 @@ function Setup({ move }: { move: MoveProfile }) {
           </View>
           <Step label={hold ? 'Less time' : 'Fewer reps'} plus={false} onPress={() => nudge(-1)} />
           <Text maxFontSizeMultiplier={1} style={styles.goalNumber}>
-            {hold ? clock(goal) : goal}
+            {hold ? formatTime(goal * 1000) : goal}
           </Text>
           <Step label={hold ? 'More time' : 'More reps'} plus onPress={() => nudge(1)} />
         </Card>
@@ -188,16 +185,6 @@ function Setup({ move }: { move: MoveProfile }) {
 
       <HowToSheet move={howTo} onClose={() => setHowTo(null)} />
     </SafeAreaView>
-  );
-}
-
-function Chip({ label, background, color, border }: { label: string; background: string; color: string; border?: boolean }) {
-  return (
-    <View style={[styles.chip, { backgroundColor: background }, border && styles.chipBorder]}>
-      <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.chipText, { color }]}>
-        {label}
-      </Text>
-    </View>
   );
 }
 
@@ -229,21 +216,6 @@ function Tile({ ok, label, pose }: { ok: boolean; label: string; pose: Pose }) {
   );
 }
 
-function Step({ label, plus, onPress }: { label: string; plus: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.step}>
-      <Svg width={20} height={20} viewBox="0 0 24 24">
-        <Path
-          d={plus ? 'M5 12H19 M12 5V19' : 'M5 12H19'}
-          stroke={colors.primaryPressed}
-          strokeWidth={3.6}
-          strokeLinecap="round"
-        />
-      </Svg>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
@@ -263,9 +235,6 @@ const styles = StyleSheet.create({
   head: { gap: 8 },
   title: { fontFamily: fonts.headingHeavy, fontSize: 34, lineHeight: 40, letterSpacing: -0.5, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  chipBorder: { borderWidth: 1, borderColor: colors.border },
-  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 18 },
   card: { paddingVertical: 12, paddingHorizontal: 14, gap: 10 },
   cardHead: { gap: 2 },
   eyebrow: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 17, color: AXEL.text },
@@ -316,17 +285,6 @@ const styles = StyleSheet.create({
   goalCard: { paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   goalText: { flex: 1, minWidth: 0 },
   last: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 20, color: colors.textSoft },
-  step: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: coachColors.rex.wash,
-    borderWidth: 1,
-    borderBottomWidth: 4,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   goalNumber: {
     minWidth: 40,
     textAlign: 'center',

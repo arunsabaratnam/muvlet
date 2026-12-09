@@ -28,6 +28,7 @@ import {
   type Place,
   type WheelOptions,
 } from './answers';
+import { BODY_AREAS } from './body-areas';
 import {
   CheckRow,
   DayPicker,
@@ -56,7 +57,6 @@ import {
   SproutIcon,
   StarIcon,
   TreeIcon,
-  type BodyArea,
 } from './icons';
 import { extrasIn, HOME_KIT, KitFinder, KitWell } from './kit';
 import { usePlayCoach } from './onboarding-layout';
@@ -529,17 +529,6 @@ function SheetUnits({ picker }: { picker: Picker }) {
     </View>
   );
 }
-
-const BODY_AREAS: BodyArea[] = [
-  'Knees',
-  'Lower back',
-  'Shoulders',
-  'Wrists',
-  'Neck',
-  'Hips',
-  'Elbows',
-  'Ankles',
-];
 
 export function LimitsStep() {
   const { answers, update } = useAnswers();

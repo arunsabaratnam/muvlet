@@ -5,27 +5,23 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { Button, Card } from '@/components/ui';
-import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors, workoutChipColors } from '@/constants/theme';
+import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { BackButton } from '@/features/nutrition/add/back-button';
 
 import { HowToSheet } from './how-to-sheet';
+import { KIND_COLORS, KIND_LABELS } from './kinds';
 import { SupportBadge } from './library-row';
 import { moveById, todaysMoves } from './moves/profiles';
-import type { Goal, Kind, MoveProfile } from './moves/types';
-import { formCheckColors } from './palette';
+import type { Goal, MoveProfile } from './moves/types';
 import { goalOf, sideOf } from './route-move';
 import { useFormCheck } from './store';
 import type { Side } from './tracking';
+import { Chip } from './ui/chip';
+import { Step } from './ui/stepper';
 
 const AXEL = coachColors.axel;
 const SETS = 3;
 const FOOTER_PAD = 12;
-
-const KIND_COLORS: Record<Kind, { wash: string; ink: string }> = {
-  ...workoutChipColors,
-  core: formCheckColors.core,
-};
-const KIND_LABELS: Record<Kind, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core', stretch: 'Stretch' };
 
 /** A move the camera can't follow, or a tracked one with the camera off: read how, then log the reps you did. */
 export default function GuideScreen() {
@@ -243,40 +239,12 @@ function List({ title, items, numbered }: { title: string; items: readonly strin
   );
 }
 
-function Chip({ label, background, color, border }: { label: string; background: string; color: string; border?: boolean }) {
-  return (
-    <View style={[styles.chip, { backgroundColor: background }, border && styles.chipBorder]}>
-      <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.chipText, { color }]}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-function Step({ label, plus, onPress }: { label: string; plus: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.step}>
-      <Svg width={20} height={20} viewBox="0 0 24 24">
-        <Path
-          d={plus ? 'M5 12H19 M12 5V19' : 'M5 12H19'}
-          stroke={colors.primaryPressed}
-          strokeWidth={3.6}
-          strokeLinecap="round"
-        />
-      </Svg>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, alignItems: 'stretch' },
   head: { gap: 8 },
   title: { fontFamily: fonts.headingHeavy, fontSize: 30, lineHeight: 36, letterSpacing: -0.4, color: colors.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  chipBorder: { borderWidth: 1, borderColor: colors.border },
-  chipText: { fontFamily: fonts.bodyBold, fontSize: 13, lineHeight: 18 },
   why: { padding: 14, borderRadius: 18, backgroundColor: colors.surfaceMuted, flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   whyIcon: { marginTop: 1 },
   whyText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 21, color: colors.text },
@@ -328,17 +296,6 @@ const styles = StyleSheet.create({
   loggerText: { flex: 1, minWidth: 0 },
   setLine: { fontFamily: fonts.bodyExtraBold, fontSize: 15, lineHeight: 20, color: colors.text },
   label: { fontFamily: fonts.bodySemiBold, fontSize: 13, lineHeight: 18, color: colors.textSoft },
-  step: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: coachColors.rex.wash,
-    borderWidth: 1,
-    borderBottomWidth: 4,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   number: {
     minWidth: 40,
     textAlign: 'center',

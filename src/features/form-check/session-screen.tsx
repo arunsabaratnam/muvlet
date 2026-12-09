@@ -6,7 +6,7 @@ import { startDevFeed } from './dev-feed';
 import type { MoveProfile } from './moves/types';
 import { getPoseCamera } from './pose-camera';
 import { goalOf, useRouteMove } from './route-move';
-import { isEmpty, reduce, resultOf, startSession, type Phase, type SessionEvent } from './session';
+import { CAMERA_PHASES, isEmpty, reduce, resultOf, startSession, type SessionEvent } from './session';
 import { CameraAsk } from './session/camera-ask';
 import { CheckIn } from './session/check-in';
 import { Countdown } from './session/countdown';
@@ -22,8 +22,6 @@ import { useVoice } from './use-voice';
 
 type Camera = ReturnType<typeof getPoseCamera>;
 
-/** The camera runs in these phases and in no others, so leaving one stops it and entering one restarts it. */
-const CAMERA_PHASES: Phase[] = ['frame', 'countdown', 'live', 'checkIn', 'lost'];
 const TICK_MS = 250;
 
 /** One form check set: asks for the camera, gets you in frame, counts down, then runs the set. */

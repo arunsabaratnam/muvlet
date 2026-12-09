@@ -9,10 +9,11 @@ import { colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { CoachStill } from '@/features/today/coach-face';
 
 import { FixCountSheet } from './fix-count-sheet';
+import { formatTime, repsLabel } from './format';
 import type { MoveProfile } from './moves/types';
 import { RepChart } from './rep-chart';
 import { useRouteMove } from './route-move';
-import { formatTime, moveLine } from './session/parts';
+import { moveLine } from './session/parts';
 import { useFormCheck, type SetResult } from './store';
 import { FocusCard, WhatISaw } from './summary-parts';
 import { findings } from './summary-cues';
@@ -41,7 +42,7 @@ function Summary({ move, result }: { move: MoveProfile; result: SetResult }) {
 
   const goalAmount = result.goal.type === 'hold' ? result.goal.seconds : result.goal.reps;
   const done = result.goal.type === 'hold' ? formatTime((result.holdSeconds ?? 0) * 1000) : String(result.reps);
-  const of = result.goal.type === 'hold' ? formatTime(goalAmount * 1000) : `${goalAmount} ${goalAmount === 1 ? 'rep' : 'reps'}`;
+  const of = result.goal.type === 'hold' ? formatTime(goalAmount * 1000) : repsLabel(goalAmount);
   const reached = hold ? (result.holdSeconds ?? 0) >= goalAmount : result.reps >= goalAmount;
 
   const again = () =>

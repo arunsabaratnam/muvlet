@@ -70,7 +70,8 @@ const LIGHT = 0.6;
 
 const IN_SET: Phase[] = ['live', 'checkIn', 'lost'];
 const STOPPED: Phase[] = ['paused', 'resume'];
-const CAMERA: Phase[] = ['frame', 'countdown', ...IN_SET];
+/** The camera runs in these phases and in no others, so leaving one stops it and entering one restarts it. */
+export const CAMERA_PHASES: Phase[] = ['frame', 'countdown', ...IN_SET];
 const NO_CHECKS: FrameCheck = { steady: false, inView: false, light: false, onlyYou: false };
 
 /** Nothing to keep yet: no reps, or under a second held (it would show as 0:00). */
@@ -97,12 +98,12 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
     case 'tap':
       return IN_SET.includes(phase) ? { ...offScreen(state), phase: 'paused', pausedBy: 'tap' } : state;
     case 'background':
-      if (!CAMERA.includes(phase)) return state;
+      if (!CAMERA_PHASES.includes(phase)) return state;
       // Nothing to pick up yet: Get in frame again once you're back.
       if ((phase === 'frame' || phase === 'countdown') && isEmpty(state)) return reframe(state);
       return toResume(state, event.now);
     case 'cameraStopped':
-      return CAMERA.includes(phase) ? toResume(state, event.now) : state;
+      return CAMERA_PHASES.includes(phase) ? toResume(state, event.now) : state;
     case 'carryOn': {
       if (!STOPPED.includes(phase)) return state;
       if (phase === 'resume') return reframe(state);
