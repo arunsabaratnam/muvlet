@@ -50,6 +50,24 @@ describe('move profiles', () => {
     }
   });
 
+  it('every cue says what Axel saw and what a clean set sounds like', () => {
+    for (const move of MOVES) {
+      for (const cue of move.cues) {
+        expect(cue.seen.trim()).toBeTruthy();
+        expect(cue.clean.trim()).toBeTruthy();
+        // They open and close sentences on Paused and in the summary.
+        expect(cue.seen).not.toMatch(/\.$/);
+        expect(cue.clean).not.toMatch(/\.$/);
+      }
+    }
+    const curl = moveById('bicep-curl')!;
+    expect(curl.cues.map((c) => [c.seen, c.clean])).toEqual([
+      ['Elbow drifted forward', 'Elbow stayed by your side'],
+      ['Torso swung', 'Torso stayed still'],
+      ['Lowered too fast', 'Lowered slowly'],
+    ]);
+  });
+
   it("every move's area is one of the onboarding body areas", () => {
     for (const move of MOVES) if (move.area) expect(AREAS).toContain(move.area);
   });

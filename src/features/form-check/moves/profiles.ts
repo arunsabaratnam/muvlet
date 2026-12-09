@@ -182,10 +182,18 @@ const lateral = (angle: 'down' | 'mid' | 'top'): Pose => {
   return front({ ...arms[angle], load: true });
 };
 
-const cue = (id: string, text: string, detail: string, extra: Partial<Cue> = {}): Cue => ({
+const cue = (
+  id: string,
+  text: string,
+  detail: string,
+  [seen, clean]: [string, string],
+  extra: Pick<Cue, 'safety' | 'joint'> = {},
+): Cue => ({
   id,
   text,
   detail,
+  seen,
+  clean,
   ...extra,
 });
 
@@ -223,9 +231,9 @@ export const MOVES: MoveProfile[] = [
       { label: 'Down', seconds: 2 },
     ],
     cues: [
-      cue('elbow-drift', 'Keep your elbow by your side', 'Let your forearm do the work.', { joint: 'elbowL' }),
-      cue('torso-swing', 'Keep your torso still', 'No swinging to lift it.'),
-      cue('too-fast', 'Slow on the way down', 'Two counts to lower.'),
+      cue('elbow-drift', 'Keep your elbow by your side', 'Let your forearm do the work.', ['Elbow drifted forward', 'Elbow stayed by your side'], { joint: 'elbowL' }),
+      cue('torso-swing', 'Keep your torso still', 'No swinging to lift it.', ['Torso swung', 'Torso stayed still']),
+      cue('too-fast', 'Slow on the way down', 'Two counts to lower.', ['Lowered too fast', 'Lowered slowly']),
     ],
     rangeLabels: ['Top', 'Long'],
     goodLine: 'Your elbow stayed put',
@@ -261,8 +269,8 @@ export const MOVES: MoveProfile[] = [
       { label: 'Up', seconds: 1 },
     ],
     cues: [
-      cue('knees-in', 'Push your knees out', 'Line them up over your toes.', { safety: true, joint: 'kneeL' }),
-      cue('stand-tall', 'Stand all the way up', 'Finish each rep tall.'),
+      cue('knees-in', 'Push your knees out', 'Line them up over your toes.', ['Knees came in', 'Knees stayed out'], { safety: true, joint: 'kneeL' }),
+      cue('stand-tall', 'Stand all the way up', 'Finish each rep tall.', ['Stopped short of standing', 'Stood all the way up']),
     ],
     rangeLabels: ['Down', 'Up'],
     goodLine: 'Knees out, nice and tall',
@@ -296,8 +304,8 @@ export const MOVES: MoveProfile[] = [
       { label: 'Breathe', seconds: 2 },
     ],
     cues: [
-      cue('hips-sag', 'Lift your hips a little', 'Squeeze your belly in.', { safety: true, joint: 'hipL' }),
-      cue('hips-high', 'Lower your hips to a straight line', 'Head to heels, one line.'),
+      cue('hips-sag', 'Lift your hips a little', 'Squeeze your belly in.', ['Hips sagged', 'Hips stayed level'], { safety: true, joint: 'hipL' }),
+      cue('hips-high', 'Lower your hips to a straight line', 'Head to heels, one line.', ['Hips went high', 'Hips stayed level']),
     ],
     rangeLabels: ['High', 'Low'],
     goodLine: 'Hips level. Hold it there',
