@@ -129,3 +129,31 @@ test("Test says Axel's line, and stop stops whatever is speaking", () => {
   voice.rep(1, 10);
   expect(said()).toEqual(["Hi, it's Axel. This is how loud I'll be.", '1']);
 });
+
+test('reaching the goal says the last count and Set done, cutting off whatever was speaking', () => {
+  const { speaker, said, finish } = fakeSpeaker();
+  const voice = createVoice(speaker, settings(), 'speaker');
+  const over = jest.fn();
+  voice.rep(9, 10);
+  voice.finish({ type: 'reps', reps: 10 }, over);
+  expect(speaker.stop).toHaveBeenCalledTimes(1);
+  expect(said()).toEqual(['9', '10. Set done.']);
+  // The stopped count reporting in late doesn't count as the end of the last line.
+  finish('9');
+  expect(over).not.toHaveBeenCalled();
+  finish('10. Set done.');
+  expect(over).toHaveBeenCalledTimes(1);
+  // A hold ends on time; with counting off, a set of reps ends without its number.
+  createVoice(speaker, settings(), 'speaker').finish({ type: 'hold', seconds: 30 }, () => {});
+  createVoice(speaker, settings({ countAloud: false }), 'speaker').finish({ type: 'reps', reps: 10 }, () => {});
+  expect(said().slice(2)).toEqual(['Time. Set done.', 'Set done.']);
+});
+
+test('a quiet voice says nothing at the end, and is over at once', () => {
+  const { speaker, said } = fakeSpeaker();
+  const over = jest.fn();
+  createVoice(speaker, settings({ voice: 'off' }), 'speaker').finish({ type: 'reps', reps: 10 }, over);
+  createVoice(speaker, settings({ voice: 'headphones' }), 'speaker').finish({ type: 'hold', seconds: 30 }, over);
+  expect(said()).toEqual([]);
+  expect(over).toHaveBeenCalledTimes(2);
+});

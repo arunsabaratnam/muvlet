@@ -35,3 +35,13 @@ test('the audio route comes from the module, and a build from before audioRoute 
   nativeModule.mockReturnValue({ requestPermission: jest.fn(), permissionStatus: () => 'granted' });
   expect(await getPoseCamera()?.audioRoute()).toBe('speaker');
 });
+
+test('setVoiceActive reaches the module, and does nothing on a build from before it', () => {
+  const setVoiceActive = jest.fn();
+  nativeModule.mockReturnValue({ requestPermission: jest.fn(), permissionStatus: () => 'granted', setVoiceActive });
+  getPoseCamera()?.setVoiceActive(true);
+  getPoseCamera()?.setVoiceActive(false);
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+  nativeModule.mockReturnValue({ requestPermission: jest.fn(), permissionStatus: () => 'granted' });
+  expect(() => getPoseCamera()?.setVoiceActive(true)).not.toThrow();
+});

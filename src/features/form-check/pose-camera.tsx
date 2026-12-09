@@ -22,6 +22,11 @@ export function getPoseCamera(): {
   permissionStatus: () => PermissionStatus;
   /** The audio route right now; the speaker when the build can't say. */
   audioRoute: () => Promise<AudioRoute>;
+  /**
+   * Takes the audio session for spoken audio (so the silent switch doesn't mute Axel, and other
+   * audio ducks) or lets it go. Nothing on a build from before it.
+   */
+  setVoiceActive: (active: boolean) => void;
 } | null {
   if (Platform.OS !== 'ios') return null;
   try {
@@ -29,6 +34,7 @@ export function getPoseCamera(): {
       requestPermission: () => Promise<boolean>;
       permissionStatus?: () => PermissionStatus;
       audioRoute?: () => Promise<string>;
+      setVoiceActive?: (active: boolean) => void;
     }>('MuvletPose');
     // A dev build from before permissionStatus: no camera rather than a crash on the first read.
     if (typeof module.permissionStatus !== 'function') return null;
@@ -42,7 +48,10 @@ export function getPoseCamera(): {
         return 'speaker';
       }
     };
-    return { Camera, requestPermission: () => module.requestPermission(), permissionStatus: () => module.permissionStatus!(), audioRoute };
+    const setVoiceActive = (active: boolean) => {
+      if (typeof module.setVoiceActive === 'function') module.setVoiceActive(active);
+    };
+    return { Camera, requestPermission: () => module.requestPermission(), permissionStatus: () => module.permissionStatus!(), audioRoute, setVoiceActive };
   } catch {
     return null;
   }

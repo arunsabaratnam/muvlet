@@ -30,6 +30,7 @@ export const session = {
 export const requestPermission = jest.fn<Promise<boolean>, []>();
 export const permissionStatus = jest.fn((): PermissionStatus => session.status);
 export const audioRoute = jest.fn(async (): Promise<AudioRoute> => session.route);
+export const setVoiceActive = jest.fn<void, [boolean]>();
 
 export const fake = () => ({
   Camera: (props: PoseCameraProps) => {
@@ -39,6 +40,7 @@ export const fake = () => ({
   requestPermission,
   permissionStatus,
   audioRoute,
+  setVoiceActive,
 });
 
 const listeners = new Set<(state: AppStateStatus) => void>();
