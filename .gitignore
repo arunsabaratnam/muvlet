@@ -44,3 +44,6 @@ example
 
 # USDA downloads for scripts/build-foods.ts
 scripts/foods/.cache/
+
+# Supabase: never commit a JWT signing key
+supabase/signing_keys.json

@@ -43,3 +43,19 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx expo lint
       - run: npm test
+
+  # The database and auth tests, against a local Supabase stack (Docker is on the runner).
+  db:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:start
+      - run: npm run db:test
+      - run: npm run test:integration
