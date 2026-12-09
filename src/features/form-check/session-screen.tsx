@@ -19,6 +19,7 @@ import { isEmpty } from './session/parts';
 import { SetDone, SUMMARY_AFTER_MS } from './session/set-done';
 import { useFormCheck } from './store';
 import type { PoseFrame, Side } from './tracking';
+import { useVoice } from './use-voice';
 
 type Camera = ReturnType<typeof getPoseCamera>;
 
@@ -60,6 +61,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const [state, setState] = useState(initial);
   const dispatch = useCallback((event: SessionEvent) => setState(current => reduce(current, event, muted.current)), []);
   const { phase } = state;
+  const voice = useVoice(state, settings, camera);
   const cameraOn = CAMERA_PHASES.includes(phase);
   const [seen, setSeen] = useState<{ frame: PoseFrame; at: number }>();
   const [asking, setAsking] = useState(false);
@@ -187,16 +189,17 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
       {phase === 'ask' && <CameraAsk asking={asking} error={askFailed} onAsk={ask} onGuide={() => toGuide(false)} onBack={leave} />}
       {phase === 'frame' && (
         <GetInFrame move={move} side={side} goal={goalNumber} checks={state.checks} onCancel={leave}
+          route={voice.route} onTest={voice.test}
           frame={seen && seen.at === state.lastFrameAt ? seen.frame : undefined} />
       )}
       {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={leave} />}
-      {phase === 'live' && <LiveSet state={state} frame={seen?.frame} onPause={pause} />}
+      {phase === 'live' && <LiveSet state={state} frame={seen?.frame} muted={settings.mutedCues} onPause={pause} />}
       {phase === 'lost' && <Lost state={state} frame={seen?.frame} onPause={pause} />}
       {phase === 'checkIn' && <CheckIn state={state} onPause={pause} />}
-      {phase === 'paused' && <Paused state={state} onCarryOn={carryOn} onEnd={end} onLeave={leave} onHurt={hurt} />}
+      {phase === 'paused' && <Paused state={state} muted={settings.mutedCues} onCarryOn={carryOn} onEnd={end} onLeave={leave} onHurt={hurt} />}
       {phase === 'resume' && <Resume state={state} onCarryOn={carryOn} onEnd={end} onLeave={leave} onRedo={redo} />}
       {/* After something hurt, no celebration: the summary opens straight away. */}
-      {phase === 'done' && state.hurt === undefined && <SetDone state={state} />}
+      {phase === 'done' && state.hurt === undefined && <SetDone state={state} muted={settings.mutedCues} />}
       {Camera ? (
         <Camera style={styles.camera} active
           onPose={({ nativeEvent }) => frame(nativeEvent)}

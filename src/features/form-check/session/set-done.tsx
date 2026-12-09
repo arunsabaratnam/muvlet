@@ -6,9 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 import { CoachStill } from '@/features/today/coach-face';
 
+import type { CueId } from '../moves/types';
 import { formCheckColors } from '../palette';
 import type { SessionState } from '../session';
-import { countOf, moveLine, TickIcon, useDisplayScale } from './parts';
+import { cleanRep, countOf, moveLine, TickIcon, useDisplayScale } from './parts';
 
 const { good, onDarkSoft } = formCheckColors;
 /** The beat on Set done before the summary opens by itself. */
@@ -17,7 +18,7 @@ export const SUMMARY_AFTER_MS = 2500;
 const CLEAN_LAST = 5;
 
 /** The set is over: the count with a tick, one line from Axel, then the summary opens. */
-export function SetDone({ state }: { state: SessionState }) {
+export function SetDone({ state, muted }: { state: SessionState; muted: CueId[] }) {
   const reduced = useReducedMotion();
   // The circle and its numeral shrink with the live count on a short screen.
   const scale = useDisplayScale();
@@ -32,7 +33,7 @@ export function SetDone({ state }: { state: SessionState }) {
   const { done, goal } = countOf(state);
   const reps = state.goal.type === 'reps';
   const last = state.records.slice(-CLEAN_LAST);
-  const clean = reps && last.length === CLEAN_LAST && last.every(r => r.cues.length === 0);
+  const clean = reps && last.length === CLEAN_LAST && last.every(r => cleanRep(r, muted));
   const amount = reps ? `${done} of ${goal} ${goal === '1' ? 'rep' : 'reps'}` : `${done} of ${goal}`;
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>

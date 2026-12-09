@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
+import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
 import { Figure, poseFromFrame } from '../figure';
 import type { MoveProfile } from '../moves/types';
 import { formCheckColors } from '../palette';
+import type { AudioRoute } from '../pose-camera';
 import type { FrameCheck } from '../session';
+import { useFormCheck } from '../store';
 import type { PoseFrame, Side } from '../tracking';
+import { TestButton, useVoiceTest, VoiceChip, VoiceSheet } from '../voice-sheet';
 
 const { adjust, good, tracking } = formCheckColors;
 const FIGURE = 300;
@@ -34,17 +38,25 @@ export function setLine(move: MoveProfile, side: Side, goal: number) {
   return [move.name, label, amount].filter(Boolean).join(' · ');
 }
 
-/** Get in frame: the live outline against the target, and the four checks that start the set. */
-export function GetInFrame({ move, side, goal, checks, frame, onCancel }: {
+/**
+ * Get in frame: the live outline against the target, and the four checks that start the set.
+ * Axel's voice can be changed and tested here, before the set starts.
+ */
+export function GetInFrame({ move, side, goal, checks, frame, route, onTest, onCancel }: {
   move: MoveProfile;
   side: Side;
   goal: number;
   checks: FrameCheck;
   frame?: PoseFrame;
+  route: AudioRoute;
+  onTest: () => void;
   onCancel: () => void;
 }) {
   const fix = FIRST_FIX.find(item => !checks[item.key]);
   const closer = move.sideLabels?.[side === 'left' ? 0 : 1];
+  const { voice } = useFormCheck().settings;
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const test = useVoiceTest(voice, route, onTest);
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -52,7 +64,16 @@ export function GetInFrame({ move, side, goal, checks, frame, onCancel }: {
           <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={onCancel} style={styles.cancel}>
             <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.cancelText}>Cancel</Text>
           </Pressable>
+          <View style={styles.voice}>
+            <VoiceChip voice={voice} onPress={() => setVoiceOpen(true)} />
+            <TestButton title="Test" label="Test Axel's voice" disabled={test.disabled} onPress={test.press} />
+          </View>
         </View>
+        {test.connect ? (
+          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="alert" style={styles.connect}>
+            Connect headphones to hear Axel.
+          </Text>
+        ) : null}
         <View style={styles.head}>
           <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>Get in frame</Text>
           <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.sub}>{setLine(move, side, goal)}</Text>
@@ -100,6 +121,7 @@ export function GetInFrame({ move, side, goal, checks, frame, onCancel }: {
           Starts by itself when all four are green. Nothing is recorded.
         </Text>
       </ScrollView>
+      <VoiceSheet visible={voiceOpen} move={move} route={route} onTest={onTest} onClose={() => setVoiceOpen(false)} />
     </SafeAreaView>
   );
 }
@@ -107,7 +129,9 @@ export function GetInFrame({ move, side, goal, checks, frame, onCancel }: {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  voice: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, flexShrink: 1 },
+  connect: { textAlign: 'right', fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 19, color: coachColors.axel.text },
   cancel: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4 },
   cancelText: { fontFamily: fonts.bodyExtraBold, fontSize: 17, color: colors.primaryPressed },
   head: { gap: 2 },

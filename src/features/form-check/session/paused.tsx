@@ -17,15 +17,16 @@ const AXEL = coachColors.axel;
 
 /**
  * Axel's line on the reps so far: a cue that never came up, then the one seen most. Nothing
- * before the first rep (or for a hold, which has no reps).
+ * before the first rep (or for a hold, which has no reps). Muted cues are left out.
  */
-export function soFar(move: MoveProfile, records: RepRecord[]): string | undefined {
+export function soFar(move: MoveProfile, records: RepRecord[], muted: CueId[] = []): string | undefined {
   if (!records.length) return undefined;
   const count = (id: CueId) => records.filter(r => r.cues.includes(id)).length;
-  const seen = move.cues.filter(cue => count(cue.id) > 0);
+  const shown = move.cues.filter(cue => !muted.includes(cue.id));
+  const seen = shown.filter(cue => count(cue.id) > 0);
   if (!seen.length) return 'Clean so far.';
   const most = seen.reduce((top, cue) => (count(cue.id) > count(top.id) ? cue : top));
-  const clean = move.cues.find(cue => !cue.safety && count(cue.id) === 0);
+  const clean = shown.find(cue => !cue.safety && count(cue.id) === 0);
   const n = count(most.id);
   return [clean && `${clean.clean}.`, `${most.seen} on ${n} ${n === 1 ? 'rep' : 'reps'}.`].filter(Boolean).join(' ');
 }
@@ -34,15 +35,16 @@ export function soFar(move: MoveProfile, records: RepRecord[]): string | undefin
  * You came to the phone: carry on, end and keep the reps (or leave, with nothing to keep), or
  * something hurts.
  */
-export function Paused({ state, onCarryOn, onEnd, onLeave, onHurt }: {
+export function Paused({ state, muted, onCarryOn, onEnd, onLeave, onHurt }: {
   state: SessionState;
+  muted: CueId[];
   onCarryOn: () => void;
   onEnd: () => void;
   onLeave: () => void;
   onHurt: (area: string) => void;
 }) {
   const [hurting, setHurting] = useState(false);
-  const note = soFar(state.move, state.records);
+  const note = soFar(state.move, state.records, muted);
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>

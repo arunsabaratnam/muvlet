@@ -5,12 +5,12 @@ import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { CoachStill } from '@/features/today/coach-face';
 
-import type { Cue } from '../moves/types';
+import type { Cue, CueId } from '../moves/types';
 import { formCheckColors } from '../palette';
 import type { SessionState } from '../session';
 import type { PoseFrame } from '../tracking';
 import { BigCount, LiveFooter, LiveScreen, LiveStage, StatusRow } from './live-parts';
-import { countOf, GoalDashes, moveLine, onSide, TickIcon } from './parts';
+import { cleanRep, countOf, GoalDashes, moveLine, onSide, TickIcon } from './parts';
 
 const { adjust, good, onDarkTrack } = formCheckColors;
 /** Clean reps in a row before Good shows. */
@@ -18,8 +18,8 @@ const GOOD_REPS = 3;
 /** Holding this long since a cue last showed brings up Good. */
 const GOOD_HOLD_MS = 5000;
 
-/** The live set: the count, your outline with the range bar, and one cue at a time. */
-export function LiveSet({ state, frame, onPause }: { state: SessionState; frame?: PoseFrame; onPause: () => void }) {
+/** The live set: the count, your outline with the range bar, and one cue at a time. Muted cues don't spoil a clean rep. */
+export function LiveSet({ state, frame, muted, onPause }: { state: SessionState; frame?: PoseFrame; muted: CueId[]; onPause: () => void }) {
   const { move, side, goal, records } = state;
   const hold = goal.type === 'hold';
   const shownId = state.cue?.id;
@@ -29,7 +29,7 @@ export function LiveSet({ state, frame, onPause }: { state: SessionState; frame?
   if (cue && quietFrom !== state.holdMs) setQuietFrom(state.holdMs);
   const clean = hold
     ? state.holdMs - quietFrom >= GOOD_HOLD_MS
-    : records.length >= GOOD_REPS && records.slice(-GOOD_REPS).every(r => r.cues.length === 0);
+    : records.length >= GOOD_REPS && records.slice(-GOOD_REPS).every(r => cleanRep(r, muted));
   return (
     <LiveScreen
       testID="live-set"

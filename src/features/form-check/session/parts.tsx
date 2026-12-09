@@ -5,8 +5,9 @@ import Svg, { Path } from 'react-native-svg';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 import { CoachStill } from '@/features/today/coach-face';
 
-import type { FigureJoint, MoveProfile } from '../moves/types';
+import type { CueId, FigureJoint, MoveProfile } from '../moves/types';
 import type { SessionState } from '../session';
+import type { RepRecord } from '../store';
 import type { Side } from '../tracking';
 
 /** Goal dashes stop at this many; past it each dash stands for a share of the goal. */
@@ -43,6 +44,11 @@ export function keptOf(state: SessionState) {
   if (state.goal.type === 'hold') return formatTime(state.holdMs);
   const n = state.tracking.reps;
   return `${n} ${n === 1 ? 'rep' : 'reps'}`;
+}
+
+/** A rep with no cues, leaving out the ones turned off: they're still recorded, but don't count against it. */
+export function cleanRep(record: RepRecord, muted: CueId[]) {
+  return record.cues.every(id => muted.includes(id));
 }
 
 /** Nothing to keep yet: no reps, or under a second held (it would show as 0:00). */

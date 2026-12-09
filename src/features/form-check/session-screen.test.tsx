@@ -1,10 +1,11 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import * as Speech from 'expo-speech';
 import 'react-native-gesture-handler/jestSetup';
 
 import { uncappedText } from '@/features/nutrition/test-utils';
 
-import { appState, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session } from './session-test-kit';
+import { appState, audioRoute, fake, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session } from './session-test-kit';
 import { curlFrames, FRAME_MS } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -233,4 +234,45 @@ test('text is capped', async () => {
   }
   expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   expect(uncappedText(['0', '/ 10'])).toEqual([]);
+});
+
+test("Get in frame shows Axel's voice, and the chip opens the voice sheet", async () => {
+  await renderSession();
+  expect(screen.getByText('Axel: out loud')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  expect(screen.getByText("Axel's voice and cues")).toBeOnTheScreen();
+  expect(screen.getByText('Cues for bicep curl')).toBeOnTheScreen();
+  expect(uncappedText()).toEqual([]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Off' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByText("Axel's voice and cues")).toBeNull();
+  expect(await screen.findByText('Axel: off')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: "Test Axel's voice" })).toBeDisabled();
+});
+
+test("Test on Get in frame says Axel's line", async () => {
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(Speech.speak).toHaveBeenCalledTimes(1);
+  expect(Speech.speak).toHaveBeenCalledWith("Hi, it's Axel. This is how loud I'll be.", expect.objectContaining({ language: 'en' }));
+});
+
+test('Test says connect headphones when headphones-only and on the speaker', async () => {
+  await renderSession({}, fake(), { settings: { voice: 'headphones' } });
+  expect(screen.getByText('Axel: headphones')).toBeOnTheScreen();
+  expect(audioRoute).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(screen.getByText('Connect headphones to hear Axel.')).toBeOnTheScreen();
+  expect(Speech.speak).not.toHaveBeenCalled();
+  expect(uncappedText()).toEqual([]);
+  // Headphones in while away: the route is read again on the way back, and Test speaks.
+  session.route = 'headphones';
+  await act(() => appState('inactive'));
+  await act(() => appState('active'));
+  expect(audioRoute).toHaveBeenCalledTimes(2);
+  await fireEvent.press(screen.getByRole('button', { name: 'Carry on from 0' }));
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(screen.queryByText('Connect headphones to hear Axel.')).toBeNull();
+  expect(Speech.speak).toHaveBeenCalledWith("Hi, it's Axel. This is how loud I'll be.", expect.anything());
 });

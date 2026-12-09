@@ -12,12 +12,13 @@ import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
 import { foodDb } from '@/features/nutrition/test-utils';
 import type { Answers } from '@/features/onboarding/answers';
 import { DbContext } from '@/lib/db/context';
+import { setJson } from '@/lib/db/kv';
 import { serialized } from '@/lib/db/serial';
 import type { Db } from '@/lib/db/types';
 
 import type { AudioRoute, PermissionStatus, PoseCameraProps } from './pose-camera';
 import { SessionScreen } from './session-screen';
-import { FormCheckProvider } from './store';
+import { DEFAULT_SETTINGS, FormCheckProvider, type FormCheckSettings } from './store';
 import { curlFrames, FRAME_MS, type TimedFrame } from './synthetic-frames';
 
 /** The props the fake camera last drew with, the permission it reports, and where sound plays. */
@@ -76,12 +77,15 @@ type Setup = {
   answers?: Partial<Answers> | null;
   /** Wraps the test database, e.g. with `failing(db, 'writes')`. */
   db?: (db: Db) => Db;
+  /** Saved Form check settings over the defaults. */
+  settings?: Partial<FormCheckSettings>;
 };
 
 /** Renders the session for a left-arm curl of 10 unless the route says otherwise; returns the database. */
 export async function renderSession(route: Record<string, string> = {}, cam: ReturnType<typeof fake> | null = fake(), setup: Setup = {}) {
   (useLocalSearchParams as jest.Mock).mockReturnValue({ move: 'bicep-curl', side: 'left', goal: '10', ...route });
   const db = await foodDb({ answers: setup.answers === undefined ? { goal: 'Get stronger' } : setup.answers });
+  if (setup.settings) await setJson(db, 'formCheck.settings', { ...DEFAULT_SETTINGS, ...setup.settings });
   const used = setup.db ? setup.db(db) : db;
   const wrap = ({ children }: { children: ReactNode }) => (
     <DbContext value={serialized(used)}>
