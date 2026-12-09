@@ -6,7 +6,7 @@ import { Button } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
 import type { SessionState } from '../session';
-import { countOf, keptOf, SetCard } from './parts';
+import { countOf, isEmpty, keptOf, SetCard } from './parts';
 
 /** How often the minutes since the pause are worked out again while this is open. */
 const REFRESH_MS = 15_000;
@@ -17,11 +17,15 @@ function pausedAgo(now: number, pausedAt = now) {
   return minutes === 1 ? 'The set paused 1 minute ago.' : `The set paused ${minutes} minutes ago.`;
 }
 
-/** A call, the lock button or another app paused the set: carry on, keep what's done, or redo it. */
-export function Resume({ state, onCarryOn, onEnd, onRedo }: {
+/**
+ * A call, the lock button or another app paused the set: carry on, keep what's done (or leave,
+ * with nothing to keep), or redo it.
+ */
+export function Resume({ state, onCarryOn, onEnd, onLeave, onRedo }: {
   state: SessionState;
   onCarryOn: () => void;
   onEnd: () => void;
+  onLeave: () => void;
   onRedo: () => void;
 }) {
   // This opens while the app is away, so it reads the clock again on coming back.
@@ -47,7 +51,11 @@ export function Resume({ state, onCarryOn, onEnd, onRedo }: {
         <SetCard state={state} axel />
         <View style={styles.buttons}>
           <Button title={`Carry on from ${countOf(state).done}`} onPress={onCarryOn} />
-          <Button title={`Keep ${keptOf(state)} and end the set`} variant="secondary" onPress={onEnd} />
+          {isEmpty(state) ? (
+            <Button title="Leave without saving" variant="secondary" onPress={onLeave} />
+          ) : (
+            <Button title={`Keep ${keptOf(state)} and end the set`} variant="secondary" onPress={onEnd} />
+          )}
           <Button title="Redo the set" variant="secondary" onPress={onRedo} />
         </View>
       </ScrollView>

@@ -28,7 +28,7 @@ export function SetDone({ state }: { state: SessionState }) {
   const { done, goal } = countOf(state);
   const reps = state.goal.type === 'reps';
   const last = state.records.slice(-CLEAN_LAST);
-  const clean = reps && !state.hurt && last.length === CLEAN_LAST && last.every(r => r.cues.length === 0);
+  const clean = reps && last.length === CLEAN_LAST && last.every(r => r.cues.length === 0);
   const amount = reps ? `${done} of ${goal} ${goal === '1' ? 'rep' : 'reps'}` : `${done} of ${goal}`;
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>

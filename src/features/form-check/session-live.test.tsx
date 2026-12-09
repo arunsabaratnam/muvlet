@@ -157,22 +157,60 @@ test('Something hurts saves the area and ends the set', async () => {
   await fireEvent.press(screen.getByRole('radio', { name: 'Wrists' }));
   expect(screen.getByRole('radio', { name: 'Wrists' })).toBeChecked();
   await fireEvent.press(screen.getByRole('button', { name: 'Go easy on wrists from now on' }));
-  expect(await screen.findByText('Set done')).toBeOnTheScreen();
+  // Straight to the summary: no celebration after something hurt.
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
+  expect(screen.queryByText('Set done')).toBeNull();
   expect((await loadAnswers(db))?.limits).toEqual(['Wrists']);
-  await act(() => jest.advanceTimersByTime(2500));
   await waitFor(async () => expect(await results(db)).toEqual([expect.objectContaining({ reps: 1, hurt: 'Wrists' })]));
-  expect(router.replace).toHaveBeenCalledWith(SUMMARY);
+});
+
+test('a set ended by Something hurts skips Set done and is kept, even with no reps', async () => {
+  const db = await renderSession();
+  await play(TO_LIVE);
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Something hurts' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
+  expect(screen.queryByText('Set done')).toBeNull();
+  await waitFor(async () => expect(await results(db)).toEqual([expect.objectContaining({ reps: 0, hurt: 'unspecified' })]));
+});
+
+test('Paused with nothing counted leaves without saving', async () => {
+  const db = await renderSession();
+  await play(TO_LIVE);
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  expect(screen.queryByRole('button', { name: 'End set and keep 0 reps' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Leave without saving' }));
+  expect(router.back).toHaveBeenCalledTimes(1);
+  await act(() => jest.advanceTimersByTime(5000));
+  expect(router.replace).not.toHaveBeenCalled();
+  expect(await results(db)).toBeNull();
+});
+
+test('Resume with nothing counted leaves without saving', async () => {
+  // Interrupted during a plank's countdown, before any time was held.
+  const db = await renderSession({ move: 'forearm-plank', side: 'left', goal: '30' });
+  await play(12, plankFrames(4));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await act(() => appState('background'));
+  expect(screen.getByText('Pick up where you left off?')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Carry on from 0:00' })).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Keep 0:00 and end the set' })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Leave without saving' }));
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(await results(db)).toBeNull();
 });
 
 test('Something hurts removes the Nothing answer and works with no saved answers', async () => {
   for (const answers of [{ limits: ['Nothing'] }, null]) {
+    (router.replace as jest.Mock).mockClear();
     const db = await renderSession({}, fake(), { answers });
     await play(TO_LIVE);
     await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Something hurts' }));
     await fireEvent.press(screen.getByRole('radio', { name: 'Wrists' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Go easy on wrists from now on' }));
-    expect(await screen.findByText('Set done')).toBeOnTheScreen();
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
     const saved = await loadAnswers(db);
     if (answers) expect(saved?.limits).toEqual(['Wrists']);
     else expect(saved).toEqual({ ...DEFAULT_ANSWERS, limits: ['Wrists'] });
@@ -188,7 +226,7 @@ test("a go-easy area that can't be saved alerts, and the set still ends", async 
   await fireEvent.press(screen.getByRole('button', { name: 'Something hurts' }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Knees' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Go easy on knees from now on' }));
-  expect(await screen.findByText('Set done')).toBeOnTheScreen();
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
   expect(Alert.alert).toHaveBeenCalledWith("Couldn't save that");
 });
 
@@ -305,9 +343,15 @@ test('text is capped', async () => {
   expect(capped()).toEqual([]);
   await fireEvent.press(screen.getByRole('button', { name: 'Something hurts' }));
   expect(capped()).toEqual([]);
-  // Done ends the set with no area.
+  // Done ends the set with no area, straight to the summary.
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-  expect(await screen.findByText('Set done')).toBeOnTheScreen();
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
+  await screen.unmount();
+
+  // Set done, after a set that reached its goal.
+  await renderSession({ goal: '1' });
+  await play(LEAD + REP, curls(1));
+  expect(screen.getByText('Set done')).toBeOnTheScreen();
   expect(capped()).toEqual([]);
   await screen.unmount();
 

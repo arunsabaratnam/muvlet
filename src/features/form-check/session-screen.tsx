@@ -15,6 +15,7 @@ import { LiveSet } from './session/live-set';
 import { Lost } from './session/lost';
 import { Paused } from './session/paused';
 import { Resume } from './session/resume';
+import { isEmpty } from './session/parts';
 import { SetDone, SUMMARY_AFTER_MS } from './session/set-done';
 import { useFormCheck } from './store';
 import type { PoseFrame, Side } from './tracking';
@@ -129,12 +130,15 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   });
 
   // A finished set is kept the moment it ends, so leaving during Set done can't lose it; the
-  // summary opens after the moment on Set done. A done state never changes, so it saves once.
+  // summary opens after the moment on Set done, or at once after something hurt. A done state
+  // never changes, so it saves once. An empty set is never kept unless something hurt (Paused
+  // and Resume offer Leave without saving instead).
   const done = phase === 'done' ? state : undefined;
   const saved = useRef(false);
   useEffect(() => {
     if (!done) return;
-    if (!saved.current) {
+    const hurt = done.hurt !== undefined;
+    if (!saved.current && (hurt || !isEmpty(done))) {
       saved.current = true;
       const result = { ...resultOf(done), id: `${move.id}-${done.endedAt}` };
       const { setPending, saveResult } = latestStore.current;
@@ -143,7 +147,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
     }
     const timer = setTimeout(
       () => router.replace({ pathname: '/form-check/summary/[move]', params: { move: move.id } }),
-      SUMMARY_AFTER_MS,
+      hurt ? 0 : SUMMARY_AFTER_MS,
     );
     return () => clearTimeout(timer);
   }, [done, move.id]);
@@ -189,9 +193,10 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
       {phase === 'live' && <LiveSet state={state} frame={seen?.frame} onPause={pause} />}
       {phase === 'lost' && <Lost state={state} frame={seen?.frame} onPause={pause} />}
       {phase === 'checkIn' && <CheckIn state={state} onPause={pause} />}
-      {phase === 'paused' && <Paused state={state} onCarryOn={carryOn} onEnd={end} onHurt={hurt} />}
-      {phase === 'resume' && <Resume state={state} onCarryOn={carryOn} onEnd={end} onRedo={redo} />}
-      {phase === 'done' && <SetDone state={state} />}
+      {phase === 'paused' && <Paused state={state} onCarryOn={carryOn} onEnd={end} onLeave={leave} onHurt={hurt} />}
+      {phase === 'resume' && <Resume state={state} onCarryOn={carryOn} onEnd={end} onLeave={leave} onRedo={redo} />}
+      {/* After something hurt, no celebration: the summary opens straight away. */}
+      {phase === 'done' && state.hurt === undefined && <SetDone state={state} />}
       {Camera ? (
         <Camera style={styles.camera} active
           onPose={({ nativeEvent }) => frame(nativeEvent)}

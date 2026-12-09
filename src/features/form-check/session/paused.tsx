@@ -11,7 +11,7 @@ import { formCheckColors } from '../palette';
 import type { SessionState } from '../session';
 import type { RepRecord } from '../store';
 import { HurtSheet } from './hurt-sheet';
-import { keptOf, PauseIcon, SetCard } from './parts';
+import { isEmpty, keptOf, PauseIcon, SetCard } from './parts';
 
 const AXEL = coachColors.axel;
 
@@ -30,11 +30,15 @@ export function soFar(move: MoveProfile, records: RepRecord[]): string | undefin
   return [clean && `${clean.clean}.`, `${most.seen} on ${n} ${n === 1 ? 'rep' : 'reps'}.`].filter(Boolean).join(' ');
 }
 
-/** You came to the phone: carry on, end and keep the reps, or something hurts. */
-export function Paused({ state, onCarryOn, onEnd, onHurt }: {
+/**
+ * You came to the phone: carry on, end and keep the reps (or leave, with nothing to keep), or
+ * something hurts.
+ */
+export function Paused({ state, onCarryOn, onEnd, onLeave, onHurt }: {
   state: SessionState;
   onCarryOn: () => void;
   onEnd: () => void;
+  onLeave: () => void;
   onHurt: (area: string) => void;
 }) {
   const [hurting, setHurting] = useState(false);
@@ -60,7 +64,11 @@ export function Paused({ state, onCarryOn, onEnd, onHurt }: {
         </View>
         <View style={styles.buttons}>
           <Button title="Carry on: I'll count you in" onPress={onCarryOn} />
-          <Button title={`End set and keep ${keptOf(state)}`} variant="secondary" onPress={onEnd} />
+          {isEmpty(state) ? (
+            <Button title="Leave without saving" variant="secondary" onPress={onLeave} />
+          ) : (
+            <Button title={`End set and keep ${keptOf(state)}`} variant="secondary" onPress={onEnd} />
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={() => setHurting(true)}
