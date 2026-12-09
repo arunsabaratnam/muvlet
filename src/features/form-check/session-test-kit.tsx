@@ -38,12 +38,15 @@ export const fake = () => ({
 });
 
 const listeners = new Set<(state: AppStateStatus) => void>();
+/** Counts tests, so frames from a test that timed out (jest doesn't stop it) can't reach the next one's camera. */
+let testRun = 0;
 /** The app moving between active, inactive and background. */
 export const appState = (next: AppStateStatus) => [...listeners].forEach(listener => listener(next));
 
 /** Fake timers from 1,000,000 ms, the camera allowed, and every AppState listener heard. */
 export function prepareSessionTests() {
   beforeEach(() => {
+    testRun++;
     jest.clearAllMocks();
     jest.useFakeTimers();
     jest.setSystemTime(1_000_000);
@@ -88,8 +91,13 @@ export async function renderSession(route: Record<string, string> = {}, cam: Ret
 
 /** Sends the frames to the mounted camera, one every 125 ms of the (fake) clock. */
 export async function play(count: number, frames: TimedFrame[] = curlFrames(0, { lead: 6000 })) {
+  const run = testRun;
   for (let i = 0; i < count; i++) {
-    await act(() => session.camera?.onPose({ nativeEvent: frames[i].frame }));
-    await act(() => jest.advanceTimersByTime(FRAME_MS));
+    if (run !== testRun) throw new Error('This test ended (timed out?) while it was still playing frames');
+    // The frame and the clock moving on draw once, as they would on the phone.
+    await act(() => {
+      session.camera?.onPose({ nativeEvent: frames[i].frame });
+      jest.advanceTimersByTime(FRAME_MS);
+    });
   }
 }

@@ -32,12 +32,12 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('./pose-camera', () => ({ getPoseCamera: () => null }));
 
-/** Frames standing still until the set is live: a second of checks and the 3 s countdown. */
-const TO_LIVE = 40;
+/** Frames standing still until the set is live: a second of checks, the 3 s countdown, and a frame to spare. */
+const TO_LIVE = 34;
 /** `curls()` stands still this many frames before the first rep, and each rep takes `REP`. */
-const LEAD = 49;
+const LEAD = 37;
 const REP = 32;
-const curls = (reps: number, opts: Parameters<typeof curlFrames>[1] = {}) => curlFrames(reps, { lead: 6000, ...opts });
+const curls = (reps: number, opts: Parameters<typeof curlFrames>[1] = {}) => curlFrames(reps, { lead: 4500, ...opts });
 const SUMMARY = { pathname: '/form-check/summary/[move]', params: { move: 'bicep-curl' } };
 const ELBOW_CUE = 'Keep your elbow by your side';
 
@@ -60,8 +60,6 @@ const all = (node: Host, type: string): Host[] => [
 ];
 
 prepareSessionTests();
-// Each test plays dozens of frames through the screen, which is slow when the whole suite runs at once.
-jest.setTimeout(15_000);
 
 test('inactive mid-set pauses and Carry on remounts the camera', async () => {
   await renderSession();
@@ -316,7 +314,8 @@ test('text is capped', async () => {
   expect(capped()).toEqual([]);
   await screen.unmount();
   await renderSession({ move: 'forearm-plank', side: 'left', goal: '30' });
-  await play(90, plankFrames(12));
+  // Live at about 4 s, then 5 s of holding.
+  await play(80, plankFrames(11));
   expect(screen.getByText('Hips level. Hold it there')).toBeOnTheScreen();
   expect(capped()).toEqual([]);
 });
