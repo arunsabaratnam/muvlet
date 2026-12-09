@@ -272,4 +272,12 @@ test('text is capped', async () => {
   await play(14);
   expect(screen.getByText('3')).toBeOnTheScreen();
   expect(uncappedText(['3'])).toEqual([]);
+  // Stand still through the countdown to the live placeholder; its count is a display numeral.
+  const still = curlFrames(0, { lead: 0 })[0].frame;
+  for (let t = 0; t < 3000; t += FRAME_MS) {
+    await act(() => camera?.onPose({ nativeEvent: still }));
+    await act(() => jest.advanceTimersByTime(FRAME_MS));
+  }
+  expect(screen.getByText('live')).toBeOnTheScreen();
+  expect(uncappedText(['0'])).toEqual([]);
 });
