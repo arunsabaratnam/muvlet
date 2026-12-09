@@ -5,7 +5,7 @@ import { Button, Sheet } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
 
-import type { SessionState } from '../session';
+import { isEmpty, type SessionState } from '../session';
 import { yours } from './parts';
 
 /** The body areas onboarding asks to go easy on, in its order. */
@@ -32,7 +32,9 @@ export function HurtSheet({ visible, state, onEnd }: { visible: boolean; state: 
       header={
         <View style={styles.header}>
           <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>Stop here. What hurts?</Text>
-          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.sub}>{`This set has ended. ${yours(state, 'kept')}.`}</Text>
+          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.sub}>
+            {isEmpty(state) ? 'This set has ended.' : `This set has ended. ${yours(state, 'kept')}.`}
+          </Text>
         </View>
       }>
       {/* Kept while the sheet slides away, so it doesn't empty first. */}

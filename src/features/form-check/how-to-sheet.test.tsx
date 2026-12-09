@@ -29,6 +29,11 @@ test('shows the three stills and the watched cues', async () => {
   expect(uncappedText()).toEqual([]);
 });
 
+test('a side-on move says it is seen from the side', async () => {
+  await render(<HowToSheet move={moveById('seated-shoulder-press')!} onClose={() => {}} />);
+  expect(screen.getByText('Seen from the side')).toBeOnTheScreen();
+});
+
 test('the demo can be paused', async () => {
   await render(<HowToSheet move={curl} onClose={() => {}} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Pause the demo' }));

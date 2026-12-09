@@ -290,7 +290,7 @@ export const MOVES: MoveProfile[] = [
     goalMin: 15,
     goalMax: 180,
     area: 'Lower back',
-    caution: 'Drop to your knees if your lower back aches.',
+    caution: 'Stop if your lower back aches.',
     placement: {
       title: 'Floor level, about 2 m away',
       dont: { label: 'Up on a table', pose: plankFromAbove() },
@@ -351,7 +351,7 @@ export const MOVES: MoveProfile[] = [
     kind: 'push',
     equipment: 'Dumbbells, bench',
     support: 'guide',
-    view: 'front',
+    view: 'side',
     goal: { type: 'reps', reps: 10 },
     goalStep: 1,
     goalMin: 1,

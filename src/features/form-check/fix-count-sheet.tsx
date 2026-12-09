@@ -11,18 +11,19 @@ const MAX_REPS = 99;
 
 /** Lets the person correct the rep count: theirs is the number that's logged. */
 export function FixCountSheet({ result, visible, onClose }: { result: SetResult; visible: boolean; onClose: () => void }) {
+  // The set as it was when the sheet opened, kept as it slides away so a saved fix doesn't show in it first.
+  const [open, setOpen] = useState({ visible, result });
+  if (visible !== open.visible) setOpen({ visible, result: visible ? result : open.result });
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
       header={
-        visible ? (
-          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>
-            How many did you do?
-          </Text>
-        ) : null
+        <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>
+          How many did you do?
+        </Text>
       }>
-      {visible ? <Body result={result} onClose={onClose} /> : null}
+      <Body result={open.result} onClose={onClose} />
     </Sheet>
   );
 }

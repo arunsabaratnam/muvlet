@@ -90,9 +90,10 @@ test('safety cues have no switch', async () => {
   expect(screen.queryByText('Push your knees out')).toBeNull();
 });
 
-test('the countdown switch shows for a hold', async () => {
+test('the countdown switch shows for a hold, with no rep count to say', async () => {
   const { db } = await renderSheet(plank);
   expect(screen.getByText('Of a hold')).toBeOnTheScreen();
+  expect(screen.queryByRole('switch', { name: 'Count my reps out loud' })).toBeNull();
   await toggle('Count down the last 3 seconds', false);
   await waitFor(async () => expect((await saved(db))?.lastSeconds).toBe(false));
   expect(screen.getByRole('switch', { name: 'Lower your hips to a straight line' })).toBeOnTheScreen();

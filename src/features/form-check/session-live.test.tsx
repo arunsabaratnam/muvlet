@@ -212,6 +212,9 @@ test('a set ended by Something hurts skips Set done and is kept, even with no re
   await play(TO_LIVE);
   await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Something hurts' }));
+  // Nothing to keep, so it doesn't say so.
+  expect(screen.getByText('This set has ended.')).toBeOnTheScreen();
+  expect(screen.queryByText(/kept/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
   expect(screen.queryByText('Set done')).toBeNull();

@@ -15,10 +15,14 @@ const AXEL = coachColors.axel;
 const TEMPO_SHADES = [colors.primary, formCheckColors.tempoLight, colors.primaryPressed];
 
 /** How to do a move: the looping demo, three stills and what Axel watches for. */
-export function HowToSheet({ move, onClose }: { move: MoveProfile | null; onClose: () => void }) {
+export function HowToSheet({ move: open, onClose }: { move: MoveProfile | null; onClose: () => void }) {
+  // Keeps showing the last move while the sheet slides away.
+  const [last, setLast] = useState(open);
+  if (open && open !== last) setLast(open);
+  const move = open ?? last;
   return (
     <Sheet
-      visible={move !== null}
+      visible={open !== null}
       onClose={onClose}
       header={
         move ? (

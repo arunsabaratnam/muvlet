@@ -1,8 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
 
+import { colors, workoutChipColors } from '@/constants/theme';
 import { uncappedText } from '@/features/nutrition/test-utils';
 import { DbContext } from '@/lib/db/context';
 import { getJson, setJson } from '@/lib/db/kv';
@@ -82,11 +84,25 @@ test('search narrows every section', async () => {
   expect(screen.queryByText('Dumbbell bench press')).toBeNull();
 });
 
+/** A kind chip's fill and its label's colour. */
+const chip = (name: string) => {
+  const radio = screen.getByRole('radio', { name });
+  return { fill: StyleSheet.flatten(radio.props.style).backgroundColor, text: StyleSheet.flatten(within(radio).getByText(name).props.style).color };
+};
+
 test('kind chips filter', async () => {
   await renderLibrary();
   expect(screen.getByRole('radio', { name: 'All' })).toBeChecked();
   await fireEvent.press(screen.getByRole('radio', { name: 'Legs' }));
   expect(screen.getByRole('radio', { name: 'Legs' })).toBeChecked();
+  // The chosen chip is filled with its ink; the rest, All too, keep their light wash.
+  expect(chip('Legs')).toEqual({ fill: workoutChipColors.legs.ink, text: colors.onPrimary });
+  expect(chip('All')).toEqual({ fill: colors.surfaceMuted, text: colors.text });
+  expect(chip('Push')).toEqual({ fill: workoutChipColors.push.wash, text: workoutChipColors.push.ink });
+  await fireEvent.press(screen.getByRole('radio', { name: 'All' }));
+  expect(chip('All')).toEqual({ fill: colors.text, text: colors.onPrimary });
+  expect(chip('Legs')).toEqual({ fill: workoutChipColors.legs.wash, text: workoutChipColors.legs.ink });
+  await fireEvent.press(screen.getByRole('radio', { name: 'Legs' }));
   expect(screen.getAllByText('Bodyweight squat').length).toBeGreaterThan(0);
   expect(screen.queryByText('Bicep curl')).toBeNull();
 });

@@ -121,7 +121,7 @@ export default function LibraryScreen() {
           contentContainerStyle={styles.chips}>
           {KINDS.map(({ kind: k, label }) => {
             const on = k === kind;
-            const tint = k === 'all' ? { wash: colors.text, ink: colors.onPrimary } : KIND_COLORS[k];
+            const tint = k === 'all' ? { wash: colors.surfaceMuted, ink: colors.text } : KIND_COLORS[k];
             return (
               <Pressable
                 key={k}
@@ -131,11 +131,11 @@ export default function LibraryScreen() {
                 onPress={() => setKind(k)}
                 style={[
                   styles.chip,
-                  { backgroundColor: tint.wash },
-                  // The chosen kind gets a ring in its own ink so it still shows in every colour.
-                  on && { borderColor: k === 'all' ? colors.text : tint.ink },
+                  // Each kind in its light wash; the chosen one, All included, filled with its ink.
+                  { backgroundColor: on ? tint.ink : tint.wash },
+                  on && { borderColor: tint.ink },
                 ]}>
-                <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.chipText, { color: tint.ink }]}>
+                <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.chipText, { color: on ? colors.onPrimary : tint.ink }]}>
                   {label}
                 </Text>
               </Pressable>
