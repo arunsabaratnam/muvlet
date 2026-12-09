@@ -115,7 +115,12 @@ test('resume Carry on goes back to Get in frame', async () => {
   // The phone may have moved, so the four checks come first, not the countdown.
   expect(screen.getByText('Get in frame')).toBeOnTheScreen();
   expect(screen.queryByText('Get into position')).toBeNull();
-  await play(TO_LIVE, curls(0));
+  // No outline from before the interruption; the next frame draws one.
+  expect(screen.queryByTestId('frame-outline')).toBeNull();
+  const still = curls(0);
+  await play(1, still);
+  expect(screen.getByTestId('frame-outline')).toBeOnTheScreen();
+  await play(TO_LIVE - 1, still.slice(1));
   expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   expect(screen.getByLabelText('1 of 10 reps')).toBeOnTheScreen();
 });

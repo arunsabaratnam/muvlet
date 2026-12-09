@@ -86,8 +86,11 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
       if (!STOPPED.includes(phase)) return state;
       // No partial rep carries over, and the squat calibrates again during the countdown.
       const carried = { ...state, tracking: loseTracking(state.tracking), pausedAt: undefined, pausedBy: undefined };
-      // After an interruption the phone may have moved, so Get in frame checks again first.
-      return phase === 'resume' ? { ...carried, phase: 'frame', checks: NO_CHECKS, readySince: undefined } : toCountdown(carried, event.now);
+      // After an interruption the phone may have moved, so Get in frame checks again first, from
+      // frames seen from now on.
+      return phase === 'resume'
+        ? { ...carried, phase: 'frame', checks: NO_CHECKS, readySince: undefined, lastFrameAt: undefined }
+        : toCountdown(carried, event.now);
     }
     case 'end':
       return [...IN_SET, ...STOPPED].includes(phase) ? { ...offScreen(state), phase: 'done', endedAt: event.now } : state;

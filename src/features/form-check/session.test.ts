@@ -307,6 +307,8 @@ describe('session', () => {
       checks: { steady: false, inView: false, light: false, onlyYou: false },
     });
     expect(framing.readySince).toBeUndefined();
+    // Get in frame draws only frames seen after this.
+    expect(framing.lastFrameAt).toBeUndefined();
     expect(framing.pausedAt).toBeUndefined();
     expect(framing.pausedBy).toBeUndefined();
     // Standing still: a second of checks, the countdown, then live with both reps kept.

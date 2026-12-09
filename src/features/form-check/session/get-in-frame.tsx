@@ -67,7 +67,7 @@ export function GetInFrame({ move, side, goal, checks, frame, onCancel }: {
         <View style={styles.stage}>
           <Figure pose={move.keyPoses[0]} size={FIGURE} color={colors.surface} ghost />
           {frame ? (
-            <View style={styles.overlay}>
+            <View testID="frame-outline" style={styles.overlay}>
               <Figure pose={poseFromFrame(frame, move.view)} size={FIGURE} color={tracking} />
             </View>
           ) : null}

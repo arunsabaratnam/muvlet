@@ -149,7 +149,11 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   }, [done, move.id]);
 
   const pause = useCallback(() => dispatch({ type: 'tap' }), [dispatch]);
-  const carryOn = useCallback(() => dispatch({ type: 'carryOn', now: Date.now() }), [dispatch]);
+  const carryOn = useCallback(() => {
+    // The outline from before the pause is out of date.
+    setSeen(undefined);
+    dispatch({ type: 'carryOn', now: Date.now() });
+  }, [dispatch]);
   const end = useCallback(() => dispatch({ type: 'end', now: Date.now() }), [dispatch]);
   const hurt = useCallback((area: string) => dispatch({ type: 'hurt', area, now: Date.now() }), [dispatch]);
   const redo = useCallback(() => dispatch({ type: 'redo', now: Date.now() }), [dispatch]);
