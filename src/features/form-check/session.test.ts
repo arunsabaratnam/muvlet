@@ -284,9 +284,6 @@ describe('session', () => {
     expect(resume).toMatchObject({ phase: 'resume', pausedAt: at, pausedBy: 'background', records: live.records });
     expect(send(resume, { type: 'background', now: at + 10 })).toBe(resume);
     expect(send(resume, { type: 'tap' })).toBe(resume);
-    expect(send(resume, { type: 'carryOn', now: at + 60_000 })).toMatchObject({
-      phase: 'countdown', countdownAt: at + 60_000, records: live.records, tracking: { reps: 2 },
-    });
     expect(send(resume, { type: 'end', now: at + 60_000 })).toMatchObject({ phase: 'done', endedAt: at + 60_000, records: live.records });
 
     const redo = send(resume, { type: 'redo', now: at + 60_000 });
@@ -297,6 +294,28 @@ describe('session', () => {
     const again = feed(redo, curlFrames(1, { start: at + 60_000, lead: 4000 })).state;
     expect(again.phase).toBe('live');
     expect(again.records).toHaveLength(1);
+  });
+
+  it('carry on after an interruption checks the frame again and keeps the count', () => {
+    const live = feed(goLive(curl), curlFrames(2, { start: 4125 })).state;
+    const at = next(live);
+    const resume = send(live, { type: 'background', now: at });
+    // The phone may have moved, so the four checks run again before the countdown.
+    const framing = send(resume, { type: 'carryOn', now: at + 60_000 });
+    expect(framing).toMatchObject({
+      phase: 'frame', records: live.records, tracking: { reps: 2, visible: false },
+      checks: { steady: false, inView: false, light: false, onlyYou: false },
+    });
+    expect(framing.readySince).toBeUndefined();
+    expect(framing.pausedAt).toBeUndefined();
+    expect(framing.pausedBy).toBeUndefined();
+    // Standing still: a second of checks, the countdown, then live with both reps kept.
+    const still = captured(curlFrames(0, { start: at + 60_000, lead: 4000 }), 1000);
+    const { state, states } = feed(framing, still);
+    expect(states.some(s => s.phase === 'countdown')).toBe(true);
+    expect(state).toMatchObject({ phase: 'live', tracking: { reps: 2 }, records: live.records });
+    // A tap pause still goes straight to the countdown.
+    expect(send(send(state, { type: 'tap' }), { type: 'carryOn', now: at + 70_000 })).toMatchObject({ phase: 'countdown', countdownAt: at + 70_000 });
   });
 
   it('a muted cue never shows', () => {
