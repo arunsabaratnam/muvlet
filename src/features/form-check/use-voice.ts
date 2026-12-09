@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -8,26 +9,39 @@ import { createVoice, speaks, type Speaker } from './voice';
 
 /** How long the last line gets before the audio session is let go, if it never reports back. */
 const LAST_LINE_MS = 4000;
+const QUIET: Speaker = { speak: () => {}, stop: () => {} };
 
 let speech: Speaker | undefined;
 /**
- * expo-speech, loaded on first use: a build from before it has no native module and would throw
- * on import, so there Axel stays quiet instead.
+ * expo-speech, loaded on first use. A build from before it has no native module: the package
+ * still loads, but every call into it throws, so there Axel stays quiet instead. A call that
+ * fails anyway ends its line rather than the set.
  */
-function speechSpeaker(): Speaker {
+export function speechSpeaker(): Speaker {
   if (speech) return speech;
+  speech = QUIET;
   try {
+    if (!requireOptionalNativeModule('ExpoSpeech')) return speech;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Speech: typeof import('expo-speech') = require('expo-speech');
     speech = {
-      speak: (text, onDone) =>
-        Speech.speak(text, { language: 'en', useApplicationAudioSession: true, onDone, onStopped: onDone, onError: onDone }),
+      speak: (text, onDone) => {
+        try {
+          Speech.speak(text, { language: 'en', useApplicationAudioSession: true, onDone, onStopped: onDone, onError: onDone });
+        } catch {
+          onDone();
+        }
+      },
       stop: () => {
-        Speech.stop().catch(() => {});
+        try {
+          Speech.stop().catch(() => {});
+        } catch {
+          // Nothing was speaking that could be stopped.
+        }
       },
     };
   } catch {
-    speech = { speak: () => {}, stop: () => {} };
+    // No speech in this build: Axel stays quiet.
   }
   return speech;
 }
