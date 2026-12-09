@@ -33,7 +33,18 @@ export type Pose = {
   prop?: 'bench' | 'cable' | 'floor' | 'table';
 };
 export type CueId = string;
-export type Cue = { id: CueId; text: string; detail: string; safety?: boolean; joint?: FigureJoint };
+export type Cue = {
+  id: CueId;
+  text: string;
+  detail: string;
+  /** What Axel saw when it came up, e.g. 'Elbow drifted forward' (Paused, the summary). */
+  seen: string;
+  /** Said when it never came up, e.g. 'Elbow stayed by your side'. */
+  clean: string;
+  safety?: boolean;
+  /** Ringed on the live outline; stored for the left side and mirrored for the right. */
+  joint?: FigureJoint;
+};
 export type Goal = { type: 'reps'; reps: number } | { type: 'hold'; seconds: number };
 export type MoveProfile = {
   id: MoveId;

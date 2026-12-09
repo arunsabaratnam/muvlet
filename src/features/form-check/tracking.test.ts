@@ -149,3 +149,102 @@ describe('visibility and invalid input', () => {
     expect(loseTracking({ ...state, reps: 3, holdMs: 1000 })).toMatchObject({ reps: 3, holdMs: 1000, phase: 'ready', visible: false, lastTimestamp: undefined });
   });
 });
+
+const curlMid = () => frame({
+  leftShoulder: point(0.5, 0.2), leftElbow: point(0.5, 0.45), leftWrist: point(0.6, 0.45), leftHip: point(0.5, 0.65),
+});
+const curlDrift = () => frame({
+  leftShoulder: point(0.5, 0.2), leftElbow: point(0.8, 0.45), leftWrist: point(0.86, 0.23), leftHip: point(0.5, 0.65),
+});
+
+describe('cue ids, range and rep events', () => {
+  it('range follows flexion for a curl', () => {
+    const s = stream('curl');
+    expect(s.feed(curl(false)).range).toBeCloseTo(0);
+    expect(s.feed(curlMid()).range).toBeCloseTo(60 / 85, 2);
+    expect(s.feed(curl(true)).range).toBeCloseTo(1);
+    expect(s.state.repPeak).toBeCloseTo(1);
+  });
+  it('a completed rep emits lastRep with its peak and cues', () => {
+    const s = stream('curl');
+    s.feed(curl(false), 4);
+    s.feed(curlDrift(), 4);
+    expect(s.state.repCues).toEqual(['elbow-drift']);
+    s.feed(curlMid(), 9);
+    s.feed(curl(false), 3);
+    expect(s.state.reps).toBe(1);
+    expect(s.state.lastRep?.range).toBeCloseTo(1);
+    expect(s.state.lastRep?.cues).toEqual(['elbow-drift']);
+    expect(s.state.repPeak).toBe(0);
+    expect(s.state.repCues).toEqual([]);
+    s.feed(curl(false));
+    expect(s.state.lastRep).toBeUndefined();
+  });
+  it('reps never count from frames with two people', () => {
+    const s = stream('curl');
+    for (const up of [false, true, false]) s.feed({ ...curl(up), people: 2 }, 6);
+    expect(s.state.reps).toBe(0);
+    expect(s.state.problem).toBe('crowd');
+    expect(s.feed({ ...curl(false), people: 0 }).problem).toBe('nobody');
+  });
+  it('hidden lists the missing joints', () => {
+    const pose = curl(false);
+    pose.joints = { ...pose.joints, leftWrist: undefined, leftHip: { ...point(0.5, 0.65), confidence: 0.2 } };
+    const state = track(initialTracking(), 'curl', 'left', pose);
+    expect(state).toMatchObject({ visible: false, problem: 'hidden' });
+    expect(state.hidden).toEqual(['leftWrist', 'leftHip']);
+  });
+  it('plank sag and high map to their cue ids', () => {
+    const sag = plank(); sag.joints.leftHip = point(0.5, 0.5);
+    const high = plank(); high.joints.leftHip = point(0.5, 0.3);
+    expect(stream('plank').feed(sag).cueId).toBe('hips-sag');
+    expect(stream('plank').feed(high).cueId).toBe('hips-high');
+    expect(stream('plank').feed(plank()).cueId).toBeUndefined();
+    expect(stream('plank').feed(sag).range).toBeLessThan(0.5);
+    expect(stream('plank').feed(high).range).toBeGreaterThan(0.5);
+    expect(stream('plank').feed(plank()).range).toBeCloseTo(0.5);
+  });
+  it('a bent knee with the hips in line gives no hip cue, and a straight hold gives none', () => {
+    const bent = plank(); bent.joints.leftKnee = point(0.7, 0.65);
+    expect(stream('plank').feed(bent).cueId).toBeUndefined();
+    expect(stream('plank').feed(plank(), 5).cueId).toBeUndefined();
+  });
+  it('knees-in maps to its cue id', () => {
+    const s = stream('squat');
+    s.feed(squat(), 15);
+    const pose = squat();
+    pose.joints.leftKnee = point(0.45, 0.7); pose.joints.rightKnee = point(0.55, 0.7);
+    expect(s.feed(pose).cueId).toBe('knees-in');
+    expect(s.feed(squat(0.56)).range).toBeCloseTo((0.91 - 0.34 / 0.42) / 0.19, 1);
+  });
+  it('too-fast, torso-swing and stand-tall are detected', () => {
+    const fast = stream('curl');
+    fast.feed(curl(false), 4);
+    fast.feed(curl(true), 4);
+    fast.feed(curl(false), 3);
+    expect(fast.state.reps).toBe(1);
+    expect(fast.state.cueId).toBe('too-fast');
+    expect(fast.state.lastRep?.cues).toContain('too-fast');
+
+    const swing = stream('curl');
+    swing.feed(curl(false), 2);
+    const swung = frame({
+      leftShoulder: point(0.8, 0.2), leftElbow: point(0.8, 0.45), leftWrist: point(0.9, 0.45), leftHip: point(0.5, 0.65),
+    });
+    expect(swing.feed(swung).cueId).toBe('torso-swing');
+
+    const tall = stream('squat');
+    tall.feed(squat(), 15);
+    tall.feed(squat(0.62), 4);
+    expect(tall.state.phase).toBe('contracted');
+    expect(tall.feed(squat(0.543), 8).cueId).toBeUndefined();
+    expect(tall.feed(squat(0.543), 6).cueId).toBe('stand-tall');
+  });
+  it('problem and hidden clear on a good frame', () => {
+    const s = stream('curl');
+    const pose = curl(false);
+    pose.joints = { ...pose.joints, leftWrist: undefined };
+    expect(s.feed(pose).hidden).toEqual(['leftWrist']);
+    expect(s.feed(curl(false))).toMatchObject({ visible: true, problem: undefined, hidden: undefined });
+  });
+});

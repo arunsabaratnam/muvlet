@@ -1,1 +1,1 @@
-export { default } from '@/features/form-check/move-placeholder';
+export { SessionScreen as default } from '@/features/form-check/session-screen';

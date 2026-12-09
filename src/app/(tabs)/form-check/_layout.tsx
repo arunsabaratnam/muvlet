@@ -11,8 +11,10 @@ export default function FormCheckLayout() {
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
         // Screens redraw when the text size changes, so nothing clips.
-        screenLayout={remountOnTextSize}
-      />
+        screenLayout={remountOnTextSize}>
+        {/* No swipe back mid-set: it ends with Cancel before it starts, or from Paused, which keeps the reps. */}
+        <Stack.Screen name="session/[move]" options={{ gestureEnabled: false }} />
+      </Stack>
     </FormCheckProvider>
   );
 }

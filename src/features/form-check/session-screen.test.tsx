@@ -1,0 +1,236 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import 'react-native-gesture-handler/jestSetup';
+
+import { uncappedText } from '@/features/nutrition/test-utils';
+
+import { appState, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session } from './session-test-kit';
+import { curlFrames, FRAME_MS } from './synthetic-frames';
+
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: () => true,
+}));
+jest.mock('react-native-safe-area-context', () =>
+  jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+let mockBlur: (() => void) | undefined;
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
+  useFocusEffect: (callback: () => () => void) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const React = require('react');
+    React.useEffect(() => {
+      mockBlur = callback();
+      return mockBlur;
+    }, [callback]);
+  },
+  Redirect: ({ href }: { href: string }) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { Text } = require('react-native');
+    return <Text>{`redirect to ${href}`}</Text>;
+  },
+}));
+jest.mock('./pose-camera', () => ({ getPoseCamera: () => null }));
+
+/** Presses a button whose handler waits on something the test settles later; `fireEvent` would wait for it. */
+const pressAndLeaveOpen = (name: string) => act(async () => { void screen.getByRole('button', { name }).props.onClick({}); });
+
+prepareSessionTests();
+beforeEach(() => {
+  mockBlur = undefined;
+});
+
+test('undetermined permission shows the ask; Turn on the camera asks iOS', async () => {
+  session.status = 'undetermined';
+  await renderSession();
+  expect(screen.getByText('I need your camera to see your form')).toBeOnTheScreen();
+  expect(screen.getByText('Video never leaves this phone')).toBeOnTheScreen();
+  expect(screen.getByText('Your iPhone asks next. You can change it in Settings any time.')).toBeOnTheScreen();
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Turn on the camera' }));
+  expect(requestPermission).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText('Get in frame')).toBeOnTheScreen();
+  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+});
+
+test('Use the guide instead goes to the guide, and Back leaves without recording', async () => {
+  session.status = 'undetermined';
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: 'Use the guide instead' }));
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl' } });
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('a refused iOS prompt lands on the guide with the camera banner, once', async () => {
+  session.status = 'undetermined';
+  // iOS reports denied from then on.
+  requestPermission.mockImplementation(async () => {
+    session.status = 'denied';
+    return false;
+  });
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: 'Turn on the camera' }));
+  // Let the ask finish and the screen draw again.
+  await act(async () => {});
+  await act(() => jest.advanceTimersByTime(1000));
+  expect(router.replace).toHaveBeenCalledTimes(1);
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+  expect(permissionStatus).toHaveBeenCalledTimes(1);
+});
+
+test('granted skips the ask', async () => {
+  await renderSession();
+  expect(screen.queryByText('I need your camera to see your form')).toBeNull();
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  expect(screen.getByText('Bicep curl · left arm · 10 reps')).toBeOnTheScreen();
+  expect(session.camera?.active).toBe(true);
+  expect(session.camera?.style).toEqual({ position: 'absolute', width: 1, height: 1, opacity: 0 });
+});
+
+test.each(['denied', 'restricted'] as const)('%s lands on the guide with the camera banner', async value => {
+  session.status = value;
+  await renderSession();
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+});
+
+test('no camera integration (Android/web) goes straight to the guide', async () => {
+  await renderSession({}, null);
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+});
+
+test('an unknown move redirects to the library', async () => {
+  await renderSession({ move: 'nope' });
+  expect(screen.getByText('redirect to /form-check')).toBeOnTheScreen();
+});
+
+test('inactive during Get in frame unmounts the camera', async () => {
+  await renderSession();
+  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+  await act(() => appState('inactive'));
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+  await act(() => appState('active'));
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+});
+
+test('blur stops the camera', async () => {
+  await renderSession();
+  await act(() => mockBlur?.());
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+});
+
+test('a native status message stops the camera', async () => {
+  await renderSession();
+  await act(() => session.camera?.onStatus({ nativeEvent: { message: 'Camera interrupted.' } }));
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+});
+
+test('inactive during the ask keeps the ask, and the answer still counts', async () => {
+  session.status = 'undetermined';
+  let answer: (granted: boolean) => void = () => {};
+  requestPermission.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+  await renderSession();
+  await pressAndLeaveOpen('Turn on the camera');
+  await act(() => appState('inactive'));
+  await act(() => appState('active'));
+  await act(async () => answer(true));
+  expect(await screen.findByText('Get in frame')).toBeOnTheScreen();
+});
+
+test('background during the ask cancels it, and a late answer is ignored', async () => {
+  session.status = 'undetermined';
+  let answer: (granted: boolean) => void = () => {};
+  requestPermission.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
+  await renderSession();
+  await pressAndLeaveOpen('Turn on the camera');
+  await act(() => appState('background'));
+  await act(async () => answer(true));
+  expect(screen.getByText('I need your camera to see your form')).toBeOnTheScreen();
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+});
+
+test('frames tick the four checks green and start the countdown', async () => {
+  await renderSession();
+  expect(screen.getByText('Step back a little')).toBeOnTheScreen();
+  await play(3);
+  expect(screen.queryByText('Step back a little')).toBeNull();
+  expect(screen.getByLabelText('Steady: done')).toBeOnTheScreen();
+  expect(screen.getByLabelText('In view: done')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Light: done')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Only you: done')).toBeOnTheScreen();
+  await play(11);
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Starting in 3')).toBeOnTheScreen();
+  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+});
+
+test('the countdown runs 3, 2, 1 and then the set is live', async () => {
+  await renderSession();
+  const still = curlFrames(0, { lead: 0 })[0].frame;
+  // Standing still, a frame every 125 ms.
+  const stand = async (ms: number) => {
+    for (let t = 0; t < ms; t += FRAME_MS) {
+      await act(() => session.camera?.onPose({ nativeEvent: still }));
+      await act(() => jest.advanceTimersByTime(FRAME_MS));
+    }
+  };
+  // About a second to be ready, then the countdown starts on 3 and counts a step a second.
+  await stand(1000);
+  expect(screen.getByLabelText('Starting in 3')).toBeOnTheScreen();
+  await stand(1000);
+  expect(screen.getByLabelText('Starting in 2')).toBeOnTheScreen();
+  await stand(1000);
+  expect(screen.getByLabelText('Starting in 1')).toBeOnTheScreen();
+  await stand(1000);
+  expect(screen.queryByText('Get into position')).toBeNull();
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(screen.getByLabelText('0 of 10 reps')).toBeOnTheScreen();
+  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+});
+
+test('Cancel during Get in frame goes back and records nothing', async () => {
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).toHaveBeenCalled();
+});
+
+test('demo=1 plays synthetic frames in dev, with no camera mounted', async () => {
+  await renderSession({ demo: '1' });
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  await act(() => jest.advanceTimersByTime(2000));
+  await act(() => jest.advanceTimersByTime(2000));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await act(() => jest.advanceTimersByTime(5000));
+  expect(screen.queryByText('Get in frame')).toBeNull();
+  expect(screen.queryByText('Get into position')).toBeNull();
+});
+
+test('the goal falls back to the profile goal when the param is missing or invalid', async () => {
+  await renderSession({ goal: 'lots' });
+  expect(screen.getByText('Bicep curl · left arm · 10 reps')).toBeOnTheScreen();
+});
+
+test('text is capped', async () => {
+  session.status = 'undetermined';
+  await renderSession();
+  expect(uncappedText()).toEqual([]);
+  await fireEvent.press(screen.getByRole('button', { name: 'Turn on the camera' }));
+  await screen.findByText('Get in frame');
+  expect(uncappedText()).toEqual([]);
+  await play(14);
+  expect(screen.getByText('3')).toBeOnTheScreen();
+  expect(uncappedText(['3'])).toEqual([]);
+  // Stand still through the countdown to the live set; its count is a display numeral.
+  const still = curlFrames(0, { lead: 0 })[0].frame;
+  for (let t = 0; t < 3000; t += FRAME_MS) {
+    await act(() => session.camera?.onPose({ nativeEvent: still }));
+    await act(() => jest.advanceTimersByTime(FRAME_MS));
+  }
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(uncappedText(['0', '/ 10'])).toEqual([]);
+});

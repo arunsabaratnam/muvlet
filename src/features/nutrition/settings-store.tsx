@@ -35,6 +35,8 @@ type SettingsStore = {
   saveGoalAndDiet: (change: GoalAndDiet) => Promise<void>;
   /** Height, weight, age and sex added later, kept with the rest of the onboarding answers. */
   saveDetails: (details: Details) => Promise<void>;
+  /** An area to go easy on from now on (Form check's Something hurts), in place of "Nothing". */
+  addLimit: (area: string) => Promise<void>;
 };
 
 const Context = createContext<SettingsStore | null>(null);
@@ -114,6 +116,15 @@ export function NutritionSettingsProvider({ children }: { children: ReactNode })
     await storeAnswers(db, answers);
     setSaved({ ...base, answers });
   };
+  const addLimit = async (area: string) => {
+    const base = await current();
+    const was = base.answers ?? DEFAULT_ANSWERS;
+    if (was.limits.includes(area)) return;
+    // Any area replaces "Nothing", as it does in onboarding; everything else stays as saved.
+    const answers: Answers = { ...was, limits: [...was.limits.filter((limit) => limit !== 'Nothing'), area] };
+    await storeAnswers(db, answers);
+    setSaved({ ...base, answers });
+  };
 
   return (
     <Context
@@ -126,6 +137,7 @@ export function NutritionSettingsProvider({ children }: { children: ReactNode })
         saveOverrides,
         saveGoalAndDiet,
         saveDetails,
+        addLimit,
       }}>
       {children}
     </Context>
