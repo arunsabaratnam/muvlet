@@ -12,8 +12,6 @@ import { useAuth, type Consent, type SignInResult } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 
 /** Apple's own button colours (its guidelines ask for black or white). */
-export const APPLE = { ink: '#111111', shade: '#000000' };
-
 /** The express consent spec §12 and §13 ask for, worded exactly. */
 export const CONSENT_TEXT =
   'Back up my health and fitness details (age, weight, food log) to my muvlet account';
@@ -69,8 +67,8 @@ export function SignInOptions({
           <Button
             key="apple"
             title="Continue with Apple"
-            color={APPLE}
-            icon={<AppleIcon color={colors.onPrimary} />}
+            variant="secondary"
+            icon={<AppleIcon color={colors.text} />}
             disabled={!ready || busy}
             onPress={() => signIn(auth.signInWithApple)}
           />
