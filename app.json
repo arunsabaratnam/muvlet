@@ -34,7 +34,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "muvlet uses the camera to photograph your meals and nutrition labels.",
+          "cameraPermission": "muvlet uses the camera to photograph your meals and nutrition labels, and to check your form. Form check video stays on your phone.",
           "photosPermission": "muvlet lets you choose a meal or label photo from your library.",
           "microphonePermission": false
         }
