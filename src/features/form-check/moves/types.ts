@@ -30,7 +30,7 @@ export type FigureJoint =
 export type Pose = {
   joints: Partial<Record<FigureJoint, [number, number]>>;
   load?: 'dumbbell';
-  prop?: 'bench' | 'cable' | 'floor';
+  prop?: 'bench' | 'cable' | 'floor' | 'table';
 };
 export type CueId = string;
 export type Cue = { id: CueId; text: string; detail: string; safety?: boolean; joint?: FigureJoint };

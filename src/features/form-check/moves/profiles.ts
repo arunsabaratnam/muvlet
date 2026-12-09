@@ -85,6 +85,16 @@ function plank(hipY: number, prop?: Pose['prop']): Pose {
   };
 }
 
+/** The plank as a phone up on a table sees it: small, low in the box and foreshortened. */
+function plankFromAbove(): Pose {
+  const base = plank(0.67);
+  const joints: Pose['joints'] = {};
+  for (const [name, [x, y]] of Object.entries(base.joints) as [keyof Pose['joints'], [number, number]][]) {
+    joints[name] = [0.3 + x * 0.4, 0.74 + (y - 0.5) * 0.3];
+  }
+  return { joints, prop: 'table' };
+}
+
 /** Lying on a bench side-on, head to the left, pressing dumbbells up from the chest. */
 function lying(elbow: XY, wrist: XY): Pose {
   return {
@@ -275,7 +285,7 @@ export const MOVES: MoveProfile[] = [
     caution: 'Drop to your knees if your lower back aches.',
     placement: {
       title: 'Floor level, about 2 m away',
-      dont: { label: 'Up on a table', pose: plank(0.66) },
+      dont: { label: 'Up on a table', pose: plankFromAbove() },
       do: { label: 'Low, leaning on a shoe', pose: plank(0.67, 'floor') },
     },
     keyPoses: [plank(0.64, 'floor'), plank(0.67, 'floor'), plank(0.67, 'floor')],
