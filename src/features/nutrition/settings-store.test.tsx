@@ -216,3 +216,68 @@ test('a save that fails partway leaves nothing half-written', async () => {
   expect((await loadAnswers(db))?.goal).toBe('Get stronger');
   expect(await getJson(db, OVERRIDES_KEY)).toBeNull();
 });
+
+/** Form check's Something hurts: go easy on an area from now on. */
+function LimitProbe() {
+  const store = useNutritionSettings();
+  const [outcome, setOutcome] = useState('');
+  return (
+    <>
+      <Text>{`limits ${store.answers?.limits.join(',') || 'none'}`}</Text>
+      {outcome ? <Text>{outcome}</Text> : null}
+      <Pressable onPress={() => store.addLimit('Wrists').then(() => setOutcome('added'), () => setOutcome('add failed'))}>
+        <Text>go easy on wrists</Text>
+      </Pressable>
+    </>
+  );
+}
+
+async function renderLimit(db: Db) {
+  await render(
+    <DbContext value={db}>
+      <NutritionSettingsProvider>
+        <LimitProbe />
+      </NutritionSettingsProvider>
+    </DbContext>,
+  );
+}
+
+test('adding an area to go easy on replaces Nothing and keeps the other answers', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger', limits: ['Nothing'] });
+  await renderLimit(db);
+  await fireEvent.press(await screen.findByText('go easy on wrists'));
+  expect(await screen.findByText('limits Wrists')).toBeOnTheScreen();
+  expect(await loadAnswers(db)).toEqual({ ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger', limits: ['Wrists'] });
+});
+
+test('an area already there is not saved again', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, aboutDone: true, limits: ['Knees', 'Wrists'] });
+  // Any write would fail, so this only resolves if nothing is written.
+  await renderLimit(failing(db, 'writes'));
+  await fireEvent.press(await screen.findByText('go easy on wrists'));
+  expect(await screen.findByText('added')).toBeOnTheScreen();
+  expect(screen.getByText('limits Knees,Wrists')).toBeOnTheScreen();
+});
+
+test('an area added with no saved answers starts from the defaults', async () => {
+  const db = await freshDb();
+  await renderLimit(db);
+  await fireEvent.press(await screen.findByText('go easy on wrists'));
+  expect(await screen.findByText('limits Wrists')).toBeOnTheScreen();
+  expect(await loadAnswers(db)).toEqual({ ...DEFAULT_ANSWERS, limits: ['Wrists'] });
+});
+
+test('an area added after a failed startup read keeps the onboarding answers', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger', age: 40, limits: ['Knees'] });
+  const { db: flaky, recover } = readsFailUntilRecovered(db);
+  await renderLimit(flaky);
+  // The read failed, so nothing saved is known yet.
+  expect(await screen.findByText('limits none')).toBeOnTheScreen();
+  recover();
+  await fireEvent.press(screen.getByText('go easy on wrists'));
+  expect(await screen.findByText('limits Knees,Wrists')).toBeOnTheScreen();
+  expect(await loadAnswers(db)).toMatchObject({ sex: 'Male', aboutDone: true, goal: 'Get stronger', age: 40, limits: ['Knees', 'Wrists'] });
+});

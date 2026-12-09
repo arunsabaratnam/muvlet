@@ -4,7 +4,6 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Button, Sheet } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
-import { DEFAULT_ANSWERS } from '@/features/onboarding/answers';
 
 import type { SessionState } from '../session';
 import { yours } from './parts';
@@ -43,20 +42,16 @@ export function HurtSheet({ visible, state, onEnd }: { visible: boolean; state: 
 }
 
 function HurtBody({ area, onPick, onEnd }: { area?: string; onPick: (area: string) => void; onEnd: (area: string) => void }) {
-  const { answers, saveAnswers } = useNutritionSettings();
+  const { addLimit } = useNutritionSettings();
   const [saving, setSaving] = useState(false);
 
   async function goEasy() {
     if (!area || saving) return;
     setSaving(true);
-    const base = answers ?? DEFAULT_ANSWERS;
-    if (!base.limits.includes(area)) {
-      try {
-        // Any area replaces "Nothing", as it does in onboarding.
-        await saveAnswers({ ...base, limits: [...base.limits.filter(limit => limit !== 'Nothing'), area] });
-      } catch {
-        Alert.alert("Couldn't save that");
-      }
+    try {
+      await addLimit(area);
+    } catch {
+      Alert.alert("Couldn't save that");
     }
     onEnd(area);
   }
