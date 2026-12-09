@@ -25,7 +25,7 @@ import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { deletePhoto, photoSource } from '../photos/photos';
 import { food as foodStyles, plateColors, TEXT_GROWTH } from '../styles';
 import { useLeaveGuard } from '../leave-guard';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import {
   deleteSavedMeal,

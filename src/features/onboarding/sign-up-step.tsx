@@ -1,23 +1,21 @@
-import { router } from 'expo-router';
-import { useRef, useState, type ReactNode, type Ref } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputProps,
-} from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { useAuth } from '@/features/account/auth-provider';
+import { ERROR_TEXT } from '@/features/account/errors';
+import { TextField } from '@/features/account/text-field';
+import type { AuthErrorCode } from '@/lib/auth/types';
+import { useBusy } from '@/lib/use-busy';
 
 import { BackIcon, EyeIcon, EyeOffIcon, TickIcon } from './icons';
 
-/* Sign up with email, from Save your plan (mockup screen 14). There are no accounts yet, so
-   Create account checks the form and moves on; nothing typed here is kept. */
+/* Sign up with email, from Save your plan (mockup screen 14). Create account sends an 8-digit
+   code to the email, and the code screen confirms it (spec D5). The first name is optional
+   (Apple 5.1.1(x)). The consent ticked on Save your plan travels with the email to the code. */
 
 export function isEmail(text: string) {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text.trim());
@@ -41,6 +39,10 @@ const STRENGTH_COLORS = [colors.danger, colors.warning, colors.success];
 
 export function SignUpStep() {
   const insets = useSafeAreaInsets();
+  const auth = useAuth();
+  const { consent } = useLocalSearchParams<{ consent?: string }>();
+  const { busy, run } = useBusy();
+  const [error, setError] = useState<AuthErrorCode | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,7 +53,17 @@ export function SignUpStep() {
   const passwordInput = useRef<TextInput>(null);
 
   const strength = passwordStrength(password);
-  const ready = !!name.trim() && isEmail(email) && password.length >= 8;
+  const ready = isEmail(email) && password.length >= 8;
+
+  function createAccount() {
+    return run(async () => {
+      setError(null);
+      const address = email.trim();
+      const result = await auth.signUp(address, password, name.trim() || null);
+      if (result.ok) router.push({ pathname: '/onboarding/verify', params: { email: address, consent: consent ?? '' } });
+      else setError(result.error);
+    });
+  }
 
   return (
     <ScrollView
@@ -73,18 +85,18 @@ export function SignUpStep() {
       <Text accessibilityRole="header" style={styles.title}>
         Sign up with email
       </Text>
-      <Field
+      <TextField
         label="What should we call you?"
         value={name}
         onChangeText={setName}
-        placeholder="First name"
+        placeholder="First name (optional)"
         autoComplete="given-name"
         textContentType="givenName"
         returnKeyType="next"
         submitBehavior="submit"
         onSubmitEditing={() => emailInput.current?.focus()}
       />
-      <Field
+      <TextField
         ref={emailInput}
         label="Email"
         value={email}
@@ -99,7 +111,7 @@ export function SignUpStep() {
         submitBehavior="submit"
         onSubmitEditing={() => passwordInput.current?.focus()}
       />
-      <Field
+      <TextField
         ref={passwordInput}
         label="Password"
         value={password}
@@ -152,44 +164,26 @@ export function SignUpStep() {
         <Text style={styles.checkLabel}>Send me gentle tips and reminders from the crew</Text>
       </Pressable>
       <View style={styles.bottom}>
-        <Button
-          title="Create account"
-          color={coachColors.rex}
-          disabled={!ready}
-          onPress={() => router.push('/onboarding/reminders')}
-        />
+        {error ? (
+          <Text accessibilityLiveRegion="polite" style={styles.error}>
+            {ERROR_TEXT[error]}
+          </Text>
+        ) : null}
+        {error === 'email_taken' ? (
+          <Text accessibilityRole="link" onPress={() => router.push('/sign-in')} style={[styles.fine, styles.fineLink]}>
+            Sign in
+          </Text>
+        ) : null}
+        <Button title="Create account" color={coachColors.rex} disabled={!ready || busy} onPress={createAccount} />
         <Text style={styles.fine}>
-          By continuing you agree to Muvlet&apos;s <Text style={styles.fineLink}>Terms</Text> and{' '}
-          <Text style={styles.fineLink}>Privacy Policy</Text>.
+          By continuing you agree to Muvlet&apos;s{' '}
+          <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={styles.fineLink}>
+            Privacy Policy
+          </Text>
+          .
         </Text>
       </View>
     </ScrollView>
-  );
-}
-
-function Field({
-  label,
-  accessory,
-  ref,
-  ...input
-}: TextInputProps & { label: string; accessory?: ReactNode; ref?: Ref<TextInput> }) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.input, focused && styles.inputFocused]}>
-        <TextInput
-          ref={ref}
-          accessibilityLabel={label}
-          placeholderTextColor={colors.textFaint}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          style={styles.inputText}
-          {...input}
-        />
-        {accessory}
-      </View>
-    </View>
   );
 }
 
@@ -211,32 +205,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.headingHeavy,
     fontSize: 30,
     letterSpacing: -0.6,
-    color: colors.text,
-  },
-  field: {
-    gap: 6,
-  },
-  label: {
-    fontFamily: fonts.bodyExtraBold,
-    fontSize: 13,
-    color: colors.textMuted,
-  },
-  input: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  inputFocused: {
-    borderColor: coachColors.rex.ink,
-  },
-  inputText: {
-    flex: 1,
-    padding: 14,
-    fontFamily: fonts.bodySemiBold,
-    fontSize: 16,
     color: colors.text,
   },
   eye: {
@@ -287,6 +255,12 @@ const styles = StyleSheet.create({
   bottom: {
     marginTop: 'auto',
     gap: 14,
+  },
+  error: {
+    textAlign: 'center',
+    fontFamily: fonts.bodyBold,
+    fontSize: 13.5,
+    color: colors.danger,
   },
   fine: {
     textAlign: 'center',

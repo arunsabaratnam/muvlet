@@ -25,7 +25,7 @@ import { useOptionalMealDraft } from '../photos/meal-draft';
 import { PhotoSourceSheet } from '../photos/photo-source-sheet';
 import { useShowCalories } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { CloseButton } from './close-button';
 import { FoodRow, rowStyles } from './food-row';

@@ -5,7 +5,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { colors, fonts } from '@/constants/theme';
 
 import { TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { pickPhoto, type PhotoSource } from './photos';
 

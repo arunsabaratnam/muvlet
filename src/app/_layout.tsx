@@ -63,6 +63,9 @@ export default function RootLayout() {
                 <StatusBar style="dark" />
                 <Stack screenOptions={{ headerShown: false }}>
                   <Stack.Screen name="(tabs)" />
+                  {/* Sign in and Forgot password; consent asked once after a sign-in that needs it. */}
+                  <Stack.Screen name="sign-in" />
+                  <Stack.Screen name="consent" options={{ presentation: 'modal' }} />
                   {/* Logging food covers the tabs, and closes back to where it was opened. */}
                   <Stack.Screen name="log" options={{ presentation: 'modal' }} />
                   {/* A badge's moment covers everything, tab bar included. */}

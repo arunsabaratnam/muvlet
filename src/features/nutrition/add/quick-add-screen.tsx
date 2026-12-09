@@ -22,7 +22,7 @@ import { WhenSheet, type When } from '../meal/when-sheet';
 import { useShowCalories } from '../settings-store';
 import { food, TEXT_GROWTH } from '../styles';
 import { useLeaveGuard } from '../leave-guard';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { BackButton } from './back-button';
 import { CloseButton } from './close-button';

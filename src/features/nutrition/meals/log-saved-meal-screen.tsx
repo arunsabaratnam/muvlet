@@ -23,7 +23,7 @@ import { WhenSheet, type When } from '../meal/when-sheet';
 import { photoSource } from '../photos/photos';
 import { useNutritionSettings } from '../settings-store';
 import { food as foodStyles, TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { entryForSavedMeal, getSavedMeal, perServing, type SavedMeal } from './saved-meals';
 import { ServingsSheet } from './servings-sheet';

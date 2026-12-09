@@ -114,8 +114,9 @@ export function weightOptions(units: WeightUnits): WheelOptions {
   return { values, labels: values.map((kg) => formatWeight(kg, units)) };
 }
 
+/** 14 to 90: no under-13s (COPPA), and 14 is Quebec's age of consent for personal data (spec §13). */
 export function ageOptions(): WheelOptions {
-  const values = range(13, 90);
+  const values = range(14, 90);
   return { values, labels: values.map(String) };
 }
 

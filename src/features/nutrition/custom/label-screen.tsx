@@ -23,7 +23,7 @@ import { deletePhoto } from '../photos/photos';
 import { useShowCalories } from '../settings-store';
 import { food as foodStyles, TEXT_GROWTH } from '../styles';
 import { useLeaveGuard } from '../leave-guard';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 import { Checkbox } from '../checkbox';
 
 import { customItem, getCustomFood, saveCustomFood, type CustomFood } from './custom-foods';

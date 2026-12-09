@@ -15,7 +15,7 @@ import type { Slot } from '../log/types';
 import { MealTotals } from '../meal/meal-totals';
 import { useNutritionSettings } from '../settings-store';
 import { food, plateColors, TEXT_GROWTH } from '../styles';
-import { useBusy } from '../use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 import { PlateArt } from './plate-art';
 import type { ReadyRecipe } from './recipe';

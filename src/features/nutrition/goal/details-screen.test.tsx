@@ -79,9 +79,9 @@ test('details saved at 16 keep Just meals and no calorie target', async () => {
   const { db } = await renderFood(<DetailsScreen />, { answers: skipped });
   await fireEvent.press(await screen.findByRole('button', { name: 'Male' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Age, not chosen' }));
-  // The wheel's rows run from 13, so the 3rd row is 16.
+  // The wheel's rows run from 14, so the 2nd row is 16.
   await fireEvent(screen.getByTestId('wheel'), 'momentumScrollEnd', {
-    nativeEvent: { contentOffset: { y: WHEEL_ROW * 3 } },
+    nativeEvent: { contentOffset: { y: WHEEL_ROW * 2 } },
   });
   await fireEvent.press(screen.getByText('Done'));
   expect(screen.getByRole('button', { name: 'Age, 16' })).toBeOnTheScreen();

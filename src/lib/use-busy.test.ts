@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 
-import { useBusy } from './use-busy';
+import { useBusy } from '@/lib/use-busy';
 
 test('a second tap while the first is still saving does nothing', async () => {
   const { result } = await renderHook(() => useBusy());

@@ -1,0 +1,123 @@
+import { Stack } from 'expo-router';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { Text } from 'react-native';
+
+import type { NativeSignIn } from '@/lib/auth/native-sign-in';
+
+import { AuthProvider } from './auth-provider';
+import { ConsentScreen } from './consent-screen';
+import { ERROR_TEXT } from './errors';
+import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from './fake-auth';
+import { ForgotCodeScreen, ForgotScreen, NewPasswordScreen } from './forgot-screens';
+import { SignInScreen } from './sign-in-screen';
+
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+
+async function start(fake = fakeAuth(), native: NativeSignIn = fakeNativeSignIn()) {
+  const app = renderRouter(
+    {
+      _layout: () => (
+        <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </AuthProvider>
+      ),
+      index: () => <Text>Welcome</Text>,
+      '(tabs)/today': () => <Text>Today</Text>,
+      'sign-in/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      'sign-in/index': SignInScreen,
+      'sign-in/forgot': ForgotScreen,
+      'sign-in/code': ForgotCodeScreen,
+      'sign-in/new-password': NewPasswordScreen,
+      consent: ConsentScreen,
+    },
+    { initialUrl: '/sign-in' },
+  );
+  await app;
+  return { fake, pathname: () => app.getPathname() };
+}
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+test('signing in with email goes to Today', async () => {
+  const fake = fakeAuth();
+  fake.addUser('ada@example.com', { password: 'correct-horse-9', consent: 1 });
+  const app = await start(fake);
+  expect(screen.getByText('Welcome back')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse-9');
+  await fireEvent.press(button('Sign in'));
+  await waitFor(() => expect(app.pathname()).toBe('/today'));
+});
+
+test('a wrong password says so', async () => {
+  const fake = fakeAuth();
+  fake.addUser('ada@example.com', { password: 'correct-horse-9', consent: 1 });
+  const app = await start(fake);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'wrong-horse-9');
+  await fireEvent.press(button('Sign in'));
+  expect(await screen.findByText(ERROR_TEXT.invalid_credentials)).toBeOnTheScreen();
+  expect(app.pathname()).toBe('/sign-in');
+});
+
+test('a first sign-in without consent asks for it', async () => {
+  // Apple with no account yet makes one, so consent hasn't been given (Review Focus 1).
+  const app = await start(fakeAuth(), fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
+  await fireEvent.press(button('Continue with Apple'));
+  await waitFor(() => expect(app.pathname()).toBe('/consent'));
+  expect(button('Continue')).toBeDisabled();
+});
+
+test('giving consent goes to Today', async () => {
+  const fake = fakeAuth();
+  const app = await start(fake, fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
+  await fireEvent.press(button('Continue with Apple'));
+  await waitFor(() => expect(app.pathname()).toBe('/consent'));
+  await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
+  await fireEvent.press(button('Continue'));
+  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  expect(fake.users.get('new@example.com')?.consent).toBe(1);
+});
+
+test('declining consent signs out and stays a guest', async () => {
+  const fake = fakeAuth();
+  const app = await start(fake, fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
+  await fireEvent.press(button('Continue with Apple'));
+  await waitFor(() => expect(app.pathname()).toBe('/consent'));
+  await fireEvent.press(button('Not now'));
+  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  expect(await fake.client.getSession()).toBeNull();
+  expect(fake.users.get('new@example.com')?.consent).toBeNull();
+});
+
+test('forgot password: code, new password, then signed in', async () => {
+  const fake = fakeAuth();
+  fake.addUser('ada@example.com', { password: 'old-horse-99', consent: 1 });
+  const app = await start(fake);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.press(screen.getByRole('link', { name: 'Forgot password?' }));
+  expect(app.pathname()).toBe('/sign-in/forgot');
+  expect(screen.getByLabelText('Email').props.value).toBe('ada@example.com'); // carried over
+  await fireEvent.press(button('Send code'));
+  await waitFor(() => expect(app.pathname()).toBe('/sign-in/code'));
+  await fireEvent.changeText(screen.getByLabelText('8-digit code'), fake.codes.get('ada@example.com')!);
+  await waitFor(() => expect(app.pathname()).toBe('/sign-in/new-password'));
+  await fireEvent.changeText(screen.getByLabelText('New password'), 'new-horse-99');
+  await fireEvent.press(button('Save password'));
+  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  expect(fake.users.get('ada@example.com')?.password).toBe('new-horse-99');
+});
+
+test('a new password must be 8 or more characters', async () => {
+  const fake = fakeAuth();
+  fake.addUser('ada@example.com', { password: 'old-horse-99', consent: 1 });
+  await start(fake);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.press(screen.getByRole('link', { name: 'Forgot password?' }));
+  await fireEvent.press(button('Send code'));
+  await waitFor(() => screen.getByLabelText('8-digit code'));
+  await fireEvent.changeText(screen.getByLabelText('8-digit code'), fake.codes.get('ada@example.com')!);
+  await waitFor(() => screen.getByLabelText('New password'));
+  await fireEvent.changeText(screen.getByLabelText('New password'), 'short');
+  expect(button('Save password')).toBeDisabled();
+});
