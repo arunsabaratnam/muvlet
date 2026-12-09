@@ -173,7 +173,7 @@ test('Something hurts removes the Nothing answer and works with no saved answers
     const saved = await loadAnswers(db);
     if (answers) expect(saved?.limits).toEqual(['Wrists']);
     else expect(saved).toEqual({ ...DEFAULT_ANSWERS, limits: ['Wrists'] });
-    screen.unmount();
+    await screen.unmount();
   }
 });
 
@@ -260,6 +260,17 @@ test('reaching the goal shows Set done, saves and opens the summary', async () =
   expect(router.replace).toHaveBeenCalledTimes(1);
 });
 
+test('leaving during Set done still saves the set', async () => {
+  const db = await renderSession({ goal: '1' });
+  await play(LEAD + REP, curls(1));
+  expect(screen.getByText('Set done')).toBeOnTheScreen();
+  // Gone before the summary opens.
+  await screen.unmount();
+  await act(() => jest.advanceTimersByTime(5000));
+  await waitFor(async () => expect(await results(db)).toEqual([expect.objectContaining({ reps: 1 })]));
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
 test('a failed save still opens the summary and alerts', async () => {
   jest.spyOn(Alert, 'alert');
   await renderSession({ goal: '1' }, fake(), { db: db => failing(db, 'writes') });
@@ -295,7 +306,7 @@ test('text is capped', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(await screen.findByText('Set done')).toBeOnTheScreen();
   expect(capped()).toEqual([]);
-  screen.unmount();
+  await screen.unmount();
 
   // Interrupted, then a plank hold with its Good card.
   await renderSession({ move: 'forearm-plank', side: 'left', goal: '30' });
@@ -303,7 +314,7 @@ test('text is capped', async () => {
   await act(() => appState('background'));
   expect(screen.getByText('Pick up where you left off?')).toBeOnTheScreen();
   expect(capped()).toEqual([]);
-  screen.unmount();
+  await screen.unmount();
   await renderSession({ move: 'forearm-plank', side: 'left', goal: '30' });
   await play(90, plankFrames(12));
   expect(screen.getByText('Hips level. Hold it there')).toBeOnTheScreen();

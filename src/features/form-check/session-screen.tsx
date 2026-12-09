@@ -128,20 +128,23 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
     latestStore.current = store;
   });
 
-  // Set done stays a moment, then the summary opens with the set, saved or not. A done state
-  // never changes, so this hands over once.
+  // A finished set is kept the moment it ends, so leaving during Set done can't lose it; the
+  // summary opens after the moment on Set done. A done state never changes, so it saves once.
   const done = phase === 'done' ? state : undefined;
-  const handedOver = useRef(false);
+  const saved = useRef(false);
   useEffect(() => {
-    if (!done || handedOver.current) return;
-    const timer = setTimeout(() => {
-      handedOver.current = true;
+    if (!done) return;
+    if (!saved.current) {
+      saved.current = true;
       const result = { ...resultOf(done), id: `${move.id}-${done.endedAt}` };
       const { setPending, saveResult } = latestStore.current;
       setPending(result);
       saveResult(result).catch(() => Alert.alert("Couldn't save that", 'Your set is still shown.'));
-      router.replace({ pathname: '/form-check/summary/[move]', params: { move: move.id } });
-    }, SUMMARY_AFTER_MS);
+    }
+    const timer = setTimeout(
+      () => router.replace({ pathname: '/form-check/summary/[move]', params: { move: move.id } }),
+      SUMMARY_AFTER_MS,
+    );
     return () => clearTimeout(timer);
   }, [done, move.id]);
 
