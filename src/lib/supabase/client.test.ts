@@ -84,7 +84,7 @@ describe('a rate-limited token refresh', () => {
     jest.useFakeTimers();
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     const network = jest.fn(async (_input: Parameters<typeof fetch>[0], _init?: RequestInit) => ({ ok: false, status: 429, statusText: '', headers: { get: () => null }, json: async () => ({ error_code: 'over_request_rate_limit', msg: 'Too many requests' }) }) as unknown as Response);
-    globalThis.fetch = network;
+    globalThis.fetch = network as unknown as typeof fetch;
     const storage = memoryStorage();
     const expired = Math.floor(Date.now() / 1000) - 60;
     storage.items.set(STORAGE_KEY, JSON.stringify({
