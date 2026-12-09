@@ -166,7 +166,6 @@ test('signed out, the app opens on Welcome', async () => {
 test('signing in on Save your plan goes on to Reminders', async () => {
   const app = await start({ native: fakeNativeSignIn({ apple: tokenFor('new@example.com') }), reachedPlan: true, url: '/onboarding/save' });
   await waitFor(() => expect(screen.getByText('Save your plan')).toBeOnTheScreen());
-  await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
   await fireEvent.press(button('Continue with Apple'));
   await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
 });
@@ -215,7 +214,6 @@ test('giving consent opens the app', async () => {
   fake.signedInAs('ada@example.com');
   const app = await start({ fake, lastUser: memoryLastUser(ada), finished: true });
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
-  await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
   await fireEvent.press(button('Continue'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
 });
@@ -300,7 +298,6 @@ test("signing in from the sign-up form's Sign in link goes on to Reminders", asy
   const fake = fakeAuth();
   fake.addUser('ada@example.com', { password: 'correct-horse-9', consent: 1 });
   const app = await start({ fake, reachedPlan: true, url: '/onboarding/save' });
-  await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
   await fireEvent.press(button('Continue with email'));
   await waitFor(() => expect(app.pathname()).toBe('/onboarding/sign-up'));
   await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');

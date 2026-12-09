@@ -101,7 +101,9 @@ test('a first sign-in without consent asks for it', async () => {
   const app = await start(fakeAuth(), fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
   await fireEvent.press(button('Continue with Apple'));
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
-  expect(button('Continue')).toBeDisabled();
+  // No box to tick: Continue agrees, as the fine print says.
+  expect(screen.getByText("By continuing you agree to the Terms of Use and Muvlet's Privacy Policy.")).toBeOnTheScreen();
+  expect(button('Continue')).toBeEnabled();
 });
 
 test('giving consent goes to Today', async () => {
@@ -109,7 +111,6 @@ test('giving consent goes to Today', async () => {
   const app = await start(fake, fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
   await fireEvent.press(button('Continue with Apple'));
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
-  await fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
   await fireEvent.press(button('Continue'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
   expect(fake.users.get('new@example.com')?.consent).toBe(1);
