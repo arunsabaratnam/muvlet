@@ -125,12 +125,6 @@ export function fakeAuth() {
         return OK;
       });
     },
-    signInWithAppleWeb() {
-      return run('signInWithAppleWeb', () => {
-        startSession(users.get('apple-web@example.com') ?? addUser('apple-web@example.com'));
-        return OK;
-      });
-    },
     setPassword(password) {
       return run('setPassword', () => {
         if (!current) return fail('unknown');
@@ -209,7 +203,7 @@ export function fakeAuth() {
 
 /** Apple and Google sheets that answer as a test says: a token is the email to sign in as. */
 export function fakeNativeSignIn(answers: {
-  apple?: IdToken | 'cancelled' | 'use_web' | Error;
+  apple?: IdToken | 'cancelled' | Error;
   google?: IdToken | 'cancelled' | Error;
 } = {}): NativeSignIn {
   const answer = async <T>(value: T | Error | undefined, fallback: T) => {

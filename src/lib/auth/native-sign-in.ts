@@ -19,8 +19,8 @@ import { env } from '@/lib/env';
 
 export type IdToken = { token: string; rawNonce: string; name: string | null };
 export type NativeSignIn = {
-  /** 'use_web' on Android, where Apple's sign-in runs as a web flow instead (spec D5). */
-  apple(): Promise<IdToken | 'cancelled' | 'use_web'>;
+  /** iPhone only: Android offers Google (sign-in-required design). */
+  apple(): Promise<IdToken | 'cancelled'>;
   google(): Promise<IdToken | 'cancelled'>;
 };
 
@@ -36,7 +36,7 @@ export async function makeNonce(): Promise<{ raw: string; hashed: string }> {
 export function nativeSignInFor(os: string): NativeSignIn {
   return {
     async apple() {
-      if (os !== 'ios') return 'use_web';
+      if (os !== 'ios') throw new Error('Sign in with Apple is offered only on iPhone');
       const { raw, hashed } = await makeNonce();
       try {
         const credential = await AppleAuthentication.signInAsync({

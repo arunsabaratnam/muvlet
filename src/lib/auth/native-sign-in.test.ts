@@ -49,8 +49,8 @@ test('cancelling Apple is cancelled, not an error', async () => {
   await expect(nativeSignInFor('ios').apple()).resolves.toBe('cancelled');
 });
 
-test('Apple on Android uses the web flow', async () => {
-  await expect(nativeSignInFor('android').apple()).resolves.toBe('use_web');
+test('Apple is not offered on Android', async () => {
+  await expect(nativeSignInFor('android').apple()).rejects.toThrow('only on iPhone');
   expect(appleSignIn).not.toHaveBeenCalled();
 });
 

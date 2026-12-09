@@ -1,4 +1,3 @@
-import * as WebBrowser from 'expo-web-browser';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { deviceStorage } from '@/lib/auth/device-storage';
@@ -70,7 +69,7 @@ function deviceLastUser(): LastUserStore {
 }
 
 function appClient(): AuthClient {
-  return createAuthClient(appSupabase(), (url, redirect) => WebBrowser.openAuthSessionAsync(url, redirect));
+  return createAuthClient(appSupabase());
 }
 
 const OK: AuthResult = { ok: true };
@@ -228,17 +227,16 @@ export function AuthProvider({
 
   async function withProvider(
     provider: Provider,
-    ask: () => Promise<IdToken | 'cancelled' | 'use_web'>,
+    ask: () => Promise<IdToken | 'cancelled'>,
     opts?: ConsentOption,
   ): Promise<SignInResult> {
-    let answer: IdToken | 'cancelled' | 'use_web';
+    let answer: IdToken | 'cancelled';
     try {
       answer = await ask();
     } catch (error) {
       return { ok: false, error: authErrorCode(error) };
     }
     if (answer === 'cancelled') return CANCELLED;
-    if (answer === 'use_web') return afterSignIn(await client.signInWithAppleWeb(), opts);
     return afterSignIn(await client.signInWithIdToken(provider, answer.token, answer.rawNonce, answer.name), opts);
   }
 

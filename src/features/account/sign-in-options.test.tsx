@@ -10,7 +10,7 @@ import { SignInOptions } from './sign-in-options';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 
-async function setup(native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth()) {
+async function setup(native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth(), os = 'ios') {
   const calls: string[] = [];
   const app = renderRouter(
     {
@@ -21,6 +21,7 @@ async function setup(native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth(
       ),
       index: () => (
         <SignInOptions
+          os={os}
           consentRequired
           onSignedIn={() => calls.push('signedIn')}
           onEmail={() => calls.push('email')}
@@ -104,4 +105,24 @@ test('the privacy policy is a tap away', async () => {
   const { pathname } = await setup();
   await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
   expect(pathname()).toBe('/privacy');
+});
+
+
+test('an iPhone shows Apple, then Google', async () => {
+  await setup();
+  expect(button('Continue with Apple')).toBeOnTheScreen();
+  expect(button('Continue with Google')).toBeOnTheScreen();
+  const all = screen.getAllByRole('button');
+  expect(all.indexOf(button('Continue with Apple'))).toBeLessThan(all.indexOf(button('Continue with Google')));
+});
+
+test('Android shows Google and no Apple', async () => {
+  await setup(fakeNativeSignIn(), fakeAuth(), 'android');
+  expect(button('Continue with Google')).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull();
+});
+
+test('email is offered on both', async () => {
+  await setup(fakeNativeSignIn(), fakeAuth(), 'android');
+  expect(button('Continue with email')).toBeOnTheScreen();
 });

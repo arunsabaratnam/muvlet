@@ -232,16 +232,6 @@ test('cancelling Apple changes nothing', async () => {
   expect(fake.calls).toEqual([]);
 });
 
-test('Apple on Android signs in through the web flow', async () => {
-  const { auth, fake } = renderAuth({ native: fakeNativeSignIn({ apple: 'use_web' }) });
-  await waitFor(() => expect(shown()).toBe('guest'));
-  await act(async () => {
-    await auth().signInWithApple();
-  });
-  expect(fake.calls).toContain('signInWithAppleWeb');
-  expect(shown()).toBe('signedIn apple-web@example.com consent:needed');
-});
-
 test('a sign-in that throws comes back as an error, not a crash', async () => {
   const { auth } = renderAuth({ native: fakeNativeSignIn({ google: new Error('Google sign-in is not set up') }) });
   await waitFor(() => expect(shown()).toBe('guest'));
