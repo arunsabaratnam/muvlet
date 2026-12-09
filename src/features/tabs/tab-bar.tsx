@@ -167,6 +167,7 @@ function FormCheckTab({ label, focused, onPress, onLongPress }: FormCheckTabProp
  */
 const OWN_BOTTOM: Record<string, string[]> = {
   food: ['goal', 'details', 'recipe/[id]'],
+  'form-check': ['[move]', 'session/[move]', 'summary/[move]', 'guide/[move]'],
 };
 
 /** Whether the page showing in the open tab is one that hides the tab bar. */

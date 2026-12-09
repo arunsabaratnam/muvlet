@@ -108,6 +108,23 @@ describe('screens with a pinned button hide the tab bar', () => {
     expect(hidesTabBar(setup(3).props.state)).toBe(false);
   });
 
+  test('hides on form check setup, session, summary and guide; shows on the library', () => {
+    const onFormCheck = (...screens: string[]) =>
+      ({
+        index: 2,
+        routes: ROUTES.map(({ key, name }) =>
+          name === 'form-check'
+            ? { key, name, state: { index: screens.length - 1, routes: screens.map((s) => ({ key: s, name: s })) } }
+            : { key, name },
+        ),
+      }) as unknown as ComponentProps<typeof TabBar>['state'];
+    expect(hidesTabBar(onFormCheck('index'))).toBe(false);
+    expect(hidesTabBar(onFormCheck('index', '[move]'))).toBe(true);
+    expect(hidesTabBar(onFormCheck('index', '[move]', 'session/[move]'))).toBe(true);
+    expect(hidesTabBar(onFormCheck('index', '[move]', 'session/[move]', 'summary/[move]'))).toBe(true);
+    expect(hidesTabBar(onFormCheck('index', 'guide/[move]'))).toBe(true);
+  });
+
   test('the bar draws nothing while hidden', async () => {
     const { props } = setup(3);
     await render(<TabBar {...props} state={onFood('index', 'goal')} />);
