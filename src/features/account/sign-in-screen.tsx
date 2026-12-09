@@ -31,9 +31,16 @@ export function SignInScreen() {
   function signIn() {
     return run(async () => {
       setError('');
-      const result = await auth.signIn(email.trim(), password);
-      if (result.ok) leaveSignIn(result);
-      else setError(ERROR_TEXT[result.error]);
+      const address = email.trim();
+      const result = await auth.signIn(address, password);
+      if (result.ok) return leaveSignIn(result);
+      if (result.error === 'not_confirmed') {
+        // Sign-up never got past the code, which lasts 15 minutes: a new one finishes it.
+        const sent = await auth.sendCode(address, 'signup');
+        if (sent.ok) return router.push({ pathname: '/sign-in/code', params: { email: address, type: 'signup' } });
+        return setError(ERROR_TEXT[sent.error]);
+      }
+      setError(ERROR_TEXT[result.error]);
     });
   }
 

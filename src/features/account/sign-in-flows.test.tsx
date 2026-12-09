@@ -8,7 +8,7 @@ import { AuthProvider } from './auth-provider';
 import { ConsentScreen } from './consent-screen';
 import { ERROR_TEXT } from './errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from './fake-auth';
-import { ForgotCodeScreen, ForgotScreen, NewPasswordScreen } from './forgot-screens';
+import { SignInCodeScreen, ForgotScreen, NewPasswordScreen } from './forgot-screens';
 import { SignInScreen } from './sign-in-screen';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -26,7 +26,7 @@ async function start(fake = fakeAuth(), native: NativeSignIn = fakeNativeSignIn(
       'sign-in/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
       'sign-in/index': SignInScreen,
       'sign-in/forgot': ForgotScreen,
-      'sign-in/code': ForgotCodeScreen,
+      'sign-in/code': SignInCodeScreen,
       'sign-in/new-password': NewPasswordScreen,
       consent: ConsentScreen,
     },
@@ -47,6 +47,20 @@ test('signing in with email goes to Today', async () => {
   await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse-9');
   await fireEvent.press(button('Sign in'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
+});
+
+test('signing in before finishing sign-up sends a new code, and the code signs in', async () => {
+  const fake = fakeAuth();
+  fake.addUser('ada@example.com', { password: 'correct-horse-9', confirmed: false });
+  const app = await start(fake);
+  await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.com');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'correct-horse-9');
+  await fireEvent.press(button('Sign in'));
+  await waitFor(() => expect(app.pathname()).toBe('/sign-in/code'));
+  expect(fake.calls).toContain('sendCode');
+  await fireEvent.changeText(screen.getByLabelText('8-digit code'), fake.codes.get('ada@example.com')!);
+  // The sign-up never got as far as recording consent, so it's asked for now.
+  await waitFor(() => expect(app.pathname()).toBe('/consent'));
 });
 
 test('a wrong password says so', async () => {
@@ -86,7 +100,7 @@ test('declining consent signs out and stays a guest', async () => {
   await waitFor(() => expect(app.pathname()).toBe('/consent'));
   await fireEvent.press(button('Not now'));
   await waitFor(() => expect(app.pathname()).toBe('/today'));
-  expect(await fake.client.getSession()).toBeNull();
+  expect(await fake.client.getSession()).toEqual({ status: 'none' });
   expect(fake.users.get('new@example.com')?.consent).toBeNull();
 });
 

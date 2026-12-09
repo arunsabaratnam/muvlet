@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Only this page's own files run here, and it talks only to Supabase. The host should send
+         the same policy as a header, with frame-ancestors 'none' (a meta tag can't set that). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src http://127.0.0.1:54321 https://*.supabase.co; base-uri 'none'; form-action 'none'"
+    />
+    <title>Delete your muvlet account</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Delete your muvlet account</h1>
+      <p>
+        Sign in to show it's you. Deleting removes your account and everything backed up to it. It can't be
+        undone. What's on your phone stays until you delete the app.
+      </p>
+
+      <section id="sign-in">
+        <button class="apple" data-provider="apple">Continue with Apple</button>
+        <button class="secondary" data-provider="google">Continue with Google</button>
+        <div class="or">or with your email</div>
+        <form id="email-form">
+          <section>
+            <label>Email <input id="email" type="email" autocomplete="email" required /></label>
+            <label>Password <input id="password" type="password" autocomplete="current-password" required /></label>
+            <button type="submit">Sign in</button>
+          </section>
+        </form>
+      </section>
+
+      <section id="signed-in" hidden>
+        <div class="card">Signed in as <strong id="who"></strong></div>
+        <button id="ask" class="danger">Delete my account</button>
+        <section id="confirm" hidden>
+          <p><strong>Are you sure?</strong> This can't be undone.</p>
+          <button id="delete" class="danger">Yes, delete my account</button>
+          <button id="cancel" class="secondary">Keep my account</button>
+        </section>
+      </section>
+
+      <section id="done" hidden>
+        <div class="card">Your account and everything backed up to it are deleted.</div>
+      </section>
+
+      <p id="message" role="status" aria-live="polite"></p>
+    </main>
+    <script src="./config.js"></script>
+    <!-- supabase-js served from here, not a CDN: a page that takes passwords runs no one else's code. -->
+    <script src="./vendor/supabase-js-2.120.0.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

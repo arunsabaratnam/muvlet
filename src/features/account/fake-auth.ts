@@ -3,7 +3,7 @@
  * them (codes, confirmations, sessions, consent). Never imported by the app, like test-db.ts.
  */
 import type { IdToken, NativeSignIn } from '@/lib/auth/native-sign-in';
-import type { AuthClient, AuthErrorCode, AuthEvent, AuthResult, Session } from '@/lib/auth/types';
+import type { AuthClient, AuthErrorCode, AuthEvent, AuthResult, Session, SessionRead } from '@/lib/auth/types';
 
 import type { LastUserStore } from './auth-provider';
 
@@ -29,6 +29,8 @@ export function fakeAuth() {
   let current: FakeUser | null = null;
   let codeCount = 0;
   let consentReadFails = false;
+  let offline: 'answers' | 'hangs' | null = null;
+  const waiting: ((read: SessionRead) => void)[] = [];
 
   const session = (): Session | null =>
     current ? { user: { id: current.id, email: current.email, name: current.name } } : null;
@@ -66,8 +68,15 @@ export function fakeAuth() {
   };
 
   const client: AuthClient = {
-    async getSession() {
-      return session();
+    async getSession(): Promise<SessionRead> {
+      // Offline, a stored session can't be refreshed: Supabase says so after its retries, or the
+      // retries are still going ("hangs").
+      if (offline && current) {
+        if (offline === 'answers') return { status: 'offline' };
+        return new Promise((resolve) => waiting.push(resolve));
+      }
+      const now = session();
+      return now ? { status: 'session', session: now } : { status: 'none' };
     },
     onChange(listener) {
       listeners.add(listener);
@@ -101,7 +110,9 @@ export function fakeAuth() {
     signIn(email, password) {
       return run('signIn', () => {
         const user = users.get(email);
-        if (!user || !user.confirmed || user.password !== password) return fail('invalid_credentials');
+        if (!user || user.password !== password) return fail('invalid_credentials');
+        // Supabase says so only once the password is right.
+        if (!user.confirmed) return fail('not_confirmed');
         startSession(user);
         return OK;
       });
@@ -175,6 +186,19 @@ export function fakeAuth() {
     /** The next call to `method` fails with `error`. */
     failNext(method: string, error: AuthErrorCode) {
       failures.set(method, error);
+    },
+    /** The phone is offline: the stored session can't be refreshed until `backOnline()`. */
+    goOffline(how: 'answers' | 'hangs' = 'answers') {
+      offline = how;
+      consentReadFails = true;
+    },
+    /** The network is back: the session refreshes, as Supabase's auto-refresh would. */
+    backOnline() {
+      offline = null;
+      consentReadFails = false;
+      const now = session();
+      waiting.splice(0).forEach((resolve) => resolve(now ? { status: 'session', session: now } : { status: 'none' }));
+      emit('refreshed');
     },
     /** Reading the consent version fails as if offline. */
     consentReadFails(fails = true) {

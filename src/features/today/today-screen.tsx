@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -161,6 +162,7 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
           coach={say?.coach ?? (day.card && CARD_COACH[day.card]) ?? next?.coach ?? 'luna'}
           say={say}
           offset={offset}
+          onAvatarPress={() => router.push('/today/account')}
           onAvatarLongPress={onTryDay}
         />
         <View style={styles.page}>

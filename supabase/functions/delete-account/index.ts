@@ -2,8 +2,16 @@
 // comes from their verified token, never from the request body.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+// The web deletion page calls this from a browser (Google Play's deletion link). The person is
+// proven by the bearer token, never a cookie, so any origin may ask.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 // The secret key: the new-style key where the platform provides it, the service role key locally.
 const secretKey: string =
@@ -14,9 +22,12 @@ const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', secretKey, {
 });
 
 Deno.serve(async (req) => {
+  // A browser asks first whether it may send the request.
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!token) return reply(401, { error: 'not_signed_in' });
   const { data, error } = await admin.auth.getClaims(token);
   const personId = data?.claims?.sub;
   if (error || !personId) return reply(401, { error: 'not_signed_in' });
@@ -25,6 +36,9 @@ Deno.serve(async (req) => {
   // still owns any.
   const { error: deleteError } = await admin.auth.admin.deleteUser(personId);
   // Already gone counts as done: a second tap, or a retry after a lost reply.
-  if (deleteError && deleteError.status !== 404) return reply(500, { error: 'delete_failed' });
+  if (deleteError && deleteError.status !== 404) {
+    console.error('delete-account: deleteUser failed', deleteError.status, deleteError.message);
+    return reply(500, { error: 'delete_failed' });
+  }
   return reply(200, { deleted: true });
 });

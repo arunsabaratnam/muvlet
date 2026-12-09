@@ -19,11 +19,12 @@ test('sign up, then the emailed code signs the person in', async () => {
   const { auth } = app();
   const email = uniqueEmail('app-signup');
   assert.deepEqual(await auth.signUp(email, 'correct-horse-9', 'Ada'), { ok: true });
-  assert.equal(await auth.getSession(), null); // no session before the code
+  assert.deepEqual(await auth.getSession(), { status: 'none' }); // no session before the code
   assert.deepEqual(await auth.verifyCode(email, await latestCode(email), 'signup'), { ok: true });
-  const session = await auth.getSession();
-  assert.equal(session?.user.email, email);
-  assert.equal(session?.user.name, 'Ada');
+  const read = await auth.getSession();
+  assert.equal(read.status, 'session');
+  assert.equal(read.status === 'session' && read.session.user.email, email);
+  assert.equal(read.status === 'session' && read.session.user.name, 'Ada');
 });
 
 test('the same email again is email_taken', async () => {
@@ -61,7 +62,7 @@ test('forgot password: the code signs in, and a new password works', async () =>
   assert.deepEqual(await auth.verifyCode(email, await latestCode(email), 'recovery'), { ok: true });
   assert.deepEqual(await auth.setPassword('brand-new-horse-9'), { ok: true });
   await auth.signOut();
-  assert.equal(await auth.getSession(), null);
+  assert.deepEqual(await auth.getSession(), { status: 'none' });
   assert.deepEqual(await auth.signIn(email, 'brand-new-horse-9'), { ok: true });
 });
 
@@ -81,7 +82,7 @@ test('deleting the account removes the person', async () => {
   const { auth } = app();
   await auth.signIn(email, 'correct-horse-9');
   assert.deepEqual(await auth.deleteAccount(), { ok: true });
-  assert.equal(await auth.getSession(), null);
+  assert.deepEqual(await auth.getSession(), { status: 'none' });
   assert.equal((await api(`/auth/v1/admin/users/${id}`, { key: 'secret' })).status, 404);
 });
 

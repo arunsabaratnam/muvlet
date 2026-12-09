@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { api, createUser, uniqueEmail } from './local.ts';
+import { api, createUser, stack, uniqueEmail } from './local.ts';
 
 /** A logged meal with one food, as the phone pushes it. */
 const meal = {
@@ -94,4 +94,33 @@ test('without a token it is refused', async () => {
 test('only POST', async () => {
   const { token } = await createUser(uniqueEmail('get'), 'correct-horse-9');
   assert.equal((await deleteAccount(token, 'GET')).status, 405);
+});
+
+// The web deletion page calls this from a browser (Google Play's account deletion link).
+test('a browser preflight is allowed', async () => {
+  const response = await fetch(`${stack().url}/functions/v1/delete-account`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://muvlet.example',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'authorization, apikey, content-type, x-client-info',
+    },
+  });
+  // The function answers 204; a gateway in front may answer the preflight itself with 200.
+  assert.ok([200, 204].includes(response.status), `preflight got ${response.status}`);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  const allowed = response.headers.get('access-control-allow-headers') ?? '';
+  for (const header of ['authorization', 'apikey', 'content-type', 'x-client-info']) assert.match(allowed, new RegExp(header));
+  assert.match(response.headers.get('access-control-allow-methods') ?? '', /POST/);
+});
+
+test('replies carry CORS headers', async () => {
+  const { url, publishableKey } = stack();
+  const { token } = await createUser(uniqueEmail('cors'), 'correct-horse-9');
+  const response = await fetch(`${url}/functions/v1/delete-account`, {
+    method: 'POST',
+    headers: { apikey: publishableKey, Authorization: `Bearer ${token}`, Origin: 'https://muvlet.example' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('access-control-allow-origin'), '*');
 });

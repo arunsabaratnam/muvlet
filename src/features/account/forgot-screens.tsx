@@ -57,9 +57,12 @@ export function ForgotScreen() {
   );
 }
 
-export function ForgotCodeScreen() {
-  const { email = '' } = useLocalSearchParams<{ email?: string }>();
-  // The code signs the person in, so the new password can be saved straight after.
+/** The code from Forgot password, or from a sign-up that was never finished (Sign in sends both). */
+export function SignInCodeScreen() {
+  const { email = '', type } = useLocalSearchParams<{ email?: string; type?: string }>();
+  // A sign-up code signs the person in, as after any sign-in.
+  if (type === 'signup') return <CodeScreen email={email} type="signup" onVerified={leaveSignIn} />;
+  // A recovery code signs the person in too, so the new password can be saved straight after.
   return <CodeScreen email={email} type="recovery" onVerified={() => router.replace('/sign-in/new-password')} />;
 }
 

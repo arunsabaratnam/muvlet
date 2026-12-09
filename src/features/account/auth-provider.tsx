@@ -4,7 +4,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { deviceStorage } from '@/lib/auth/device-storage';
 import { nativeSignIn, type IdToken, type NativeSignIn } from '@/lib/auth/native-sign-in';
 import { authErrorCode, createAuthClient } from '@/lib/auth/supabase-auth';
-import type { AuthClient, AuthErrorCode, AuthResult, AuthUser, CodeType, Provider, Session } from '@/lib/auth/types';
+import type { AuthClient, AuthErrorCode, AuthResult, AuthUser, CodeType, Provider, Session, SessionRead } from '@/lib/auth/types';
 import { appSupabase } from '@/lib/supabase/client';
 
 /** The consent wording's version (spec §13). Raise it when the policy changes materially. */
@@ -79,6 +79,21 @@ async function signedInState(client: AuthClient, session: Session) {
   }
 }
 
+/**
+ * How long launch waits on Supabase before trusting who's remembered on this phone. Offline, its
+ * refresh retries run for about 25 seconds; nobody should wait on a loading screen for that.
+ */
+const LAUNCH_WAIT_MS = 1500;
+
+type Remembered = { id: string; email: string | null };
+
+/** Signed in as the person remembered here, before Supabase can confirm it; consent not yet known. */
+const rememberedState = (user: Remembered): AuthState => ({
+  status: 'signedIn',
+  user: { id: user.id, email: user.email, name: null },
+  needsConsent: false,
+});
+
 const Context = createContext<Auth | null>(null);
 
 /**
@@ -106,23 +121,54 @@ export function AuthProvider({
   // Set while signOut() or deleteAccount() runs, so their own "signed out" isn't read as expired.
   const signingOut = useRef(false);
   const consentKnown = useRef(true);
+  // The state now, for the change listener, which outlives any one render.
+  const current = useRef(state);
+  useEffect(() => {
+    current.current = state;
+  }, [state]);
 
   useEffect(() => {
     let live = true;
 
     (async () => {
-      const session = await client.getSession().catch(() => null);
-      let next: AuthState;
-      if (session) {
-        const read = await signedInState(client, session);
-        consentKnown.current = read.consentKnown;
-        next = read.state;
-      } else {
-        const remembered = await lastUser.get().catch(() => null);
-        next = remembered ? { status: 'expired', email: remembered.email } : { status: 'guest' };
-      }
+      // A session that can't be read (the Keychain locked, say) isn't proof of being signed out.
+      const reading = client.getSession().catch((): SessionRead => ({ status: 'offline' }));
+      const remembered = await lastUser.get().catch(() => null);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const quick = await Promise.race([
+        reading,
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), LAUNCH_WAIT_MS);
+        }),
+      ]);
+      clearTimeout(timer);
+
+      // Offline, or Supabase still retrying: the remembered person stays signed in, consent
+      // unknown, until the session refreshes. With no one remembered, it reads as expired till then.
+      const offline = (): AuthState => {
+        consentKnown.current = false;
+        return remembered ? rememberedState(remembered) : { status: 'expired', email: null };
+      };
       // An action may have finished first (a sign-in tapped during launch); it wins.
-      if (live) setState((was) => (was.status === 'loading' ? next : was));
+      let provisional: AuthState | null = null;
+      if (!quick || quick.status === 'offline') {
+        const shown = offline();
+        provisional = shown;
+        if (live) setState((was) => (was.status === 'loading' ? shown : was));
+      }
+
+      const read = quick ?? (await reading);
+      let next: AuthState;
+      if (read.status === 'session') {
+        const signedIn = await signedInState(client, read.session);
+        consentKnown.current = signedIn.consentKnown;
+        next = signedIn.state;
+      } else if (read.status === 'none') {
+        next = remembered ? { status: 'expired', email: remembered.email } : { status: 'guest' };
+      } else {
+        next = provisional ?? offline();
+      }
+      if (live) setState((was) => (was.status === 'loading' || was === provisional ? next : was));
     })();
 
     const stop = client.onChange((session, event) => {
@@ -134,10 +180,15 @@ export function AuthProvider({
           if (signingOut.current) return;
           const remembered = await lastUser.get().catch(() => null);
           if (live) setState({ status: 'expired', email: remembered?.email ?? null });
-        } else if (session && (event === 'user_updated' || (event === 'refreshed' && !consentKnown.current))) {
+        } else if (session && (event === 'user_updated' || event === 'refreshed')) {
+          // A refresh confirms a session that couldn't be checked at launch (offline), and reads
+          // consent if that's still unknown; otherwise there's nothing new to read.
+          const confirmed = current.current.status === 'signedIn' && consentKnown.current;
+          if (event === 'refreshed' && confirmed) return;
           const read = await signedInState(client, session);
           consentKnown.current = read.consentKnown;
-          if (live) setState((was) => (was.status === 'signedIn' ? read.state : was));
+          const back = (was: AuthState) => was.status === 'signedIn' || was.status === 'expired' || was.status === 'loading';
+          if (live) setState((was) => (back(was) ? read.state : was));
         }
       }, 0);
     });
@@ -151,8 +202,9 @@ export function AuthProvider({
   /** After a sign-in that worked: record consent first if it was given, then show signed in. */
   async function afterSignIn(result: AuthResult, opts?: ConsentOption): Promise<SignInResult> {
     if (!result.ok) return result;
-    const session = await client.getSession();
-    if (!session) return { ok: false, error: 'unknown' };
+    const stored = await client.getSession();
+    if (stored.status !== 'session') return { ok: false, error: stored.status === 'offline' ? 'network' : 'unknown' };
+    const { session } = stored;
     // If recording consent fails, the person is asked again (needsConsent), never skipped.
     if (opts?.consent) await client.recordConsent(CONSENT_VERSION);
     await lastUser.set({ id: session.user.id, email: session.user.email }).catch(() => {});

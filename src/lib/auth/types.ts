@@ -5,6 +5,11 @@
 
 export type AuthUser = { id: string; email: string | null; name: string | null };
 export type Session = { user: AuthUser };
+/**
+ * The session stored on this phone: there, not there, or there but not refreshable right now
+ * because Supabase couldn't be reached (offline, or a server error). Offline never means signed out.
+ */
+export type SessionRead = { status: 'session'; session: Session } | { status: 'none' } | { status: 'offline' };
 
 /** Every way an account action can fail, as something the app can say in a sentence. */
 export type AuthErrorCode =
@@ -25,7 +30,7 @@ export type Provider = 'apple' | 'google';
 
 /** Everything the app asks of Supabase Auth. The real one is supabase-auth.ts; tests use fake-auth.ts. */
 export interface AuthClient {
-  getSession(): Promise<Session | null>;
+  getSession(): Promise<SessionRead>;
   onChange(listener: (session: Session | null, event: AuthEvent) => void): () => void;
   signUp(email: string, password: string, name: string | null): Promise<AuthResult>;
   sendCode(email: string, type: CodeType): Promise<AuthResult>;

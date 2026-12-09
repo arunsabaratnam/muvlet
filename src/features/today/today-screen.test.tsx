@@ -427,3 +427,9 @@ test('coming back to Today after a failed read tries again', async () => {
   await fireEvent.press(screen.getByText('switch tab'));
   expect(await screen.findByText('100 g')).toBeOnTheScreen();
 });
+
+test('tapping the avatar opens Account', async () => {
+  await renderToday();
+  await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+  expect(router.push).toHaveBeenCalledWith('/today/account');
+});
