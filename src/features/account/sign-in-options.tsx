@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts } from '@/constants/theme';
-import { TextButton } from '@/features/onboarding/controls';
 import { AppleIcon, GoogleIcon, MailIcon, TickIcon } from '@/features/onboarding/icons';
+import type { Provider } from '@/lib/auth/types';
 import { useBusy } from '@/lib/use-busy';
 
-import { useAuth, type SignInResult } from './auth-provider';
+import { useAuth, type Consent, type SignInResult } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 
 /** Apple's own button colours (its guidelines ask for black or white). */
@@ -19,20 +19,30 @@ export const CONSENT_TEXT =
   'Back up my health and fitness details (age, weight, food log) to my muvlet account';
 
 /**
- * Apple, Google and email sign-in. With `consentRequired`, they wait for the unticked consent
- * box, and Apple and Google record the consent as they sign in. "Later" always works. Without
- * `onEmail` there's no email button (Sign in has its own email and password fields).
+ * The sign-in buttons a phone offers (sign-in-required design): Apple, then Google, on iPhone, as
+ * Apple's rule 4.8 asks once Google is there; Google on Android, where Apple would need a web flow.
+ */
+export function providersFor(os: string): Provider[] {
+  return os === 'ios' ? ['apple', 'google'] : ['google'];
+}
+
+/**
+ * This phone's sign-in buttons, and email. With `consentRequired`, they wait for the unticked consent
+ * box, and Apple and Google record the consent as they sign in. There's no "Later": an account is
+ * required (sign-in-required design). Without `onEmail` there's no email button (Sign in has its
+ * own email and password fields).
  */
 export function SignInOptions({
   consentRequired,
   onSignedIn,
   onEmail,
-  onLater,
+  os = Platform.OS,
 }: {
   consentRequired: boolean;
-  onSignedIn(result: { needsConsent: boolean }): void;
+  onSignedIn?(result: { consent: Consent }): void;
   onEmail?: () => void;
-  onLater?: () => void;
+  /** Which phone, for which buttons; tests pass one. */
+  os?: string;
 }) {
   const auth = useAuth();
   const [consent, setConsent] = useState(false);
@@ -45,7 +55,7 @@ export function SignInOptions({
     return run(async () => {
       setError('');
       const result = await start({ consent: consentRequired && consent });
-      if (result.ok) onSignedIn({ needsConsent: result.needsConsent });
+      if (result.ok) onSignedIn?.({ consent: result.consent });
       // Closing Apple's or Google's sheet isn't an error, so it says nothing.
       else setError(ERROR_TEXT[result.error]);
     });
@@ -54,20 +64,27 @@ export function SignInOptions({
   return (
     <View style={styles.options}>
       {consentRequired ? <ConsentCheckbox checked={consent} onChange={setConsent} /> : null}
-      <Button
-        title="Continue with Apple"
-        color={APPLE}
-        icon={<AppleIcon color={colors.onPrimary} />}
-        disabled={!ready || busy}
-        onPress={() => signIn(auth.signInWithApple)}
-      />
-      <Button
-        title="Continue with Google"
-        variant="secondary"
-        icon={<GoogleIcon />}
-        disabled={!ready || busy}
-        onPress={() => signIn(auth.signInWithGoogle)}
-      />
+      {providersFor(os).map((provider) =>
+        provider === 'apple' ? (
+          <Button
+            key="apple"
+            title="Continue with Apple"
+            color={APPLE}
+            icon={<AppleIcon color={colors.onPrimary} />}
+            disabled={!ready || busy}
+            onPress={() => signIn(auth.signInWithApple)}
+          />
+        ) : (
+          <Button
+            key="google"
+            title="Continue with Google"
+            variant="secondary"
+            icon={<GoogleIcon />}
+            disabled={!ready || busy}
+            onPress={() => signIn(auth.signInWithGoogle)}
+          />
+        ),
+      )}
       {onEmail ? (
         <Button
           title="Continue with email"
@@ -83,7 +100,6 @@ export function SignInOptions({
           {error}
         </Text>
       ) : null}
-      {onLater ? <TextButton title="Later" onPress={onLater} /> : null}
     </View>
   );
 }

@@ -7,6 +7,7 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import * as Reanimated from 'react-native-reanimated';
 
 import { AuthProvider } from '@/features/account/auth-provider';
+import { RootStack } from '@/features/account/root-stack';
 import { ERROR_TEXT } from '@/features/account/errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from '@/features/account/fake-auth';
 import { CodeStep } from './code-step';
@@ -14,8 +15,10 @@ import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutr
 import type { NativeSignIn } from '@/lib/auth/native-sign-in';
 import { DbContext } from '@/lib/db/context';
 import { migrate } from '@/lib/db/migrate';
+import { getJson, setJson } from '@/lib/db/kv';
 import { createTestDb } from '@/lib/db/test-db';
 
+import { FINISHED_KEY, OnboardingFinishedProvider, REACHED_PLAN_KEY, useOnboardingFinished } from './finished';
 import OnboardingLayout from './onboarding-layout';
 import { BuildStep, PlanStep, SaveStep } from './plan-steps';
 import {
@@ -34,6 +37,7 @@ import { SignUpStep } from './sign-up-step';
 import { WHEEL_ROW } from './wheel-sheet';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(), hideAsync: jest.fn(async () => {}) }));
 // Rive is native code that doesn't run in Jest.
 jest.mock('@/features/welcome/coach', () => ({ Coach: () => null }));
 
@@ -49,16 +53,35 @@ jest.mock('expo-notifications', () => ({
 // With reduced motion Rex's hello shows at once, so nothing types in the background.
 Object.assign(Reanimated, { useReducedMotion: () => true });
 
+/** Today as the app opens it after onboarding: on a new member's first day. */
+function TodayStub() {
+  return <Text>{useOnboardingFinished().justFinished ? 'Today, first day' : 'Today'}</Text>;
+}
+
 async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), fake = fakeAuth()) {
+  const db = await createTestDb();
+  await migrate(db);
+  // A step after the plan means the plan was accepted on the way there.
+  if (['save', 'sign-up', 'verify', 'reminders'].includes(step)) await setJson(db, REACHED_PLAN_KEY, true);
   const app = renderRouter(
     {
       _layout: () => (
         <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <DbContext value={db}>
+            <OnboardingFinishedProvider>
+              <RootStack />
+            </OnboardingFinishedProvider>
+          </DbContext>
         </AuthProvider>
       ),
       index: () => <Text>Welcome</Text>,
-      '(tabs)/today': () => <Text>Today</Text>,
+      '(tabs)/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      '(tabs)/today/index': TodayStub,
+      consent: () => <Text>Consent</Text>,
+      'log/index': () => <Text>Log</Text>,
+      'badge/[id]': () => <Text>Badge</Text>,
+      privacy: () => <Text>Privacy</Text>,
+      'sign-in/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
       'onboarding/_layout': OnboardingLayout,
       'onboarding/intro': IntroStep,
       'onboarding/goal': GoalStep,
@@ -80,7 +103,14 @@ async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), 
     { initialUrl: `/onboarding/${step}` },
   );
   await app;
-  return { fake, pathname: () => app.getPathname(), params: () => app.getSearchParams() };
+  return { fake, db, pathname: () => app.getPathname(), params: () => app.getSearchParams() };
+}
+
+/** Someone who made their account on Save your plan. */
+function signedIn() {
+  const fake = fakeAuth();
+  fake.signedInAs('new@example.com', { consent: 1 });
+  return fake;
 }
 
 const tickConsent = () =>
@@ -409,7 +439,7 @@ test('the age sheet has no units switch', async () => {
 });
 
 test('the whole flow ends on Today, with no way back into it', async () => {
-  const app = await start();
+  const app = await start('intro', fakeNativeSignIn({ apple: tokenFor('new@example.com') }));
   await answerEverything();
   expect(app.pathname()).toBe('/onboarding/limits');
 
@@ -421,14 +451,18 @@ test('the whole flow ends on Today, with no way back into it', async () => {
 
   await fireEvent.press(screen.getByText('Looks good'));
   expect(app.pathname()).toBe('/onboarding/save');
-  await fireEvent.press(screen.getByText('Later'));
-  expect(app.pathname()).toBe('/onboarding/reminders');
+  // An account is required here: Apple, with the consent box ticked.
+  await tickConsent();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
+  await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
   await fireEvent.press(screen.getByText('Not now'));
-  expect(app.pathname()).toBe('/today');
-  // Today opens on a new member's first day.
-  expect(app.params()).toEqual({ first: '1' });
+  await waitFor(() => expect(app.pathname()).toBe('/today'));
+  // Today opens on a new member's first day, and the phone remembers onboarding is done.
+  expect(screen.getByText('Today, first day')).toBeOnTheScreen();
+  expect(await getJson(app.db, FINISHED_KEY)).toBe(true);
   expect(router.canGoBack()).toBe(false);
-});
+  // Walks every step of the quiz: slow when the whole suite runs at once.
+}, 15_000);
 
 test('the plan goes back to the last question, or to the first to change answers', async () => {
   const app = await start();
@@ -448,7 +482,8 @@ test('the plan goes back to the last question, or to the first to change answers
   // The answers are kept.
   await pressContinue();
   expect(app.pathname()).toBe('/onboarding/experience');
-});
+  // Walks every step of the quiz: slow when the whole suite runs at once.
+}, 15_000);
 
 test('skipping About you leaves food targets for later', async () => {
   await start('about');
@@ -468,11 +503,18 @@ test('Apple on Save your plan signs in with consent and moves on', async () => {
   expect(app.fake.users.get('ada@example.com')?.consent).toBe(1);
 });
 
-test('Later on Save your plan moves on as a guest', async () => {
-  const app = await start('save');
-  await fireEvent.press(screen.getByText('Later'));
-  expect(app.pathname()).toBe('/onboarding/reminders');
-  expect(app.fake.calls).toEqual([]);
+test('Save your plan and the sign-up form both ask for agreement to the terms', async () => {
+  const agreement = "By continuing you agree to the Terms of Use and Muvlet's Privacy Policy.";
+  await start('save');
+  expect(await screen.findByText(agreement)).toBeOnTheScreen();
+  await start('sign-up');
+  expect(await screen.findByText(agreement)).toBeOnTheScreen();
+});
+
+test('Save your plan has no Later: an account is required', async () => {
+  await start('save');
+  expect(await screen.findByText('Save your plan')).toBeOnTheScreen();
+  expect(screen.queryByText('Later')).toBeNull();
 });
 
 test('email sign-up checks the form, then the emailed code signs up and goes to Reminders', async () => {
@@ -545,7 +587,8 @@ test('an email that has an account says so and offers Sign in', async () => {
 });
 
 test('turning on reminders asks the phone first', async () => {
-  const app = await start('reminders');
+  // Reminders comes after an account is made on Save your plan.
+  const app = await start('reminders', fakeNativeSignIn(), signedIn());
   expect(screen.getByText('Push day at 6 PM. Ready when you are.')).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByText('Turn on reminders'));
@@ -554,7 +597,8 @@ test('turning on reminders asks the phone first', async () => {
 });
 
 test('with reminders off there is nothing to ask', async () => {
-  const app = await start('reminders');
+  // Reminders comes after an account is made on Save your plan.
+  const app = await start('reminders', fakeNativeSignIn(), signedIn());
   mockRequestPermissions.mockClear();
   await fireEvent.press(screen.getByText('Off'));
   expect(screen.queryByText(/Ready when you are/)).toBeNull();
@@ -587,12 +631,16 @@ test('answering About you saves the details as real, so Food can set targets', a
   await renderRouter(
     {
       _layout: () => (
-        <DbContext value={db}>
-          <NutritionSettingsProvider>
-            <DetailsProbe />
-            <Stack screenOptions={{ headerShown: false }} />
-          </NutritionSettingsProvider>
-        </DbContext>
+        <AuthProvider client={fakeAuth().client} native={fakeNativeSignIn()} lastUser={memoryLastUser()}>
+          <DbContext value={db}>
+            <OnboardingFinishedProvider>
+              <NutritionSettingsProvider>
+                <DetailsProbe />
+                <Stack screenOptions={{ headerShown: false }} />
+              </NutritionSettingsProvider>
+            </OnboardingFinishedProvider>
+          </DbContext>
+        </AuthProvider>
       ),
       'onboarding/_layout': OnboardingLayout,
       'onboarding/about': AboutStep,

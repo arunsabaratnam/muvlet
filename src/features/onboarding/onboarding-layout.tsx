@@ -15,10 +15,12 @@ import Animated, {
 
 import { remountOnTextSize } from '@/components/remount-on-text-size';
 import { coachColors, colors, fonts } from '@/constants/theme';
+import { useAuth } from '@/features/account/auth-provider';
 import { useOptionalNutritionSettings } from '@/features/nutrition/settings-store';
 import { Coach, type CoachHandle, type CoachName } from '@/features/welcome/coach';
 
 import { AnswersProvider, useAnswers } from './answers';
+import { useOnboardingFinished } from './finished';
 import { BackIcon } from './icons';
 import { GOAL_COACH, goOn, isStep, progress, QUESTIONS, STEPS, type StepId } from './steps';
 
@@ -30,6 +32,8 @@ import { GOAL_COACH, goOn, isStep, progress, QUESTIONS, STEPS, type StepId } fro
  */
 
 const CREW: CoachName[] = ['rex', 'axel', 'sage', 'luna'];
+/** The quiz, up to accepting the plan (steps.ts). */
+const QUIZ_SCREENS = ['intro', ...QUESTIONS, 'build', 'plan'];
 const HELLO_AFTER_HANDOFF_MS = 900;
 const INTRO_WAVE_MS = 800;
 const INTRO_LINE = "Hi, I'm Rex! Answer a few quick questions and I'll build your first week.";
@@ -50,6 +54,8 @@ export function usePlayCoach() {
 export default function OnboardingLayout() {
   // Saved as people answer, so Food knows their goal and details after onboarding.
   const settings = useOptionalNutritionSettings();
+  const signedIn = useAuth().status === 'signedIn';
+  const { reachedPlan } = useOnboardingFinished();
   return (
     <AnswersProvider initial={settings?.answers} onSave={settings?.saveAnswers}>
       <Frame>
@@ -60,8 +66,26 @@ export default function OnboardingLayout() {
             contentStyle: { backgroundColor: colors.background },
           }}
           // Steps redraw when the text size changes, so nothing clips. Answers live above.
-          screenLayout={remountOnTextSize}
-        />
+          screenLayout={remountOnTextSize}>
+          {/* Where onboarding starts, and where people land when every step under them closes. */}
+          <Stack.Screen name="index" />
+          {/* The quiz: closed once someone signed in has accepted a plan, so Reminders is next. */}
+          <Stack.Protected guard={!(signedIn && reachedPlan)}>
+            {QUIZ_SCREENS.map((name) => (
+              <Stack.Screen key={name} name={name} />
+            ))}
+          </Stack.Protected>
+          {/* Making the account: closed once signed in, so nothing used is left underneath. */}
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="save" />
+            <Stack.Screen name="sign-up" />
+            <Stack.Screen name="verify" />
+          </Stack.Protected>
+          {/* Only with an account. */}
+          <Stack.Protected guard={signedIn}>
+            <Stack.Screen name="reminders" />
+          </Stack.Protected>
+        </Stack>
       </Frame>
     </AnswersProvider>
   );

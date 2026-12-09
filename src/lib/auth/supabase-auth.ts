@@ -9,9 +9,6 @@ import type { AuthChangeEvent, Session as SupabaseSession, SupabaseClient } from
 
 import type { AuthClient, AuthErrorCode, AuthEvent, AuthResult, Session, SessionRead } from './types';
 
-/** Apple's web flow returns here (spec D5); the URL is allow-listed in the Supabase dashboard. */
-export const AUTH_REDIRECT = 'muvlet://auth/callback';
-
 const CODES: Record<string, AuthErrorCode> = {
   invalid_credentials: 'invalid_credentials',
   user_already_exists: 'email_taken',
@@ -69,12 +66,10 @@ const EVENTS: Partial<Record<AuthChangeEvent, AuthEvent>> = {
   USER_UPDATED: 'user_updated',
 };
 
-type OpenAuthSession = (url: string, redirect: string) => Promise<{ type: string; url?: string }>;
-
 // The schema's generated types live with the app; this module stays independent of them.
 type AnySupabase = SupabaseClient<any, any, any>;
 
-export function createAuthClient(supabase: AnySupabase, openAuthSession?: OpenAuthSession): AuthClient {
+export function createAuthClient(supabase: AnySupabase): AuthClient {
   const userId = async () => (await supabase.auth.getSession()).data.session?.user.id ?? null;
 
   return {
@@ -140,24 +135,6 @@ export function createAuthClient(supabase: AnySupabase, openAuthSession?: OpenAu
         }
       }
       return result;
-    },
-
-    async signInWithAppleWeb() {
-      if (!openAuthSession) return { ok: false, error: 'unknown' };
-      try {
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: 'apple',
-          options: { redirectTo: AUTH_REDIRECT, skipBrowserRedirect: true },
-        });
-        if (error || !data.url) return failed(error);
-        const result = await openAuthSession(data.url, AUTH_REDIRECT);
-        if (result.type !== 'success' || !result.url) return { ok: false, error: 'cancelled' };
-        const code = new URL(result.url).searchParams.get('code');
-        if (!code) return { ok: false, error: 'unknown' };
-        return attempt(() => supabase.auth.exchangeCodeForSession(code));
-      } catch (error) {
-        return failed(error);
-      }
     },
 
     setPassword(password) {

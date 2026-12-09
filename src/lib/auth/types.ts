@@ -37,8 +37,6 @@ export interface AuthClient {
   verifyCode(email: string, code: string, type: CodeType): Promise<AuthResult>;
   signIn(email: string, password: string): Promise<AuthResult>;
   signInWithIdToken(provider: Provider, token: string, rawNonce: string, name: string | null): Promise<AuthResult>;
-  /** Android: Apple's web flow in an in-app browser (spec D5). */
-  signInWithAppleWeb(): Promise<AuthResult>;
   setPassword(password: string): Promise<AuthResult>;
   /** The consent version on the person's profile, or null. Throws if it can't be read. */
   consentVersion(): Promise<number | null>;

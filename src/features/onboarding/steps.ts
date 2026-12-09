@@ -99,12 +99,11 @@ export function progress(id: StepId) {
 }
 
 /**
- * Moves on from a step: to the next one (or `next`), or out to Today with no way back, where
- * a new member's first day starts.
+ * Moves on from a step to the next one (or `next`). The last step, Reminders, finishes onboarding
+ * instead (finished.tsx).
  */
 export function goOn(from: StepId, next = STEPS[from].next) {
   if (next) router.push(`/onboarding/${next}`);
-  else router.replace({ pathname: '/today', params: { first: '1' } });
 }
 
 /** Each goal takes the colour of the coach it fits, on its row and on the progress bar. */

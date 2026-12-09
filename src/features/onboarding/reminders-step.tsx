@@ -7,10 +7,10 @@ import { coachColors, colors, fonts } from '@/constants/theme';
 
 import { useAnswers, type Reminders, type TimeOfDay } from './answers';
 import { Section, Segmented, TextButton } from './controls';
+import { useOnboardingFinished } from './finished';
 import { usePlayCoach } from './onboarding-layout';
 import { buildPlan } from './plan';
 import { StepScreen } from './step-screen';
-import { goOn } from './steps';
 
 /* Luna's last question (design spec 4.2). Picking how she nudges you shows the phone's own
    notification prompt; reminders themselves aren't scheduled yet. */
@@ -45,6 +45,12 @@ async function askForNotifications() {
 export function RemindersStep() {
   const { answers, update } = useAnswers();
   const play = usePlayCoach();
+  const { finish } = useOnboardingFinished();
+
+  /** The end of onboarding: remembered on this phone, and the gate opens Today, with no way back. */
+  async function leave() {
+    await finish();
+  }
   const [asking, setAsking] = useState(false);
   const firstWorkout = buildPlan(answers).week.find((day) => day.kind === 'workout')?.label;
   const examples: Record<Reminders, string | null> = {
@@ -58,10 +64,10 @@ export function RemindersStep() {
     setAsking(true);
     if (await askForNotifications()) {
       play('jump');
-      setTimeout(() => goOn('reminders'), JUMP_BEFORE_LEAVING_MS);
+      setTimeout(leave, JUMP_BEFORE_LEAVING_MS);
     } else {
       update({ reminders: 'Off' });
-      goOn('reminders');
+      leave();
     }
   }
 
@@ -73,13 +79,13 @@ export function RemindersStep() {
             title={example ? 'Turn on reminders' : 'Continue'}
             color={coachColors.luna}
             disabled={asking}
-            onPress={example ? turnOn : () => goOn('reminders')}
+            onPress={example ? turnOn : leave}
           />
           <TextButton
             title="Not now"
             onPress={() => {
               update({ reminders: 'Off' });
-              goOn('reminders');
+              leave();
             }}
           />
         </>

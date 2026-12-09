@@ -32,7 +32,6 @@ button {
   background: var(--rex); color: #fff; box-shadow: 0 4px 0 var(--rex-shade);
 }
 button.secondary { background: var(--surface); color: var(--ink); border: 2px solid var(--border); box-shadow: none; }
-button.apple { background: #111; box-shadow: 0 4px 0 #000; }
 button.danger { background: var(--danger); box-shadow: 0 4px 0 #b9363a; }
 button:disabled { opacity: 0.5; cursor: default; }
 .or { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }

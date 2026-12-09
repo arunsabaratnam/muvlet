@@ -9,6 +9,7 @@ import { useAuth } from '@/features/account/auth-provider';
 import { ERROR_TEXT } from '@/features/account/errors';
 import { TextField } from '@/features/account/text-field';
 import type { AuthErrorCode } from '@/lib/auth/types';
+import { AgreeFinePrint } from '@/features/account/fine-print';
 import { useBusy } from '@/lib/use-busy';
 
 import { BackIcon, EyeIcon, EyeOffIcon, TickIcon } from './icons';
@@ -40,7 +41,7 @@ const STRENGTH_COLORS = [colors.danger, colors.warning, colors.success];
 export function SignUpStep() {
   const insets = useSafeAreaInsets();
   const auth = useAuth();
-  const { consent, from } = useLocalSearchParams<{ consent?: string; from?: string }>();
+  const { consent } = useLocalSearchParams<{ consent?: string }>();
   const { busy, run } = useBusy();
   const [error, setError] = useState<AuthErrorCode | null>(null);
   const [name, setName] = useState('');
@@ -61,7 +62,7 @@ export function SignUpStep() {
       const address = email.trim();
       const result = await auth.signUp(address, password, name.trim() || null);
       if (result.ok) {
-        router.push({ pathname: '/onboarding/verify', params: { email: address, consent: consent ?? '', from: from ?? '' } });
+        router.push({ pathname: '/onboarding/verify', params: { email: address, consent: consent ?? '' } });
       }
       else setError(result.error);
     });
@@ -177,13 +178,7 @@ export function SignUpStep() {
           </Text>
         ) : null}
         <Button title="Create account" color={coachColors.rex} disabled={!ready || busy} onPress={createAccount} />
-        <Text style={styles.fine}>
-          By continuing you agree to Muvlet&apos;s{' '}
-          <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={styles.fineLink}>
-            Privacy Policy
-          </Text>
-          .
-        </Text>
+        <AgreeFinePrint />
       </View>
     </ScrollView>
   );

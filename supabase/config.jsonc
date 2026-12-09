@@ -190,9 +190,10 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    // Emails carry codes, never links (spec D5). Only OAuth comes back here: Apple's web flow on
-    // Android returns to the app. The web deletion page's address joins this once it's hosted.
-    "additional_redirect_urls": ["muvlet://auth/callback"],
+    // Emails carry codes, never links (spec D5), and the app signs in natively (Apple on iPhone,
+    // Google on both), so nothing redirects to the app. Only the web deletion page's Google sign-in
+    // comes back, to its own address, which joins this once it's hosted.
+    "additional_redirect_urls": [],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.

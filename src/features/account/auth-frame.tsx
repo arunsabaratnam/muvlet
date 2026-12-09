@@ -6,8 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import { BackIcon } from '@/features/onboarding/icons';
 
-/** The account screens' shared frame: Back, a heading, and a body that scrolls clear of the keyboard. */
-export function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * The account screens' shared frame: Back, a heading, and a body that scrolls clear of the
+ * keyboard. `back={false}` for a screen with nowhere to go back to (consent, behind the gate).
+ */
+export function AuthFrame({ title, back = true, children }: { title: string; back?: boolean; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
@@ -15,14 +18,16 @@ export function AuthFrame({ title, children }: { title: string; children: ReactN
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 28 }]}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        hitSlop={12}
-        onPress={() => router.back()}
-        style={styles.back}>
-        <BackIcon color={colors.textMuted} size={26} />
-      </Pressable>
+      {back ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={12}
+          onPress={() => router.back()}
+          style={styles.back}>
+          <BackIcon color={colors.textMuted} size={26} />
+        </Pressable>
+      ) : null}
       <Text accessibilityRole="header" style={styles.title}>
         {title}
       </Text>
