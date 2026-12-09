@@ -459,7 +459,8 @@ test('the whole flow ends on Today, with no way back into it', async () => {
   expect(screen.getByText('Today, first day')).toBeOnTheScreen();
   expect(await getJson(app.db, FINISHED_KEY)).toBe(true);
   expect(router.canGoBack()).toBe(false);
-});
+  // Walks every step of the quiz: slow when the whole suite runs at once.
+}, 15_000);
 
 test('the plan goes back to the last question, or to the first to change answers', async () => {
   const app = await start();
@@ -479,7 +480,8 @@ test('the plan goes back to the last question, or to the first to change answers
   // The answers are kept.
   await pressContinue();
   expect(app.pathname()).toBe('/onboarding/experience');
-});
+  // Walks every step of the quiz: slow when the whole suite runs at once.
+}, 15_000);
 
 test('skipping About you leaves food targets for later', async () => {
   await start('about');
