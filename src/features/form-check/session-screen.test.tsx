@@ -1,10 +1,11 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import * as Speech from 'expo-speech';
 import 'react-native-gesture-handler/jestSetup';
 
 import { uncappedText } from '@/features/nutrition/test-utils';
 
-import { appState, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session } from './session-test-kit';
+import { appState, audioRoute, fake, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session, setVoiceActive } from './session-test-kit';
 import { curlFrames, FRAME_MS } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -233,4 +234,134 @@ test('text is capped', async () => {
   }
   expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   expect(uncappedText(['0', '/ 10'])).toEqual([]);
+});
+
+test("Get in frame shows Axel's voice, and the chip opens the voice sheet", async () => {
+  await renderSession();
+  expect(screen.getByText('Axel: out loud')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  expect(screen.getByText("Axel's voice and cues")).toBeOnTheScreen();
+  expect(screen.getByText('Cues for bicep curl')).toBeOnTheScreen();
+  expect(uncappedText()).toEqual([]);
+  await fireEvent.press(screen.getByRole('radio', { name: 'Off' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByText("Axel's voice and cues")).toBeNull();
+  expect(await screen.findByText('Axel: off')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: "Test Axel's voice" })).toBeDisabled();
+});
+
+test("Test on Get in frame says Axel's line", async () => {
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(Speech.speak).toHaveBeenCalledTimes(1);
+  expect(Speech.speak).toHaveBeenCalledWith("Hi, it's Axel. This is how loud I'll be.", expect.objectContaining({ language: 'en' }));
+});
+
+test('Test says connect headphones when headphones-only and on the speaker', async () => {
+  await renderSession({}, fake(), { settings: { voice: 'headphones' } });
+  expect(screen.getByText('Axel: headphones')).toBeOnTheScreen();
+  expect(audioRoute).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(screen.getByText('Connect headphones to hear Axel.')).toBeOnTheScreen();
+  expect(Speech.speak).not.toHaveBeenCalled();
+  expect(uncappedText()).toEqual([]);
+  // Headphones in while away: the route is read again on the way back, and Test speaks.
+  session.route = 'headphones';
+  await act(() => appState('inactive'));
+  await act(() => appState('active'));
+  expect(audioRoute).toHaveBeenCalledTimes(2);
+  await fireEvent.press(screen.getByRole('button', { name: 'Carry on from 0' }));
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(screen.queryByText('Connect headphones to hear Axel.')).toBeNull();
+  expect(Speech.speak).toHaveBeenCalledWith("Hi, it's Axel. This is how loud I'll be.", expect.anything());
+});
+
+test('the countdown waits while the voice sheet is open', async () => {
+  await renderSession();
+  const frames = curlFrames(0, { lead: 6000 });
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  // Long past the second it usually takes: the checks keep up underneath, but nothing starts.
+  await play(20, frames);
+  expect(screen.getByLabelText('In view: done')).toBeOnTheScreen();
+  expect(screen.queryByText('Get into position')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+  // Closed, it takes a fresh second of all four checks.
+  await play(7, frames.slice(20));
+  expect(screen.queryByText('Get into position')).toBeNull();
+  await play(2, frames.slice(27));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+});
+
+test('Test takes the audio session for its line, as the set does', async () => {
+  const line = "Hi, it's Axel. This is how loud I'll be.";
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(Speech.speak).toHaveBeenCalledWith(line, expect.anything());
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  // Let go once the line has been said.
+  const [, options] = jest.mocked(Speech.speak).mock.calls[0];
+  await act(() => options?.onDone?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+  // From the sheet too; a line that never reports back is let go 4 s on.
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Test voice' }));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false], [true]]);
+  await act(() => jest.advanceTimersByTime(3900));
+  expect(setVoiceActive).toHaveBeenCalledTimes(3);
+  await act(() => jest.advanceTimersByTime(100));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false], [true], [false]]);
+});
+
+test('Test leaves the audio session alone when Axel would be quiet', async () => {
+  await renderSession({}, fake(), { settings: { voice: 'headphones' } });
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(screen.getByText('Connect headphones to hear Axel.')).toBeOnTheScreen();
+  expect(setVoiceActive).not.toHaveBeenCalled();
+});
+
+test("a test line still being said as the set goes live doesn't let go of the set's audio session", async () => {
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  const [, options] = jest.mocked(Speech.speak).mock.calls[0];
+  // Standing still through the checks and the countdown, a frame every 125 ms.
+  const frames = curlFrames(0, { lead: 12_000 });
+  await play(34, frames);
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(setVoiceActive).toHaveBeenLastCalledWith(true);
+  setVoiceActive.mockClear();
+  // The line ends, and the 4 s fallback passes, with the set still live.
+  await act(() => options?.onDone?.());
+  await play(40, frames.slice(34));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(setVoiceActive).not.toHaveBeenCalled();
+});
+
+test("pressing Test again while its line plays keeps the audio session for the second line", async () => {
+  await renderSession();
+  const test = () => fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  await test();
+  await test();
+  const [[, first], [, second]] = jest.mocked(Speech.speak).mock.calls;
+  // The first line, cut off by the second, reports in late.
+  await act(() => first?.onStopped?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  await act(() => second?.onDone?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+});
+
+test('a test line from before a settings change reporting in late keeps the session for the newer one', async () => {
+  session.route = 'headphones';
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  // A change in the sheet makes a new voice; Test there speaks with it.
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Headphones' }));
+  expect(await screen.findByText('Axel: headphones')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Test voice' }));
+  const [[, first], [, second]] = jest.mocked(Speech.speak).mock.calls;
+  await act(() => first?.onStopped?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  await act(() => second?.onDone?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
 });

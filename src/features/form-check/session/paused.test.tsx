@@ -20,3 +20,9 @@ test('the so far line: nothing before a rep, then clean or what came up most', (
   // A safety cue counts as seen but never as the clean one.
   expect(soFar(squat, [rep('knees-in'), rep('knees-in')])).toBe('Stood all the way up. Knees came in on 2 reps.');
 });
+
+test('the so far line leaves muted cues out', () => {
+  expect(soFar(curl, [rep('elbow-drift'), rep()], ['elbow-drift'])).toBe('Clean so far.');
+  // A muted cue is never the clean one either.
+  expect(soFar(curl, [rep('torso-swing')], ['elbow-drift'])).toBe('Lowered slowly. Torso swung on 1 rep.');
+});

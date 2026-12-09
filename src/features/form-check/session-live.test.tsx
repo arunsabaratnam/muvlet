@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import * as Speech from 'expo-speech';
 import { Alert, Dimensions, PixelRatio, StyleSheet } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
 
@@ -9,7 +10,7 @@ import { DEFAULT_ANSWERS } from '@/features/onboarding/answers';
 import { loadAnswers } from '@/features/onboarding/saved-answers';
 import { getJson } from '@/lib/db/kv';
 
-import { appState, fake, play, prepareSessionTests, renderSession, session } from './session-test-kit';
+import { appState, audioRoute, fake, play, prepareSessionTests, renderSession, session, setVoiceActive } from './session-test-kit';
 import { crowdFrames, curlFrames, hiddenFrames, plankFrames, type TimedFrame } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -51,6 +52,11 @@ async function playUntil(frames: TimedFrame[], done: () => boolean) {
 }
 
 const results = (db: Awaited<ReturnType<typeof renderSession>>) => getJson<{ reps: number; hurt?: string }[]>(db, 'formCheck.results');
+
+/** What Axel has said out loud so far, and a way to let a line finish. */
+const speak = jest.mocked(Speech.speak);
+const said = () => speak.mock.calls.map(([text]) => text);
+const finish = (text: string) => speak.mock.calls.filter(([line]) => line === text).forEach(([, options]) => options?.onDone?.());
 
 type Host = { type: unknown; props: Record<string, number>; children: (Host | string)[] };
 /** react-native-svg draws RNSVG* host nodes; collect them by type. */
@@ -407,4 +413,157 @@ test('text is capped', async () => {
   await play(80, plankFrames(11));
   expect(screen.getByText('Hips level. Hold it there')).toBeOnTheScreen();
   expect(capped()).toEqual([]);
+});
+
+test('voice never speaks outside the live set', async () => {
+  await renderSession();
+  const frames = curls(2);
+  // Get in frame and the countdown say nothing.
+  await play(TO_LIVE - 4, frames);
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  expect(said()).toEqual([]);
+  // Live: each rep's number as it's counted.
+  await play(LEAD + 2 * REP - (TO_LIVE - 4), frames.slice(TO_LIVE - 4));
+  expect(screen.getByLabelText('2 of 10 reps')).toBeOnTheScreen();
+  expect(said()).toEqual(['1', '2']);
+  // Out of view quiets him at once, and the frames while lost say nothing.
+  jest.mocked(Speech.stop).mockClear();
+  await play(8, hiddenFrames(8, { start: 30_000 }));
+  expect(screen.getByText("I can't see your left arm")).toBeOnTheScreen();
+  expect(Speech.stop).toHaveBeenCalled();
+  // Paused, then the app in the background: still nothing.
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  await act(() => appState('background'));
+  await act(() => jest.advanceTimersByTime(10_000));
+  expect(said()).toEqual(['1', '2']);
+  // Leaving the screen quiets him too.
+  jest.mocked(Speech.stop).mockClear();
+  await screen.unmount();
+  expect(Speech.stop).toHaveBeenCalled();
+});
+
+test('a cue is said as it comes up, the count gives way to it, and Pause stops it', async () => {
+  await renderSession();
+  const frames = curls(2, { drift: true });
+  let played = await playUntil(frames, () => screen.queryByText(ELBOW_CUE) !== null);
+  expect(said()).toEqual([ELBOW_CUE]);
+  expect(speak.mock.calls[0][1]).toMatchObject({ language: 'en' });
+  // The first rep lands while the cue is still being said, so its number is dropped.
+  played += await playUntil(frames.slice(played), () => screen.queryByLabelText('1 of 10 reps') !== null);
+  expect(said()).toEqual([ELBOW_CUE]);
+  finish(ELBOW_CUE);
+  // Once the cue has been said, the next number is.
+  await playUntil(frames.slice(played), () => screen.queryByLabelText('2 of 10 reps') !== null);
+  expect(said()).toEqual([ELBOW_CUE, '2']);
+  jest.mocked(Speech.stop).mockClear();
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  expect(Speech.stop).toHaveBeenCalled();
+});
+
+test('secondsLeft fires at 3, 2, 1 for a hold', async () => {
+  await renderSession({ move: 'forearm-plank', side: 'left', goal: '15' });
+  await playUntil(plankFrames(25), () => screen.queryByText('Set done') !== null);
+  expect(said()).toEqual(['3', '2', '1', 'Time. Set done.']);
+  // The last line never reports back: the audio session is let go 4 s on regardless.
+  setVoiceActive.mockClear();
+  await act(() => jest.advanceTimersByTime(3900));
+  expect(setVoiceActive).not.toHaveBeenCalled();
+  await act(() => jest.advanceTimersByTime(100));
+  expect(setVoiceActive.mock.calls).toEqual([[false]]);
+});
+
+test('the last seconds stay quiet with their switch off, and so does everything with the voice off', async () => {
+  await renderSession({ move: 'forearm-plank', side: 'left', goal: '15' }, fake(), { settings: { lastSeconds: false } });
+  await playUntil(plankFrames(25), () => screen.queryByText('Set done') !== null);
+  expect(said()).toEqual(['Time. Set done.']);
+  await screen.unmount();
+  speak.mockClear();
+  setVoiceActive.mockClear();
+  await renderSession({ goal: '2' }, fake(), { settings: { voice: 'off' } });
+  await playUntil(curls(2, { drift: true }), () => screen.queryByText('Set done') !== null);
+  expect(said()).toEqual([]);
+  // Nothing to say, so the audio session is never taken.
+  expect(setVoiceActive).not.toHaveBeenCalledWith(true);
+});
+
+test("muted cues don't block the Good card", async () => {
+  await renderSession({ goal: '5' }, fake(), { settings: { mutedCues: ['elbow-drift'] } });
+  const frames = curls(5, { drift: true });
+  await play(LEAD + 3 * REP, frames);
+  // Never shown or said, and three reps that only drifted count as clean.
+  expect(screen.queryByText(ELBOW_CUE)).toBeNull();
+  expect(screen.getByText('Good')).toBeOnTheScreen();
+  expect(screen.getByText('Your elbow stayed put')).toBeOnTheScreen();
+  expect(said()).not.toContain(ELBOW_CUE);
+  await play(2 * REP, frames.slice(LEAD + 3 * REP));
+  expect(screen.getByText('Set done')).toBeOnTheScreen();
+  expect(screen.getByText('Your elbow stayed put')).toBeOnTheScreen();
+});
+
+test('a muted cue leaves the so far line on Paused', async () => {
+  await renderSession({}, fake(), { settings: { mutedCues: ['elbow-drift'] } });
+  await play(LEAD + 2 * REP, curls(2, { drift: true }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  expect(screen.getByText('Clean so far.')).toBeOnTheScreen();
+});
+
+test('reaching the goal says the last rep and Set done, in full', async () => {
+  await renderSession({ goal: '2' });
+  await play(LEAD + 2 * REP, curls(2));
+  expect(screen.getByText('Set done')).toBeOnTheScreen();
+  expect(said()).toEqual(['1', '2. Set done.']);
+  // Set done doesn't cut it off; the audio session is let go once it has been said.
+  const spoken = speak.mock.invocationCallOrder.at(-1)!;
+  await act(() => jest.advanceTimersByTime(2000));
+  expect(jest.mocked(Speech.stop).mock.invocationCallOrder.filter(order => order > spoken)).toEqual([]);
+  expect(setVoiceActive).not.toHaveBeenCalledWith(false);
+  finish('2. Set done.');
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+  await act(() => jest.advanceTimersByTime(5000));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+});
+
+test('the audio session is taken for the live set and let go on leaving it', async () => {
+  await renderSession();
+  const frames = curls(2);
+  await play(TO_LIVE - 4, frames);
+  expect(setVoiceActive).not.toHaveBeenCalled();
+  await play(8, frames.slice(TO_LIVE - 4));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  // Pausing lets it go at once.
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+  // Back in the set it's taken again; the background and leaving the screen let it go.
+  await fireEvent.press(screen.getByRole('button', { name: "Carry on: I'll count you in" }));
+  await play(TO_LIVE, curls(0, { start: 20_000 }));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false], [true]]);
+  await act(() => appState('background'));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false], [true], [false]]);
+  await screen.unmount();
+  expect(setVoiceActive).toHaveBeenLastCalledWith(false);
+});
+
+test('headphones put in before the set starts are heard', async () => {
+  // Headphones-only, and none in on Get in frame.
+  await renderSession({}, fake(), { settings: { voice: 'headphones' } });
+  expect(audioRoute).toHaveBeenCalledTimes(1);
+  session.route = 'headphones';
+  const frames = curls(1);
+  await play(TO_LIVE, frames);
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  // Read again on going live.
+  expect(audioRoute).toHaveBeenCalledTimes(2);
+  expect(setVoiceActive).toHaveBeenLastCalledWith(true);
+  await play(LEAD + REP - TO_LIVE, frames.slice(TO_LIVE));
+  expect(said()).toEqual(['1']);
+});
+
+test('headphones-only on the speaker never takes the audio session', async () => {
+  await renderSession({}, fake(), { settings: { voice: 'headphones' } });
+  await play(LEAD + REP, curls(1));
+  expect(screen.getByLabelText('1 of 10 reps')).toBeOnTheScreen();
+  expect(said()).toEqual([]);
+  expect(setVoiceActive).not.toHaveBeenCalledWith(true);
 });

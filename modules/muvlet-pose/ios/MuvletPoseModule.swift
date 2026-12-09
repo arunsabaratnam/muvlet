@@ -20,6 +20,24 @@ public class MuvletPoseModule: Module {
       @unknown default: return "denied"
       }
     }
+    AsyncFunction("audioRoute") { () -> String in
+      let headphones: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .airPlay]
+      let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+      return outputs.contains { headphones.contains($0.portType) } ? "headphones" : "speaker"
+    }
+    Function("setVoiceActive") { (active: Bool) in
+      let session = AVAudioSession.sharedInstance()
+      do {
+        if active {
+          try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+          try session.setActive(true)
+        } else {
+          try session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+      } catch {
+        // Axel still speaks on whatever session iOS keeps.
+      }
+    }
     View(MuvletPoseView.self) {
       Events("onPose", "onStatus")
       Prop("active") { (view: MuvletPoseView, active: Bool) in
