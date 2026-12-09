@@ -51,11 +51,6 @@ export function cleanRep(record: RepRecord, muted: CueId[]) {
   return record.cues.every(id => muted.includes(id));
 }
 
-/** Nothing to keep yet: no reps, or under a second held (it would show as 0:00). */
-export function isEmpty(state: SessionState) {
-  return state.goal.type === 'hold' ? state.holdMs < 1000 : state.tracking.reps === 0;
-}
-
 /** 'Your 6 reps are safe', 'Your 1 rep is safe', 'Your 0:42 is safe'. */
 export function yours(state: SessionState, word: string) {
   const plural = state.goal.type === 'reps' && state.tracking.reps !== 1;

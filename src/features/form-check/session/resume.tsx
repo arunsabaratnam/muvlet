@@ -5,8 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
-import type { SessionState } from '../session';
-import { countOf, isEmpty, keptOf, SetCard } from './parts';
+import { isEmpty, type SessionState } from '../session';
+import { countOf, keptOf, SetCard } from './parts';
 
 /** How often the minutes since the pause are worked out again while this is open. */
 const REFRESH_MS = 15_000;

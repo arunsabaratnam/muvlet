@@ -339,6 +339,30 @@ describe('session', () => {
     expect(send(send(state, { type: 'tap' }), { type: 'carryOn', now: at + 70_000 })).toMatchObject({ phase: 'countdown', countdownAt: at + 70_000 });
   });
 
+  it('cancel after carry on goes back to paused with the count; before the set has started it does nothing', () => {
+    const live = feed(goLive(curl), curlFrames(2, { start: 4125 })).state;
+    const at = next(live);
+    const counting = send(send(live, { type: 'tap' }), { type: 'carryOn', now: at });
+    expect(counting.phase).toBe('countdown');
+    const paused = send(counting, { type: 'cancel' });
+    expect(paused).toMatchObject({ phase: 'paused', pausedBy: 'tap', records: live.records, tracking: { reps: 2 } });
+    const framing = send(send(live, { type: 'background', now: at }), { type: 'carryOn', now: at + 1000 });
+    expect(framing.phase).toBe('frame');
+    expect(send(framing, { type: 'cancel' })).toMatchObject({ phase: 'paused', pausedBy: 'tap', records: live.records });
+    // A hold with time held counts too.
+    const held = feed(goLive(plank), plankFrames(2, { start: 4125 })).state;
+    expect(send(send(send(held, { type: 'tap' }), { type: 'carryOn', now: 7000 }), { type: 'cancel' }).phase).toBe('paused');
+
+    // Nothing counted yet: the screen leaves instead.
+    const fresh = startSession(curl, 'left', curl.goal, true);
+    expect(send(fresh, { type: 'cancel' })).toBe(fresh);
+    const countdown = feed(fresh, curlFrames(0, { lead: 1500 })).state;
+    expect(countdown.phase).toBe('countdown');
+    expect(send(countdown, { type: 'cancel' })).toBe(countdown);
+    // Only Get in frame and the countdown have Cancel.
+    expect(send(live, { type: 'cancel' })).toBe(live);
+  });
+
   it('a muted cue never shows', () => {
     const live = goLive(curl);
     const frames = curlFrames(3, { start: next(live), drift: true });

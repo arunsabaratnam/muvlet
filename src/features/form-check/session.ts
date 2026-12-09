@@ -51,7 +51,9 @@ export type SessionState = {
 export type SessionEvent =
   | { type: 'allowed'; now: number } | { type: 'frame'; frame: PoseFrame; now: number } | { type: 'tick'; now: number }
   | { type: 'tap' } | { type: 'carryOn'; now: number } | { type: 'end'; now: number } | { type: 'hurt'; area: string; now: number }
-  | { type: 'background'; now: number } | { type: 'redo'; now: number } | { type: 'hold'; held: boolean };
+  | { type: 'background'; now: number } | { type: 'redo'; now: number } | { type: 'hold'; held: boolean }
+  /** Cancel on Get in frame or the countdown, once the set has something to keep. */
+  | { type: 'cancel' };
 
 /** All four checks hold this long before the countdown starts. */
 const READY_MS = 1000;
@@ -68,6 +70,11 @@ const IN_SET: Phase[] = ['live', 'checkIn', 'lost'];
 const STOPPED: Phase[] = ['paused', 'resume'];
 const CAMERA: Phase[] = ['frame', 'countdown', ...IN_SET];
 const NO_CHECKS: FrameCheck = { steady: false, inView: false, light: false, onlyYou: false };
+
+/** Nothing to keep yet: no reps, or under a second held (it would show as 0:00). */
+export function isEmpty(state: SessionState) {
+  return state.goal.type === 'hold' ? state.holdMs < 1000 : state.tracking.reps === 0;
+}
 
 export function startSession(move: MoveProfile, side: Side, goal: Goal, cameraKnownAllowed: boolean): SessionState {
   return {
@@ -108,6 +115,11 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
     case 'hold':
       // Let go, the countdown waits for a fresh second of all four checks.
       return state.held === event.held ? state : { ...state, held: event.held, readySince: undefined };
+    case 'cancel':
+      // Back to Paused, where the set can end with what it has; before that, the screen just leaves.
+      return (phase === 'frame' || phase === 'countdown') && !isEmpty(state)
+        ? { ...offScreen(state), phase: 'paused', pausedBy: 'tap', readySince: undefined }
+        : state;
   }
 }
 

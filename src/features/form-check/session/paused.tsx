@@ -8,10 +8,10 @@ import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/const
 
 import type { CueId, MoveProfile } from '../moves/types';
 import { formCheckColors } from '../palette';
-import type { SessionState } from '../session';
+import { isEmpty, type SessionState } from '../session';
 import type { RepRecord } from '../store';
 import { HurtSheet } from './hurt-sheet';
-import { isEmpty, keptOf, PauseIcon, SetCard } from './parts';
+import { keptOf, PauseIcon, SetCard } from './parts';
 
 const AXEL = coachColors.axel;
 

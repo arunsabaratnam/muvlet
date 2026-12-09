@@ -150,6 +150,43 @@ test('tap pauses and shows the three choices', async () => {
   expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
 });
 
+test('Cancel in the countdown after Carry on goes back to Paused with the reps', async () => {
+  const db = await renderSession();
+  await play(LEAD + REP, curls(1));
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  await fireEvent.press(screen.getByRole('button', { name: "Carry on: I'll count you in" }));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).not.toHaveBeenCalled();
+  expect(screen.getByText('Paused')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'End set and keep 1 rep' })).toBeOnTheScreen();
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+  await act(() => jest.advanceTimersByTime(5000));
+  expect(await results(db)).toBeNull();
+});
+
+test('Cancel in Get in frame after Resume goes back to Paused with the reps', async () => {
+  await renderSession();
+  await play(LEAD + REP, curls(1));
+  await act(() => appState('background'));
+  await act(() => appState('active'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Carry on from 1' }));
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).not.toHaveBeenCalled();
+  expect(screen.getByText('Paused')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'End set and keep 1 rep' })).toBeOnTheScreen();
+});
+
+test('Cancel in the countdown of a set not yet started leaves', async () => {
+  await renderSession();
+  await play(10);
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Paused')).toBeNull();
+});
+
 test('Something hurts saves the area and ends the set', async () => {
   const db = await renderSession();
   await play(LEAD + REP, curls(1));

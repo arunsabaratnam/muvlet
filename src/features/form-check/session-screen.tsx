@@ -6,7 +6,7 @@ import { startDevFeed } from './dev-feed';
 import type { Goal, MoveProfile } from './moves/types';
 import { getPoseCamera } from './pose-camera';
 import { useRouteMove } from './route-move';
-import { reduce, resultOf, startSession, type Phase, type SessionEvent } from './session';
+import { isEmpty, reduce, resultOf, startSession, type Phase, type SessionEvent } from './session';
 import { CameraAsk } from './session/camera-ask';
 import { CheckIn } from './session/check-in';
 import { Countdown } from './session/countdown';
@@ -15,7 +15,6 @@ import { LiveSet } from './session/live-set';
 import { Lost } from './session/lost';
 import { Paused } from './session/paused';
 import { Resume } from './session/resume';
-import { isEmpty } from './session/parts';
 import { SetDone, SUMMARY_AFTER_MS } from './session/set-done';
 import { useFormCheck } from './store';
 import type { PoseFrame, Side } from './tracking';
@@ -190,15 +189,17 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
     leaving.current = true;
     router.back();
   };
+  // Mid-set (Carry on brought it here), Cancel goes back to Paused so the reps aren't lost.
+  const cancel = () => (isEmpty(state) ? leave() : dispatch({ type: 'cancel' }));
   return (
     <>
       {phase === 'ask' && <CameraAsk asking={asking} error={askFailed} onAsk={ask} onGuide={() => toGuide(false)} onBack={leave} />}
       {phase === 'frame' && (
-        <GetInFrame move={move} side={side} goal={goalNumber} checks={state.checks} onCancel={leave}
+        <GetInFrame move={move} side={side} goal={goalNumber} checks={state.checks} onCancel={cancel}
           route={voice.route} onTest={voice.test} onHold={hold}
           frame={seen && seen.at === state.lastFrameAt ? seen.frame : undefined} />
       )}
-      {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={leave} />}
+      {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={cancel} />}
       {phase === 'live' && <LiveSet state={state} frame={seen?.frame} muted={settings.mutedCues} onPause={pause} />}
       {phase === 'lost' && <Lost state={state} frame={seen?.frame} onPause={pause} />}
       {phase === 'checkIn' && <CheckIn state={state} onPause={pause} />}
