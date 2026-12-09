@@ -6,7 +6,7 @@ import 'react-native-gesture-handler/jestSetup';
 import { uncappedText } from '@/features/nutrition/test-utils';
 
 import { appState, audioRoute, fake, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session, setVoiceActive } from './session-test-kit';
-import { curlFrames, FRAME_MS } from './synthetic-frames';
+import { curlFrames } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => ({
@@ -202,22 +202,16 @@ test('frames tick the four checks green and start the countdown', async () => {
 
 test('the countdown runs 3, 2, 1 and then the set is live', async () => {
   await renderSession();
-  const still = curlFrames(0, { lead: 0 })[0].frame;
-  // Standing still, a frame every 125 ms.
-  const stand = async (ms: number) => {
-    for (let t = 0; t < ms; t += FRAME_MS) {
-      await act(() => session.camera?.onPose({ nativeEvent: still }));
-      await act(() => jest.advanceTimersByTime(FRAME_MS));
-    }
-  };
+  // Standing still, a frame every 125 ms: 8 of them a second.
+  const frames = curlFrames(0, { lead: 4000 });
   // About a second to be ready, then the countdown starts on 3 and counts a step a second.
-  await stand(1000);
+  await play(8, frames);
   expect(screen.getByLabelText('Starting in 3')).toBeOnTheScreen();
-  await stand(1000);
+  await play(8, frames.slice(8));
   expect(screen.getByLabelText('Starting in 2')).toBeOnTheScreen();
-  await stand(1000);
+  await play(8, frames.slice(16));
   expect(screen.getByLabelText('Starting in 1')).toBeOnTheScreen();
-  await stand(1000);
+  await play(8, frames.slice(24));
   expect(screen.queryByText('Get into position')).toBeNull();
   expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   expect(screen.getByLabelText('0 of 10 reps')).toBeOnTheScreen();
@@ -263,15 +257,12 @@ test('text is capped', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Turn on the camera' }));
   await screen.findByText('Get in frame');
   expect(uncappedText()).toEqual([]);
-  await play(14);
+  const frames = curlFrames(0, { lead: 6000 });
+  await play(14, frames);
   expect(screen.getByText('3')).toBeOnTheScreen();
   expect(uncappedText(['3'])).toEqual([]);
   // Stand still through the countdown to the live set; its count is a display numeral.
-  const still = curlFrames(0, { lead: 0 })[0].frame;
-  for (let t = 0; t < 3000; t += FRAME_MS) {
-    await act(() => session.camera?.onPose({ nativeEvent: still }));
-    await act(() => jest.advanceTimersByTime(FRAME_MS));
-  }
+  await play(24, frames.slice(14));
   expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   expect(uncappedText(['0', '/ 10'])).toEqual([]);
 });
