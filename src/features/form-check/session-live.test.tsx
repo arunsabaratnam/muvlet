@@ -231,10 +231,10 @@ test('Paused with nothing counted leaves without saving', async () => {
 });
 
 test('Resume with nothing counted leaves without saving', async () => {
-  // Interrupted during a plank's countdown, before any time was held.
+  // Interrupted as a plank goes live, before a second was held.
   const db = await renderSession({ move: 'forearm-plank', side: 'left', goal: '30' });
-  await play(12, plankFrames(4));
-  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await play(TO_LIVE, plankFrames(5));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   await act(() => appState('background'));
   expect(screen.getByText('Pick up where you left off?')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Carry on from 0:00' })).toBeOnTheScreen();

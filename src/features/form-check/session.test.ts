@@ -293,8 +293,40 @@ describe('session', () => {
     expect(state.records).toHaveLength(3);
   });
 
+  it('backgrounding before the set has anything to keep goes back to Get in frame', () => {
+    const fresh = startSession(curl, 'left', curl.goal, true);
+    const checking = feed(fresh, curlFrames(0, { lead: 500 })).state;
+    expect(checking).toMatchObject({ phase: 'frame', readySince: 0, lastFrameAt: 500 });
+    // The phone may have moved: the checks start again from frames seen from now on.
+    const again = send(checking, { type: 'background', now: 600 });
+    expect(again).toMatchObject({ phase: 'frame', checks: { steady: false, inView: false, light: false, onlyYou: false }, tracking: { reps: 0 } });
+    expect(again.readySince).toBeUndefined();
+    expect(again.lastFrameAt).toBeUndefined();
+    expect(again.pausedAt).toBeUndefined();
+    expect(again.pausedBy).toBeUndefined();
+    // From the countdown too, and the next countdown waits for a fresh second of checks.
+    const counting = feed(fresh, curlFrames(0, { lead: 1500 })).state;
+    expect(counting.phase).toBe('countdown');
+    const back = send(counting, { type: 'background', now: 1600 });
+    expect(back).toMatchObject({ phase: 'frame', checks: { steady: false, inView: false, light: false, onlyYou: false } });
+    expect(feed(back, curlFrames(0, { start: 5000, lead: 875 })).state.phase).toBe('frame');
+    expect(feed(back, curlFrames(0, { start: 5000, lead: 1000 })).state.phase).toBe('countdown');
+    // A plank's countdown with no time held yet.
+    const planking = feed(startSession(plank, 'left', plank.goal, true), plankFrames(2)).state;
+    expect(send(planking, { type: 'background', now: 2100 }).phase).toBe('frame');
+
+    // With reps, the countdown after Carry on still asks to pick up where you left off.
+    const live = feed(goLive(curl), curlFrames(1, { start: 4125 })).state;
+    expect(send(send(send(live, { type: 'tap' }), { type: 'carryOn', now: 9000 }), { type: 'background', now: 9100 }).phase).toBe('resume');
+    // So does a live set, even before its first rep.
+    expect(send(goLive(curl), { type: 'background', now: 4200 }).phase).toBe('resume');
+    // The camera stopping by itself always does: only Carry on starts it again.
+    expect(send(checking, { type: 'cameraStopped', now: 600 })).toMatchObject({ phase: 'resume', pausedAt: 600, pausedBy: 'background' });
+    expect(send(startSession(curl, 'left', curl.goal, false), { type: 'cameraStopped', now: 600 }).phase).toBe('ask');
+  });
+
   it('background then redo starts over', () => {
-    expect(send(startSession(curl, 'left', curl.goal, true), { type: 'background', now: 5 }).phase).toBe('resume');
+    expect(send(startSession(curl, 'left', curl.goal, true), { type: 'cameraStopped', now: 5 }).phase).toBe('resume');
     expect(send(startSession(curl, 'left', curl.goal, false), { type: 'background', now: 5 }).phase).toBe('ask');
 
     const live = feed(goLive(curl), curlFrames(2, { start: 4125 })).state;

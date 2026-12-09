@@ -52,6 +52,8 @@ export type SessionEvent =
   | { type: 'allowed'; now: number } | { type: 'frame'; frame: PoseFrame; now: number } | { type: 'tick'; now: number }
   | { type: 'tap' } | { type: 'carryOn'; now: number } | { type: 'end'; now: number } | { type: 'hurt'; area: string; now: number }
   | { type: 'background'; now: number } | { type: 'redo'; now: number } | { type: 'hold'; held: boolean }
+  /** The camera stopped by itself (iOS interrupted it); only Carry on starts it again. */
+  | { type: 'cameraStopped'; now: number }
   /** Cancel on Get in frame or the countdown, once the set has something to keep. */
   | { type: 'cancel' };
 
@@ -95,16 +97,17 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
     case 'tap':
       return IN_SET.includes(phase) ? { ...offScreen(state), phase: 'paused', pausedBy: 'tap' } : state;
     case 'background':
-      return CAMERA.includes(phase) ? { ...offScreen(state), phase: 'resume', pausedAt: event.now, pausedBy: 'background', readySince: undefined } : state;
+      if (!CAMERA.includes(phase)) return state;
+      // Nothing to pick up yet: Get in frame again once you're back.
+      if ((phase === 'frame' || phase === 'countdown') && isEmpty(state)) return reframe(state);
+      return toResume(state, event.now);
+    case 'cameraStopped':
+      return CAMERA.includes(phase) ? toResume(state, event.now) : state;
     case 'carryOn': {
       if (!STOPPED.includes(phase)) return state;
+      if (phase === 'resume') return reframe(state);
       // No partial rep carries over, and the squat calibrates again during the countdown.
-      const carried = { ...state, tracking: loseTracking(state.tracking), pausedAt: undefined, pausedBy: undefined };
-      // After an interruption the phone may have moved, so Get in frame checks again first, from
-      // frames seen from now on.
-      return phase === 'resume'
-        ? { ...carried, phase: 'frame', checks: NO_CHECKS, readySince: undefined, lastFrameAt: undefined }
-        : toCountdown(carried, event.now);
+      return toCountdown({ ...state, tracking: loseTracking(state.tracking), pausedAt: undefined, pausedBy: undefined }, event.now);
     }
     case 'end':
       return [...IN_SET, ...STOPPED].includes(phase) ? { ...offScreen(state), phase: 'done', endedAt: event.now } : state;
@@ -222,6 +225,22 @@ function countDown(state: SessionState, now: number): SessionState {
   }
   const countdown = 3 - Math.floor(elapsed / STEP_MS);
   return countdown === state.countdown ? state : { ...state, countdown };
+}
+
+/** Interrupted: Pick up where you left off? */
+function toResume(state: SessionState, now: number): SessionState {
+  return { ...offScreen(state), phase: 'resume', pausedAt: now, pausedBy: 'background', readySince: undefined };
+}
+
+/**
+ * Get in frame again after an interruption. The phone may have moved, so the four checks start
+ * over from frames seen from now on; no partial rep carries over, and the squat calibrates again.
+ */
+function reframe(state: SessionState): SessionState {
+  return {
+    ...offScreen(state), phase: 'frame', tracking: loseTracking(state.tracking), checks: NO_CHECKS,
+    readySince: undefined, lastFrameAt: undefined, pausedAt: undefined, pausedBy: undefined,
+  };
 }
 
 /** Leaving the live screen: no cue, and the next run without you starts fresh. */

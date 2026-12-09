@@ -109,13 +109,29 @@ test('an unknown move redirects to the library', async () => {
   expect(screen.getByText('redirect to /form-check')).toBeOnTheScreen();
 });
 
-test('inactive during Get in frame unmounts the camera', async () => {
+test('away before the set has started, the camera stops; back, it starts afresh on Get in frame', async () => {
   await renderSession();
-  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+  const frames = curlFrames(0, { lead: 12_000 });
+  await play(4, frames);
+  expect(screen.getByLabelText('In view: done')).toBeOnTheScreen();
   await act(() => appState('inactive'));
   expect(screen.queryByTestId('pose-camera')).toBeNull();
   await act(() => appState('active'));
+  // Nothing to pick up yet, and the phone may have moved: the checks start again.
+  expect(screen.queryByText('Pick up where you left off?')).toBeNull();
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  expect(screen.getByLabelText('In view: not yet')).toBeOnTheScreen();
+  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+  // The same from the countdown, and the set still starts from there.
+  await play(12, frames.slice(4));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await act(() => appState('background'));
   expect(screen.queryByTestId('pose-camera')).toBeNull();
+  await act(() => appState('active'));
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
+  await play(34, frames.slice(16));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
 });
 
 test('blur stops the camera', async () => {
@@ -124,10 +140,12 @@ test('blur stops the camera', async () => {
   expect(screen.queryByTestId('pose-camera')).toBeNull();
 });
 
-test('a native status message stops the camera', async () => {
+test('a native status message stops the camera, and asks to pick up even before the set starts', async () => {
   await renderSession();
   await act(() => session.camera?.onStatus({ nativeEvent: { message: 'Camera interrupted.' } }));
   expect(screen.queryByTestId('pose-camera')).toBeNull();
+  // Only Carry on starts the camera again, so it waits for a tap.
+  expect(screen.getByText('Pick up where you left off?')).toBeOnTheScreen();
 });
 
 test('inactive during the ask keeps the ask, and the answer still counts', async () => {
@@ -279,7 +297,6 @@ test('Test says connect headphones when headphones-only and on the speaker', asy
   await act(() => appState('inactive'));
   await act(() => appState('active'));
   expect(audioRoute).toHaveBeenCalledTimes(2);
-  await fireEvent.press(screen.getByRole('button', { name: 'Carry on from 0' }));
   expect(screen.getByText('Get in frame')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
   expect(screen.queryByText('Connect headphones to hear Axel.')).toBeNull();

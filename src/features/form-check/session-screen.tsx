@@ -61,7 +61,11 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const dispatch = useCallback((event: SessionEvent) => setState(current => reduce(current, event, muted.current)), []);
   const { phase } = state;
   const voice = useVoice(state, settings, camera);
-  const cameraOn = CAMERA_PHASES.includes(phase);
+  // iOS stops the camera when the app or this screen goes away and never starts it again, so it's
+  // off while away and mounts afresh on the way back.
+  const [appAway, setAppAway] = useState(false);
+  const [screenAway, setScreenAway] = useState(false);
+  const cameraOn = CAMERA_PHASES.includes(phase) && !appAway && !screenAway;
   const [seen, setSeen] = useState<{ frame: PoseFrame; at: number }>();
   const [asking, setAsking] = useState(false);
   const [askFailed, setAskFailed] = useState(false);
@@ -90,8 +94,10 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
 
   useFocusEffect(useCallback(() => {
     focused.current = true;
+    setScreenAway(false);
     return () => {
       focused.current = false;
+      setScreenAway(true);
       request.current++;
       setAsking(false);
       if (!leaving.current) dispatch({ type: 'background', now: Date.now() });
@@ -101,6 +107,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   useEffect(() => {
     mounted.current = true;
     const subscription = AppState.addEventListener('change', next => {
+      setAppAway(next !== 'active');
       if (next === 'active') return;
       // The camera permission prompt itself makes iOS inactive. Only a real background cancels it.
       if (next === 'background') {
@@ -210,7 +217,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
       {Camera ? (
         <Camera style={styles.camera} active
           onPose={({ nativeEvent }) => frame(nativeEvent)}
-          onStatus={() => dispatch({ type: 'background', now: Date.now() })} />
+          onStatus={() => dispatch({ type: 'cameraStopped', now: Date.now() })} />
       ) : null}
     </>
   );
