@@ -11,9 +11,11 @@ import { BackButton } from '@/features/nutrition/add/back-button';
 import { HowToSheet } from './how-to-sheet';
 import { SupportBadge } from './library-row';
 import { moveById, todaysMoves } from './moves/profiles';
-import type { Kind, MoveProfile } from './moves/types';
+import type { Goal, Kind, MoveProfile } from './moves/types';
 import { formCheckColors } from './palette';
+import { goalOf, sideOf } from './route-move';
 import { useFormCheck } from './store';
+import type { Side } from './tracking';
 
 const AXEL = coachColors.axel;
 const SETS = 3;
@@ -27,10 +29,11 @@ const KIND_LABELS: Record<Kind, string> = { push: 'Push', pull: 'Pull', legs: 'L
 
 /** A move the camera can't follow, or a tracked one with the camera off: read how, then log the reps you did. */
 export default function GuideScreen() {
-  const { move: id, camera } = useLocalSearchParams<{ move?: string; camera?: string }>();
+  const { move: id, camera, goal, side } = useLocalSearchParams<{ move?: string; camera?: string; goal?: string; side?: string }>();
   const move = id ? moveById(id) : undefined;
   if (!move) return <Redirect href="/form-check" />;
-  return <Guide move={move} cameraOff={camera === 'off'} />;
+  // From a session, the side and goal chosen in setup; otherwise the move's own goal.
+  return <Guide move={move} cameraOff={camera === 'off'} goal={goalOf(move, goal)} side={sideOf(side)} />;
 }
 
 /** The weight in today's plan for this move, e.g. '3 × 12 · 30 lb' gives '30 lb'. */
@@ -39,12 +42,12 @@ const plannedWeight = (move: MoveProfile) =>
     .find((item) => item.move.id === move.id)
     ?.detail.match(/·\s*(\d+(?:\.\d+)?\s*lb)\s*$/)?.[1];
 
-function Guide({ move, cameraOff }: { move: MoveProfile; cameraOff: boolean }) {
+function Guide({ move, cameraOff, goal: planned, side }: { move: MoveProfile; cameraOff: boolean; goal: Goal; side?: Side }) {
   const insets = useSafeAreaInsets();
   const { saveResult } = useFormCheck();
   const [howTo, setHowTo] = useState<MoveProfile | null>(null);
-  const hold = move.goal.type === 'hold';
-  const goal = move.goal.type === 'hold' ? move.goal.seconds : move.goal.reps;
+  const hold = planned.type === 'hold';
+  const goal = planned.type === 'hold' ? planned.seconds : planned.reps;
   const step = hold ? 5 : 1;
   const max = hold ? 600 : 99;
   const [amount, setAmount] = useState(goal);
@@ -68,7 +71,8 @@ function Guide({ move, cameraOff }: { move: MoveProfile; cameraOff: boolean }) {
       await saveResult({
         id: `${move.id}-${now}`,
         move: move.id,
-        goal: move.goal,
+        ...(side ? { side } : {}),
+        goal: planned,
         ...(hold ? { reps: 0, holdSeconds: amount } : { reps: amount }),
         records: [],
         endedAt: now,

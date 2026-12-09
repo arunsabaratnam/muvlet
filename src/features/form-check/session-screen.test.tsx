@@ -61,9 +61,22 @@ test('Use the guide instead goes to the guide, and Back leaves without recording
   session.status = 'undetermined';
   await renderSession();
   await fireEvent.press(screen.getByRole('button', { name: 'Use the guide instead' }));
-  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl' } });
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', side: 'left', goal: '10' } });
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   expect(router.back).toHaveBeenCalled();
+});
+
+test('the guide gets the side and goal chosen in setup', async () => {
+  session.status = 'undetermined';
+  await renderSession({ side: 'right', goal: '12' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Use the guide instead' }));
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', side: 'right', goal: '12' } });
+  // A move with no side to choose sends none.
+  await screen.unmount();
+  jest.mocked(router.replace).mockClear();
+  session.status = 'denied';
+  await renderSession({ move: 'bodyweight-squat', side: 'left', goal: '15' });
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bodyweight-squat', goal: '15', camera: 'off' } });
 });
 
 test('a refused iOS prompt lands on the guide with the camera banner, once', async () => {
@@ -79,7 +92,7 @@ test('a refused iOS prompt lands on the guide with the camera banner, once', asy
   await act(async () => {});
   await act(() => jest.advanceTimersByTime(1000));
   expect(router.replace).toHaveBeenCalledTimes(1);
-  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', side: 'left', goal: '10', camera: 'off' } });
   expect(permissionStatus).toHaveBeenCalledTimes(1);
 });
 
@@ -95,13 +108,13 @@ test('granted skips the ask', async () => {
 test.each(['denied', 'restricted'] as const)('%s lands on the guide with the camera banner', async value => {
   session.status = value;
   await renderSession();
-  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', side: 'left', goal: '10', camera: 'off' } });
   expect(screen.queryByTestId('pose-camera')).toBeNull();
 });
 
 test('no camera integration (Android/web) goes straight to the guide', async () => {
   await renderSession({}, null);
-  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
+  expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', side: 'left', goal: '10', camera: 'off' } });
 });
 
 test('an unknown move redirects to the library', async () => {

@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, StyleSheet } from 'react-native';
 
 import { startDevFeed } from './dev-feed';
-import type { Goal, MoveProfile } from './moves/types';
+import type { MoveProfile } from './moves/types';
 import { getPoseCamera } from './pose-camera';
-import { useRouteMove } from './route-move';
+import { goalOf, useRouteMove } from './route-move';
 import { isEmpty, reduce, resultOf, startSession, type Phase, type SessionEvent } from './session';
 import { CameraAsk } from './session/camera-ask';
 import { CheckIn } from './session/check-in';
@@ -25,13 +25,6 @@ type Camera = ReturnType<typeof getPoseCamera>;
 /** The camera runs in these phases and in no others, so leaving one stops it and entering one restarts it. */
 const CAMERA_PHASES: Phase[] = ['frame', 'countdown', 'live', 'checkIn', 'lost'];
 const TICK_MS = 250;
-/** A goal from the route, or the profile's when it is missing or not a whole number in range. */
-function goalOf(move: MoveProfile, param?: string): Goal {
-  const n = Number(param);
-  const ok = param !== undefined && Number.isInteger(n) && n >= move.goalMin && n <= move.goalMax;
-  if (move.goal.type === 'hold') return { type: 'hold', seconds: ok ? n : move.goal.seconds };
-  return { type: 'reps', reps: ok ? n : move.goal.reps };
-}
 
 /** One form check set: asks for the camera, gets you in frame, counts down, then runs the set. */
 export function SessionScreen({ camera }: { camera?: Camera }) {
@@ -75,10 +68,11 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const leaving = useRef(false);
   const request = useRef(0);
 
+  // The guide logs the side and goal chosen in setup.
   const toGuide = useCallback((cameraOff: boolean) => router.replace({
     pathname: '/form-check/guide/[move]',
-    params: { move: move.id, ...(cameraOff ? { camera: 'off' } : {}) },
-  }), [move.id]);
+    params: { move: move.id, ...(move.sideQuestion ? { side } : {}), goal: String(goalNumber), ...(cameraOff ? { camera: 'off' } : {}) },
+  }), [move.id, move.sideQuestion, side, goalNumber]);
 
   // No camera here, or no permission: the guide, with its camera banner.
   const noCamera = !demo && (!camera || permission === 'denied' || permission === 'restricted');
