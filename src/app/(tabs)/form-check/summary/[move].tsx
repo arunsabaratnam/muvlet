@@ -1,1 +1,1 @@
-export { default } from '@/features/form-check/move-placeholder';
+export { default } from '@/features/form-check/summary-screen';
