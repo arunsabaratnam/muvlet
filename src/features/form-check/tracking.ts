@@ -71,6 +71,23 @@ export function loseTracking(state: TrackingState, problem?: TrackingState['prob
   };
 }
 
+/** The joints each rule needs: both sides for the front-on squat, the chosen side otherwise. */
+export function requiredJoints(exercise: Exercise, side: Side): Joint[] {
+  return exercise === 'squat'
+    ? ['leftShoulder', 'rightShoulder', 'leftHip', 'rightHip', 'leftKnee', 'rightKnee', 'leftAnkle', 'rightAnkle']
+    : exercise === 'curl'
+      ? [`${side}Shoulder`, `${side}Elbow`, `${side}Wrist`, `${side}Hip`]
+      : [`${side}Shoulder`, `${side}Elbow`, `${side}Hip`, `${side}Knee`, `${side}Ankle`];
+}
+
+/** The required joints that are missing, unsure (confidence under 0.5) or within 3% of an edge. */
+export function hiddenJoints(frame: PoseFrame, required: Joint[]): Joint[] {
+  return required.filter(name => {
+    const p = frame.joints[name];
+    return !p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.confidence) || p.confidence < 0.5 || p.x < 0.03 || p.x > 0.97 || p.y < 0.03 || p.y > 0.97;
+  });
+}
+
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 /** Safety cues come first, then the profile order; the first one found is shown. */
@@ -114,15 +131,7 @@ export function track(state: TrackingState, exercise: Exercise, side: Side, fram
   if (state.lastTimestamp !== undefined && frame.timestamp <= state.lastTimestamp) return state;
   if (frame.people !== 1) return loseTracking(state, frame.people > 1 ? 'crowd' : 'nobody');
   if (!Number.isFinite(frame.aspectRatio) || frame.aspectRatio <= 0) return loseTracking(state, 'pose');
-  const required: Joint[] = exercise === 'squat'
-    ? ['leftShoulder', 'rightShoulder', 'leftHip', 'rightHip', 'leftKnee', 'rightKnee', 'leftAnkle', 'rightAnkle']
-    : exercise === 'curl'
-      ? [`${side}Shoulder`, `${side}Elbow`, `${side}Wrist`, `${side}Hip`]
-      : [`${side}Shoulder`, `${side}Elbow`, `${side}Hip`, `${side}Knee`, `${side}Ankle`];
-  const hidden = required.filter(name => {
-    const p = frame.joints[name];
-    return !p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.confidence) || p.confidence < 0.5 || p.x < 0.03 || p.x > 0.97 || p.y < 0.03 || p.y > 0.97;
-  });
+  const hidden = hiddenJoints(frame, requiredJoints(exercise, side));
   if (hidden.length) return loseTracking(state, 'hidden', hidden);
   const elapsed = state.lastTimestamp === undefined ? 0 : frame.timestamp - state.lastTimestamp;
   const base = elapsed > 500 ? loseTracking(state) : state;
