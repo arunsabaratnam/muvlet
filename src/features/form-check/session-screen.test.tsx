@@ -1,17 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { createElement, type ReactNode } from 'react';
-import { AppState, View, type AppStateStatus } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
-import { foodDb, uncappedText } from '@/features/nutrition/test-utils';
-import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
-import { DbContext } from '@/lib/db/context';
-import { serialized } from '@/lib/db/serial';
+import { uncappedText } from '@/features/nutrition/test-utils';
 
-import type { PermissionStatus, PoseCameraProps } from './pose-camera';
-import { SessionScreen } from './session-screen';
-import { FormCheckProvider } from './store';
+import { appState, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session } from './session-test-kit';
 import { curlFrames, FRAME_MS } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -42,67 +35,16 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('./pose-camera', () => ({ getPoseCamera: () => null }));
 
-const params = useLocalSearchParams as jest.Mock;
-let appState: (state: AppStateStatus) => void;
-let camera: PoseCameraProps | undefined;
-let status: PermissionStatus;
-const requestPermission = jest.fn<Promise<boolean>, []>();
-const permissionStatus = jest.fn(() => status);
-
-const fake = () => ({
-  Camera: (props: PoseCameraProps) => {
-    camera = props;
-    return createElement(View, { testID: 'pose-camera' });
-  },
-  requestPermission,
-  permissionStatus,
-});
-
-async function renderSession(route: Record<string, string> = {}, cam: ReturnType<typeof fake> | null = fake()) {
-  params.mockReturnValue({ move: 'bicep-curl', side: 'left', goal: '10', ...route });
-  const db = await foodDb({ answers: { goal: 'Get stronger' } });
-  const wrap = ({ children }: { children: ReactNode }) => (
-    <DbContext value={serialized(db)}>
-      <NutritionSettingsProvider>
-        <FormCheckProvider>{children}</FormCheckProvider>
-      </NutritionSettingsProvider>
-    </DbContext>
-  );
-  await render(<SessionScreen camera={cam} />, { wrapper: wrap });
-}
-
-/** Sends the frames to the mounted camera, one every 125 ms of the (fake) clock. */
-async function play(count: number, frames = curlFrames(0, { lead: 6000 })) {
-  for (let i = 0; i < count; i++) {
-    await act(() => camera?.onPose({ nativeEvent: frames[i].frame }));
-    await act(() => jest.advanceTimersByTime(FRAME_MS));
-  }
-}
-
 /** Presses a button whose handler waits on something the test settles later; `fireEvent` would wait for it. */
 const pressAndLeaveOpen = (name: string) => act(async () => { void screen.getByRole('button', { name }).props.onClick({}); });
 
+prepareSessionTests();
 beforeEach(() => {
-  jest.clearAllMocks();
-  jest.useFakeTimers();
-  jest.setSystemTime(1_000_000);
-  status = 'granted';
-  camera = undefined;
   mockBlur = undefined;
-  requestPermission.mockReset().mockResolvedValue(true);
-  permissionStatus.mockReset().mockImplementation(() => status);
-  jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, callback) => {
-    appState = callback;
-    return { remove: jest.fn() };
-  });
-});
-afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
 });
 
 test('undetermined permission shows the ask; Turn on the camera asks iOS', async () => {
-  status = 'undetermined';
+  session.status = 'undetermined';
   await renderSession();
   expect(screen.getByText('I need your camera to see your form')).toBeOnTheScreen();
   expect(screen.getByText('Video never leaves this phone')).toBeOnTheScreen();
@@ -115,7 +57,7 @@ test('undetermined permission shows the ask; Turn on the camera asks iOS', async
 });
 
 test('Use the guide instead goes to the guide, and Back leaves without recording', async () => {
-  status = 'undetermined';
+  session.status = 'undetermined';
   await renderSession();
   await fireEvent.press(screen.getByRole('button', { name: 'Use the guide instead' }));
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl' } });
@@ -124,10 +66,10 @@ test('Use the guide instead goes to the guide, and Back leaves without recording
 });
 
 test('a refused iOS prompt lands on the guide with the camera banner, once', async () => {
-  status = 'undetermined';
+  session.status = 'undetermined';
   // iOS reports denied from then on.
   requestPermission.mockImplementation(async () => {
-    status = 'denied';
+    session.status = 'denied';
     return false;
   });
   await renderSession();
@@ -145,12 +87,12 @@ test('granted skips the ask', async () => {
   expect(screen.queryByText('I need your camera to see your form')).toBeNull();
   expect(screen.getByText('Get in frame')).toBeOnTheScreen();
   expect(screen.getByText('Bicep curl · left arm · 10 reps')).toBeOnTheScreen();
-  expect(camera?.active).toBe(true);
-  expect(camera?.style).toEqual({ position: 'absolute', width: 1, height: 1, opacity: 0 });
+  expect(session.camera?.active).toBe(true);
+  expect(session.camera?.style).toEqual({ position: 'absolute', width: 1, height: 1, opacity: 0 });
 });
 
 test.each(['denied', 'restricted'] as const)('%s lands on the guide with the camera banner', async value => {
-  status = value;
+  session.status = value;
   await renderSession();
   expect(router.replace).toHaveBeenCalledWith({ pathname: '/form-check/guide/[move]', params: { move: 'bicep-curl', camera: 'off' } });
   expect(screen.queryByTestId('pose-camera')).toBeNull();
@@ -183,12 +125,12 @@ test('blur stops the camera', async () => {
 
 test('a native status message stops the camera', async () => {
   await renderSession();
-  await act(() => camera?.onStatus({ nativeEvent: { message: 'Camera interrupted.' } }));
+  await act(() => session.camera?.onStatus({ nativeEvent: { message: 'Camera interrupted.' } }));
   expect(screen.queryByTestId('pose-camera')).toBeNull();
 });
 
 test('inactive during the ask keeps the ask, and the answer still counts', async () => {
-  status = 'undetermined';
+  session.status = 'undetermined';
   let answer: (granted: boolean) => void = () => {};
   requestPermission.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
   await renderSession();
@@ -200,7 +142,7 @@ test('inactive during the ask keeps the ask, and the answer still counts', async
 });
 
 test('background during the ask cancels it, and a late answer is ignored', async () => {
-  status = 'undetermined';
+  session.status = 'undetermined';
   let answer: (granted: boolean) => void = () => {};
   requestPermission.mockReturnValue(new Promise<boolean>(resolve => { answer = resolve; }));
   await renderSession();
@@ -232,7 +174,7 @@ test('the countdown runs 3, 2, 1 and then the set is live', async () => {
   // Standing still, a frame every 125 ms.
   const stand = async (ms: number) => {
     for (let t = 0; t < ms; t += FRAME_MS) {
-      await act(() => camera?.onPose({ nativeEvent: still }));
+      await act(() => session.camera?.onPose({ nativeEvent: still }));
       await act(() => jest.advanceTimersByTime(FRAME_MS));
     }
   };
@@ -245,8 +187,8 @@ test('the countdown runs 3, 2, 1 and then the set is live', async () => {
   expect(screen.getByLabelText('Starting in 1')).toBeOnTheScreen();
   await stand(1000);
   expect(screen.queryByText('Get into position')).toBeNull();
-  expect(screen.getByText('live')).toBeOnTheScreen();
-  expect(screen.getByText('0')).toBeOnTheScreen();
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(screen.getByLabelText('0 of 10 reps')).toBeOnTheScreen();
   expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
 });
 
@@ -274,7 +216,7 @@ test('the goal falls back to the profile goal when the param is missing or inval
 });
 
 test('text is capped', async () => {
-  status = 'undetermined';
+  session.status = 'undetermined';
   await renderSession();
   expect(uncappedText()).toEqual([]);
   await fireEvent.press(screen.getByRole('button', { name: 'Turn on the camera' }));
@@ -283,12 +225,12 @@ test('text is capped', async () => {
   await play(14);
   expect(screen.getByText('3')).toBeOnTheScreen();
   expect(uncappedText(['3'])).toEqual([]);
-  // Stand still through the countdown to the live placeholder; its count is a display numeral.
+  // Stand still through the countdown to the live set; its count is a display numeral.
   const still = curlFrames(0, { lead: 0 })[0].frame;
   for (let t = 0; t < 3000; t += FRAME_MS) {
-    await act(() => camera?.onPose({ nativeEvent: still }));
+    await act(() => session.camera?.onPose({ nativeEvent: still }));
     await act(() => jest.advanceTimersByTime(FRAME_MS));
   }
-  expect(screen.getByText('live')).toBeOnTheScreen();
-  expect(uncappedText(['0'])).toEqual([]);
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(uncappedText(['0', '/ 10'])).toEqual([]);
 });

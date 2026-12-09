@@ -1,16 +1,21 @@
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet } from 'react-native';
+import { Alert, AppState, StyleSheet } from 'react-native';
 
 import { startDevFeed } from './dev-feed';
 import type { Goal, MoveProfile } from './moves/types';
 import { getPoseCamera } from './pose-camera';
 import { useRouteMove } from './route-move';
-import { reduce, startSession, type Phase, type SessionEvent } from './session';
+import { reduce, resultOf, startSession, type Phase, type SessionEvent } from './session';
 import { CameraAsk } from './session/camera-ask';
+import { CheckIn } from './session/check-in';
 import { Countdown } from './session/countdown';
 import { GetInFrame } from './session/get-in-frame';
-import { InSet } from './session/in-set';
+import { LiveSet } from './session/live-set';
+import { Lost } from './session/lost';
+import { Paused } from './session/paused';
+import { Resume } from './session/resume';
+import { SetDone, SUMMARY_AFTER_MS } from './session/set-done';
 import { useFormCheck } from './store';
 import type { PoseFrame, Side } from './tracking';
 
@@ -37,7 +42,8 @@ export function SessionScreen({ camera }: { camera?: Camera }) {
 
 function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }) {
   const params = useLocalSearchParams<{ side?: string; goal?: string; demo?: string }>();
-  const { settings } = useFormCheck();
+  const store = useFormCheck();
+  const { settings } = store;
   const [camera] = useState(() => (given === undefined ? getPoseCamera() : given));
   const demo = __DEV__ && params.demo === '1';
   const side: Side = params.side === 'right' ? 'right' : 'left';
@@ -116,6 +122,35 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
     return startDevFeed(move, frame, side);
   }, [demo, cameraOn, move, side, frame]);
 
+  // The store's functions change with every save; the hand-off below uses the latest.
+  const latestStore = useRef(store);
+  useEffect(() => {
+    latestStore.current = store;
+  });
+
+  // Set done stays a moment, then the summary opens with the set, saved or not. A done state
+  // never changes, so this hands over once.
+  const done = phase === 'done' ? state : undefined;
+  const handedOver = useRef(false);
+  useEffect(() => {
+    if (!done || handedOver.current) return;
+    const timer = setTimeout(() => {
+      handedOver.current = true;
+      const result = { ...resultOf(done), id: `${move.id}-${done.endedAt}` };
+      const { setPending, saveResult } = latestStore.current;
+      setPending(result);
+      saveResult(result).catch(() => Alert.alert("Couldn't save that", 'Your set is still shown.'));
+      router.replace({ pathname: '/form-check/summary/[move]', params: { move: move.id } });
+    }, SUMMARY_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [done, move.id]);
+
+  const pause = useCallback(() => dispatch({ type: 'tap' }), [dispatch]);
+  const carryOn = useCallback(() => dispatch({ type: 'carryOn', now: Date.now() }), [dispatch]);
+  const end = useCallback(() => dispatch({ type: 'end', now: Date.now() }), [dispatch]);
+  const hurt = useCallback((area: string) => dispatch({ type: 'hurt', area, now: Date.now() }), [dispatch]);
+  const redo = useCallback(() => dispatch({ type: 'redo', now: Date.now() }), [dispatch]);
+
   async function ask() {
     if (!camera || asking) return;
     setAsking(true);
@@ -144,7 +179,12 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
           frame={seen && seen.at === state.lastFrameAt ? seen.frame : undefined} />
       )}
       {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={leave} />}
-      {!['ask', 'frame', 'countdown'].includes(phase) && <InSet state={state} />}
+      {phase === 'live' && <LiveSet state={state} frame={seen?.frame} onPause={pause} />}
+      {phase === 'lost' && <Lost state={state} frame={seen?.frame} onPause={pause} />}
+      {phase === 'checkIn' && <CheckIn state={state} onPause={pause} />}
+      {phase === 'paused' && <Paused state={state} onCarryOn={carryOn} onEnd={end} onHurt={hurt} />}
+      {phase === 'resume' && <Resume state={state} onCarryOn={carryOn} onEnd={end} onRedo={redo} />}
+      {phase === 'done' && <SetDone state={state} />}
       {Camera ? (
         <Camera style={styles.camera} active
           onPose={({ nativeEvent }) => frame(nativeEvent)}
