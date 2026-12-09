@@ -9,8 +9,11 @@ import { DbContext } from '@/lib/db/context';
 import { getJson, setJson } from '@/lib/db/kv';
 import { serialized } from '@/lib/db/serial';
 
+import { moveById } from './moves/profiles';
+import { reduce, resultOf, startSession } from './session';
 import { DEFAULT_SETTINGS, FormCheckProvider, useFormCheck, type SetResult } from './store';
 import SummaryScreen from './summary-screen';
+import { plankFrames } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 jest.mock('react-native-reanimated', () => ({
@@ -168,12 +171,28 @@ test('a hold shows the time and no chart', async () => {
   await screen.findByText('Set summary');
   expect(screen.getByTestId('result-count')).toHaveTextContent('0:42');
   expect(screen.getByText('of 0:45 · nice effort')).toBeOnTheScreen();
-  expect(screen.getByText('Hips stayed level')).toBeOnTheScreen();
+  expect(screen.getByText('Hips never piked up')).toBeOnTheScreen();
   expect(screen.getByText('Lift your hips a little')).toBeOnTheScreen();
   expect(screen.queryByText('Good rep')).toBeNull();
   expect(screen.queryByTestId('rep-1')).toBeNull();
   expect(screen.queryByText('Fix')).toBeNull();
   expect(screen.queryByText(/reps\b/)).toBeNull();
+});
+
+test('a plank whose hips sagged says so, not that they stayed level', async () => {
+  let state = startSession(moveById('forearm-plank')!, 'left', { type: 'hold', seconds: 60 }, true);
+  // Level through Get in frame and the countdown, then 3 s held, then the hips sag.
+  const frames = [...plankFrames(7), ...plankFrames(2, { start: 7125, hips: 'sag' })];
+  for (const { frame, at } of frames) state = reduce(state, { type: 'frame', frame, now: at }, []);
+  state = reduce(state, { type: 'end', now: 9500 }, []);
+  await renderSummary('forearm-plank', { pending: { ...resultOf(state), id: 'sagged' } });
+  expect(await screen.findByText('Hips sagged')).toBeOnTheScreen();
+  expect(screen.getByTestId('result-count')).toHaveTextContent('0:03');
+  expect(screen.queryByText('Hips stayed level')).toBeNull();
+  expect(screen.getByText('Hips never piked up')).toBeOnTheScreen();
+  expect(screen.getByText('Your focus next set')).toBeOnTheScreen();
+  expect(screen.getByText('Lift your hips a little')).toBeOnTheScreen();
+  expect(screen.queryByText('Keep it up')).toBeNull();
 });
 
 test('a hurt set says to rest', async () => {

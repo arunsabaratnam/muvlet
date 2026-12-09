@@ -293,8 +293,40 @@ describe('session', () => {
     expect(state.records).toHaveLength(3);
   });
 
+  it('backgrounding before the set has anything to keep goes back to Get in frame', () => {
+    const fresh = startSession(curl, 'left', curl.goal, true);
+    const checking = feed(fresh, curlFrames(0, { lead: 500 })).state;
+    expect(checking).toMatchObject({ phase: 'frame', readySince: 0, lastFrameAt: 500 });
+    // The phone may have moved: the checks start again from frames seen from now on.
+    const again = send(checking, { type: 'background', now: 600 });
+    expect(again).toMatchObject({ phase: 'frame', checks: { steady: false, inView: false, light: false, onlyYou: false }, tracking: { reps: 0 } });
+    expect(again.readySince).toBeUndefined();
+    expect(again.lastFrameAt).toBeUndefined();
+    expect(again.pausedAt).toBeUndefined();
+    expect(again.pausedBy).toBeUndefined();
+    // From the countdown too, and the next countdown waits for a fresh second of checks.
+    const counting = feed(fresh, curlFrames(0, { lead: 1500 })).state;
+    expect(counting.phase).toBe('countdown');
+    const back = send(counting, { type: 'background', now: 1600 });
+    expect(back).toMatchObject({ phase: 'frame', checks: { steady: false, inView: false, light: false, onlyYou: false } });
+    expect(feed(back, curlFrames(0, { start: 5000, lead: 875 })).state.phase).toBe('frame');
+    expect(feed(back, curlFrames(0, { start: 5000, lead: 1000 })).state.phase).toBe('countdown');
+    // A plank's countdown with no time held yet.
+    const planking = feed(startSession(plank, 'left', plank.goal, true), plankFrames(2)).state;
+    expect(send(planking, { type: 'background', now: 2100 }).phase).toBe('frame');
+
+    // With reps, the countdown after Carry on still asks to pick up where you left off.
+    const live = feed(goLive(curl), curlFrames(1, { start: 4125 })).state;
+    expect(send(send(send(live, { type: 'tap' }), { type: 'carryOn', now: 9000 }), { type: 'background', now: 9100 }).phase).toBe('resume');
+    // So does a live set, even before its first rep.
+    expect(send(goLive(curl), { type: 'background', now: 4200 }).phase).toBe('resume');
+    // The camera stopping by itself always does: only Carry on starts it again.
+    expect(send(checking, { type: 'cameraStopped', now: 600 })).toMatchObject({ phase: 'resume', pausedAt: 600, pausedBy: 'background' });
+    expect(send(startSession(curl, 'left', curl.goal, false), { type: 'cameraStopped', now: 600 }).phase).toBe('ask');
+  });
+
   it('background then redo starts over', () => {
-    expect(send(startSession(curl, 'left', curl.goal, true), { type: 'background', now: 5 }).phase).toBe('resume');
+    expect(send(startSession(curl, 'left', curl.goal, true), { type: 'cameraStopped', now: 5 }).phase).toBe('resume');
     expect(send(startSession(curl, 'left', curl.goal, false), { type: 'background', now: 5 }).phase).toBe('ask');
 
     const live = feed(goLive(curl), curlFrames(2, { start: 4125 })).state;
@@ -339,6 +371,30 @@ describe('session', () => {
     expect(send(send(state, { type: 'tap' }), { type: 'carryOn', now: at + 70_000 })).toMatchObject({ phase: 'countdown', countdownAt: at + 70_000 });
   });
 
+  it('cancel after carry on goes back to paused with the count; before the set has started it does nothing', () => {
+    const live = feed(goLive(curl), curlFrames(2, { start: 4125 })).state;
+    const at = next(live);
+    const counting = send(send(live, { type: 'tap' }), { type: 'carryOn', now: at });
+    expect(counting.phase).toBe('countdown');
+    const paused = send(counting, { type: 'cancel' });
+    expect(paused).toMatchObject({ phase: 'paused', pausedBy: 'tap', records: live.records, tracking: { reps: 2 } });
+    const framing = send(send(live, { type: 'background', now: at }), { type: 'carryOn', now: at + 1000 });
+    expect(framing.phase).toBe('frame');
+    expect(send(framing, { type: 'cancel' })).toMatchObject({ phase: 'paused', pausedBy: 'tap', records: live.records });
+    // A hold with time held counts too.
+    const held = feed(goLive(plank), plankFrames(2, { start: 4125 })).state;
+    expect(send(send(send(held, { type: 'tap' }), { type: 'carryOn', now: 7000 }), { type: 'cancel' }).phase).toBe('paused');
+
+    // Nothing counted yet: the screen leaves instead.
+    const fresh = startSession(curl, 'left', curl.goal, true);
+    expect(send(fresh, { type: 'cancel' })).toBe(fresh);
+    const countdown = feed(fresh, curlFrames(0, { lead: 1500 })).state;
+    expect(countdown.phase).toBe('countdown');
+    expect(send(countdown, { type: 'cancel' })).toBe(countdown);
+    // Only Get in frame and the countdown have Cancel.
+    expect(send(live, { type: 'cancel' })).toBe(live);
+  });
+
   it('a muted cue never shows', () => {
     const live = goLive(curl);
     const frames = curlFrames(3, { start: next(live), drift: true });
@@ -374,6 +430,22 @@ describe('session', () => {
     const { states } = feed(live, [...plankFrames(1, { start: 4125, hips: 'sag' }), ...plankFrames(4, { start: 5250, hips: 'high' })], muted);
     expect(states[0].cue).toEqual({ id: 'hips-sag', since: 4125 });
     expect(states.some(s => s.cue?.id === 'hips-high')).toBe(false);
+  });
+
+  it('a hold keeps the cues it showed as one record, leaving out muted ones', () => {
+    const muted = ['hips-high'];
+    const live = goLive(plank, { muted });
+    const frames = [...plankFrames(1, { start: 4125, hips: 'high' }), ...plankFrames(1, { start: 5250, hips: 'sag' }), ...plankFrames(1, { start: 6375 })];
+    const ended = (state: SessionState) => resultOf(send(state, { type: 'end', now: 7500 }, muted));
+    // The range is the last frame's: hips back in line.
+    expect(ended(feed(live, frames, muted).state).records).toEqual([{ range: 0.5, cues: ['hips-sag'] }]);
+    expect(ended(feed(live, frames).state).records).toEqual([{ range: 0.5, cues: ['hips-high', 'hips-sag'] }]);
+    // A clean hold keeps no record, and the countdown's frames never add one.
+    const sagged = feed(startSession(plank, 'left', plank.goal, true), [...plankFrames(1), ...plankFrames(2, { start: 1125, hips: 'sag' })]).state;
+    expect(sagged).toMatchObject({ phase: 'countdown', tracking: { cueId: 'hips-sag' } });
+    const level = feed(sagged, plankFrames(1, { start: 3250 })).state;
+    expect(level.phase).toBe('live');
+    expect(ended(level).records).toEqual([]);
   });
 
   it('a duplicate frame never adds a record', () => {

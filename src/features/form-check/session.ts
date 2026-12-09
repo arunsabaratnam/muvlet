@@ -30,6 +30,11 @@ export type SessionState = {
   records: RepRecord[];
   /** Mirrors `tracking.holdMs` during the set. */
   holdMs: number;
+  /**
+   * A hold has no reps, so it keeps one record while live: the range of the last frame that saw
+   * you and each cue the tracker reported, muted ones left out (as on screen).
+   */
+  holdRecord: RepRecord;
   /** The cue on screen, shown since `since`. Only set while live. */
   cue?: { id: CueId; since: number };
   /** Internal: when the tracker last reported the shown cue. */
@@ -46,7 +51,11 @@ export type SessionState = {
 export type SessionEvent =
   | { type: 'allowed'; now: number } | { type: 'frame'; frame: PoseFrame; now: number } | { type: 'tick'; now: number }
   | { type: 'tap' } | { type: 'carryOn'; now: number } | { type: 'end'; now: number } | { type: 'hurt'; area: string; now: number }
-  | { type: 'background'; now: number } | { type: 'redo'; now: number } | { type: 'hold'; held: boolean };
+  | { type: 'background'; now: number } | { type: 'redo'; now: number } | { type: 'hold'; held: boolean }
+  /** The camera stopped by itself (iOS interrupted it); only Carry on starts it again. */
+  | { type: 'cameraStopped'; now: number }
+  /** Cancel on Get in frame or the countdown, once the set has something to keep. */
+  | { type: 'cancel' };
 
 /** All four checks hold this long before the countdown starts. */
 const READY_MS = 1000;
@@ -61,13 +70,19 @@ const LIGHT = 0.6;
 
 const IN_SET: Phase[] = ['live', 'checkIn', 'lost'];
 const STOPPED: Phase[] = ['paused', 'resume'];
-const CAMERA: Phase[] = ['frame', 'countdown', ...IN_SET];
+/** The camera runs in these phases and in no others, so leaving one stops it and entering one restarts it. */
+export const CAMERA_PHASES: Phase[] = ['frame', 'countdown', ...IN_SET];
 const NO_CHECKS: FrameCheck = { steady: false, inView: false, light: false, onlyYou: false };
+
+/** Nothing to keep yet: no reps, or under a second held (it would show as 0:00). */
+export function isEmpty(state: SessionState) {
+  return state.goal.type === 'hold' ? state.holdMs < 1000 : state.tracking.reps === 0;
+}
 
 export function startSession(move: MoveProfile, side: Side, goal: Goal, cameraKnownAllowed: boolean): SessionState {
   return {
     phase: cameraKnownAllowed ? 'frame' : 'ask', move, side, goal, tracking: initialTracking(),
-    checks: NO_CHECKS, countdown: 3, records: [], holdMs: 0,
+    checks: NO_CHECKS, countdown: 3, records: [], holdMs: 0, holdRecord: { range: 0, cues: [] },
   };
 }
 
@@ -83,16 +98,17 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
     case 'tap':
       return IN_SET.includes(phase) ? { ...offScreen(state), phase: 'paused', pausedBy: 'tap' } : state;
     case 'background':
-      return CAMERA.includes(phase) ? { ...offScreen(state), phase: 'resume', pausedAt: event.now, pausedBy: 'background', readySince: undefined } : state;
+      if (!CAMERA_PHASES.includes(phase)) return state;
+      // Nothing to pick up yet: Get in frame again once you're back.
+      if ((phase === 'frame' || phase === 'countdown') && isEmpty(state)) return reframe(state);
+      return toResume(state, event.now);
+    case 'cameraStopped':
+      return CAMERA_PHASES.includes(phase) ? toResume(state, event.now) : state;
     case 'carryOn': {
       if (!STOPPED.includes(phase)) return state;
+      if (phase === 'resume') return reframe(state);
       // No partial rep carries over, and the squat calibrates again during the countdown.
-      const carried = { ...state, tracking: loseTracking(state.tracking), pausedAt: undefined, pausedBy: undefined };
-      // After an interruption the phone may have moved, so Get in frame checks again first, from
-      // frames seen from now on.
-      return phase === 'resume'
-        ? { ...carried, phase: 'frame', checks: NO_CHECKS, readySince: undefined, lastFrameAt: undefined }
-        : toCountdown(carried, event.now);
+      return toCountdown({ ...state, tracking: loseTracking(state.tracking), pausedAt: undefined, pausedBy: undefined }, event.now);
     }
     case 'end':
       return [...IN_SET, ...STOPPED].includes(phase) ? { ...offScreen(state), phase: 'done', endedAt: event.now } : state;
@@ -103,15 +119,21 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
     case 'hold':
       // Let go, the countdown waits for a fresh second of all four checks.
       return state.held === event.held ? state : { ...state, held: event.held, readySince: undefined };
+    case 'cancel':
+      // Back to Paused, where the set can end with what it has; before that, the screen just leaves.
+      return (phase === 'frame' || phase === 'countdown') && !isEmpty(state)
+        ? { ...offScreen(state), phase: 'paused', pausedBy: 'tap', readySince: undefined }
+        : state;
   }
 }
 
 export function resultOf(state: SessionState): Omit<SetResult, 'id'> {
-  const { move, side, goal, records, hurt } = state;
+  const { move, side, goal, records, holdRecord, hurt } = state;
   return {
     move: move.id, side, goal, reps: state.tracking.reps,
     ...(goal.type === 'hold' ? { holdSeconds: Math.round(state.holdMs / 1000) } : {}),
-    records,
+    // A hold's one record, kept once a cue came up.
+    records: goal.type === 'hold' ? (holdRecord.cues.length ? [holdRecord] : []) : records,
     // Only a done state has endedAt; otherwise the last moment the set saw you.
     endedAt: state.endedAt ?? state.lastFrameAt ?? 0,
     ...(hurt !== undefined ? { hurt } : {}),
@@ -136,7 +158,7 @@ function onFrame(state: SessionState, frame: PoseFrame, now: number, muted: CueI
   // higher count is a new rep.
   const counted = tracking.reps > state.tracking.reps;
   const records = counted ? [...state.records, tracking.lastRep ?? { range: tracking.range, cues: [] }] : state.records;
-  let next: SessionState = { ...state, tracking, records, holdMs: tracking.holdMs, lastFrameAt: now };
+  let next: SessionState = { ...state, tracking, records, holdMs: tracking.holdMs, holdRecord: held(state, tracking, muted), lastFrameAt: now };
   const { goal } = state;
   if (goal.type === 'reps' ? tracking.reps >= goal.reps : tracking.holdMs >= goal.seconds * 1000) {
     return { ...offScreen(next), phase: 'done', endedAt: now };
@@ -206,9 +228,38 @@ function countDown(state: SessionState, now: number): SessionState {
   return countdown === state.countdown ? state : { ...state, countdown };
 }
 
+/** Interrupted: Pick up where you left off? */
+function toResume(state: SessionState, now: number): SessionState {
+  return { ...offScreen(state), phase: 'resume', pausedAt: now, pausedBy: 'background', readySince: undefined };
+}
+
+/**
+ * Get in frame again after an interruption. The phone may have moved, so the four checks start
+ * over from frames seen from now on; no partial rep carries over, and the squat calibrates again.
+ */
+function reframe(state: SessionState): SessionState {
+  return {
+    ...offScreen(state), phase: 'frame', tracking: loseTracking(state.tracking), checks: NO_CHECKS,
+    readySince: undefined, lastFrameAt: undefined, pausedAt: undefined, pausedBy: undefined,
+  };
+}
+
 /** Leaving the live screen: no cue, and the next run without you starts fresh. */
 function offScreen(state: SessionState): SessionState {
   return { ...state, cue: undefined, cueSeenAt: undefined, problemSince: undefined };
+}
+
+const isSafety = (move: MoveProfile, id: CueId) => move.cues.find(cue => cue.id === id)?.safety === true;
+/** A muted cue never shows unless its profile entry is a safety cue. */
+const shows = (move: MoveProfile, id: CueId, muted: CueId[]) => isSafety(move, id) || !muted.includes(id);
+
+/** A hold's record after this frame: only a frame that sees you changes it. */
+function held(state: SessionState, tracking: TrackingState, muted: CueId[]): RepRecord {
+  const { holdRecord } = state;
+  if (state.goal.type !== 'hold' || !tracking.visible) return holdRecord;
+  const id = tracking.cueId;
+  const fresh = id !== undefined && shows(state.move, id, muted) && !holdRecord.cues.includes(id);
+  return { range: tracking.range, cues: fresh ? [...holdRecord.cues, id] : holdRecord.cues };
 }
 
 /**
@@ -217,8 +268,8 @@ function offScreen(state: SessionState): SessionState {
  * one is a safety cue; a shown cue clears 2.5 s after the tracker last reported it.
  */
 function withCue(state: SessionState, reported: CueId | undefined, now: number, muted: CueId[]): SessionState {
-  const safety = (id: CueId) => state.move.cues.find(cue => cue.id === id)?.safety === true;
-  const allowed = (id: CueId) => safety(id) || !muted.includes(id);
+  const safety = (id: CueId) => isSafety(state.move, id);
+  const allowed = (id: CueId) => shows(state.move, id, muted);
   const id = reported !== undefined && allowed(reported) ? reported : undefined;
   let cue = state.cue && allowed(state.cue.id) ? state.cue : undefined;
   let seen = cue ? state.cueSeenAt : undefined;

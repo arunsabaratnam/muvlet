@@ -5,13 +5,13 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
+} from 'react';
 
-import { useDb } from "@/lib/db/context";
-import { getJson, setJson } from "@/lib/db/kv";
+import { useDb } from '@/lib/db/context';
+import { getJson, setJson } from '@/lib/db/kv';
 
-import type { CueId, Goal, MoveId } from "./moves/types";
-import type { Side } from "./tracking";
+import type { CueId, Goal, MoveId } from './moves/types';
+import type { Side } from './tracking';
 
 export type RepRecord = { range: number; cues: CueId[] };
 export type SetResult = {
@@ -27,7 +27,7 @@ export type SetResult = {
   /** The counted reps, kept the first time the person corrects the count. */
   fixedFrom?: number;
 };
-export type VoiceMode = "out-loud" | "headphones" | "off";
+export type VoiceMode = 'out-loud' | 'headphones' | 'off';
 export type FormCheckSettings = {
   voice: VoiceMode;
   countAloud: boolean;
@@ -37,15 +37,15 @@ export type FormCheckSettings = {
 };
 
 export const DEFAULT_SETTINGS: FormCheckSettings = {
-  voice: "out-loud",
+  voice: 'out-loud',
   countAloud: true,
   lastSeconds: true,
   mutedCues: [],
   legendSeen: false,
 };
 
-const SETTINGS_KEY = "formCheck.settings";
-const RESULTS_KEY = "formCheck.results";
+const SETTINGS_KEY = 'formCheck.settings';
+const RESULTS_KEY = 'formCheck.results';
 const MAX_RESULTS = 200;
 
 type FormCheckStore = {
@@ -121,7 +121,7 @@ export function FormCheckProvider({ children }: { children: ReactNode }) {
     const now = latest.current ?? saved;
     if (now.unread)
       throw new Error(
-        "Form check could not read what was saved, so it will not save over it",
+        'Form check could not read what was saved, so it will not save over it',
       );
     return now;
   };
@@ -201,6 +201,6 @@ export function FormCheckProvider({ children }: { children: ReactNode }) {
 export function useFormCheck(): FormCheckStore {
   const store = use(Context);
   if (!store)
-    throw new Error("useFormCheck must be used inside FormCheckProvider");
+    throw new Error('useFormCheck must be used inside FormCheckProvider');
   return store;
 }

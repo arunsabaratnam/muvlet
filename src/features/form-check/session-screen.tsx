@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, StyleSheet } from 'react-native';
 
 import { startDevFeed } from './dev-feed';
-import type { Goal, MoveProfile } from './moves/types';
+import type { MoveProfile } from './moves/types';
 import { getPoseCamera } from './pose-camera';
-import { useRouteMove } from './route-move';
-import { reduce, resultOf, startSession, type Phase, type SessionEvent } from './session';
+import { goalOf, useRouteMove } from './route-move';
+import { CAMERA_PHASES, isEmpty, reduce, resultOf, startSession, type SessionEvent } from './session';
 import { CameraAsk } from './session/camera-ask';
 import { CheckIn } from './session/check-in';
 import { Countdown } from './session/countdown';
@@ -15,7 +15,6 @@ import { LiveSet } from './session/live-set';
 import { Lost } from './session/lost';
 import { Paused } from './session/paused';
 import { Resume } from './session/resume';
-import { isEmpty } from './session/parts';
 import { SetDone, SUMMARY_AFTER_MS } from './session/set-done';
 import { useFormCheck } from './store';
 import type { PoseFrame, Side } from './tracking';
@@ -23,16 +22,7 @@ import { useVoice } from './use-voice';
 
 type Camera = ReturnType<typeof getPoseCamera>;
 
-/** The camera runs in these phases and in no others, so leaving one stops it and entering one restarts it. */
-const CAMERA_PHASES: Phase[] = ['frame', 'countdown', 'live', 'checkIn', 'lost'];
 const TICK_MS = 250;
-/** A goal from the route, or the profile's when it is missing or not a whole number in range. */
-function goalOf(move: MoveProfile, param?: string): Goal {
-  const n = Number(param);
-  const ok = param !== undefined && Number.isInteger(n) && n >= move.goalMin && n <= move.goalMax;
-  if (move.goal.type === 'hold') return { type: 'hold', seconds: ok ? n : move.goal.seconds };
-  return { type: 'reps', reps: ok ? n : move.goal.reps };
-}
 
 /** One form check set: asks for the camera, gets you in frame, counts down, then runs the set. */
 export function SessionScreen({ camera }: { camera?: Camera }) {
@@ -62,18 +52,25 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
   const dispatch = useCallback((event: SessionEvent) => setState(current => reduce(current, event, muted.current)), []);
   const { phase } = state;
   const voice = useVoice(state, settings, camera);
-  const cameraOn = CAMERA_PHASES.includes(phase);
+  // iOS stops the camera when the app or this screen goes away and never starts it again, so it's
+  // off while away and mounts afresh on the way back.
+  const [appAway, setAppAway] = useState(false);
+  const [screenAway, setScreenAway] = useState(false);
+  const cameraOn = CAMERA_PHASES.includes(phase) && !appAway && !screenAway;
   const [seen, setSeen] = useState<{ frame: PoseFrame; at: number }>();
   const [asking, setAsking] = useState(false);
   const [askFailed, setAskFailed] = useState(false);
   const mounted = useRef(false);
   const focused = useRef(false);
+  /** Set on the way out, so the blur as the screen slides away doesn't pause the set on screen. */
+  const leaving = useRef(false);
   const request = useRef(0);
 
+  // The guide logs the side and goal chosen in setup.
   const toGuide = useCallback((cameraOff: boolean) => router.replace({
     pathname: '/form-check/guide/[move]',
-    params: { move: move.id, ...(cameraOff ? { camera: 'off' } : {}) },
-  }), [move.id]);
+    params: { move: move.id, ...(move.sideQuestion ? { side } : {}), goal: String(goalNumber), ...(cameraOff ? { camera: 'off' } : {}) },
+  }), [move.id, move.sideQuestion, side, goalNumber]);
 
   // No camera here, or no permission: the guide, with its camera banner.
   const noCamera = !demo && (!camera || permission === 'denied' || permission === 'restricted');
@@ -89,17 +86,20 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
 
   useFocusEffect(useCallback(() => {
     focused.current = true;
+    setScreenAway(false);
     return () => {
       focused.current = false;
+      setScreenAway(true);
       request.current++;
       setAsking(false);
-      dispatch({ type: 'background', now: Date.now() });
+      if (!leaving.current) dispatch({ type: 'background', now: Date.now() });
     };
   }, [dispatch]));
 
   useEffect(() => {
     mounted.current = true;
     const subscription = AppState.addEventListener('change', next => {
+      setAppAway(next !== 'active');
       if (next === 'active') return;
       // The camera permission prompt itself makes iOS inactive. Only a real background cancels it.
       if (next === 'background') {
@@ -184,16 +184,21 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
 
   if (noCamera) return null;
   const Camera = !demo && cameraOn ? camera?.Camera : undefined;
-  const leave = () => router.back();
+  const leave = () => {
+    leaving.current = true;
+    router.back();
+  };
+  // Mid-set (Carry on brought it here), Cancel goes back to Paused so the reps aren't lost.
+  const cancel = () => (isEmpty(state) ? leave() : dispatch({ type: 'cancel' }));
   return (
     <>
       {phase === 'ask' && <CameraAsk asking={asking} error={askFailed} onAsk={ask} onGuide={() => toGuide(false)} onBack={leave} />}
       {phase === 'frame' && (
-        <GetInFrame move={move} side={side} goal={goalNumber} checks={state.checks} onCancel={leave}
+        <GetInFrame move={move} side={side} goal={goalNumber} checks={state.checks} onCancel={cancel}
           route={voice.route} onTest={voice.test} onHold={hold}
           frame={seen && seen.at === state.lastFrameAt ? seen.frame : undefined} />
       )}
-      {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={leave} />}
+      {phase === 'countdown' && <Countdown move={move} count={state.countdown} onCancel={cancel} />}
       {phase === 'live' && <LiveSet state={state} frame={seen?.frame} muted={settings.mutedCues} onPause={pause} />}
       {phase === 'lost' && <Lost state={state} frame={seen?.frame} onPause={pause} />}
       {phase === 'checkIn' && <CheckIn state={state} onPause={pause} />}
@@ -204,7 +209,7 @@ function Session({ move, camera: given }: { move: MoveProfile; camera?: Camera }
       {Camera ? (
         <Camera style={styles.camera} active
           onPose={({ nativeEvent }) => frame(nativeEvent)}
-          onStatus={() => dispatch({ type: 'background', now: Date.now() })} />
+          onStatus={() => dispatch({ type: 'cameraStopped', now: Date.now() })} />
       ) : null}
     </>
   );

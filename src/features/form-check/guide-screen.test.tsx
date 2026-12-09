@@ -113,6 +113,37 @@ test('logging a set saves it and moves to the next set', async () => {
   expect(screen.getByRole('button', { name: 'Log set 2' })).toBeOnTheScreen();
 });
 
+test('the logger starts from the goal chosen in setup, and the set keeps it and the side', async () => {
+  const db = await renderGuide({ move: 'bicep-curl', camera: 'off', side: 'right', goal: '12' });
+  expect(screen.getByText('12')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Log set 1' }));
+  expect(await screen.findByText('Set 2 of 3')).toBeOnTheScreen();
+  const saved = (await getJson(db, 'formCheck.results')) as SetResult[];
+  expect(saved[0]).toMatchObject({ move: 'bicep-curl', side: 'right', reps: 12, goal: { type: 'reps', reps: 12 } });
+});
+
+test('a hold starts from its chosen seconds', async () => {
+  const db = await renderGuide({ move: 'forearm-plank', camera: 'off', side: 'left', goal: '45' });
+  expect(screen.getByText('45')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Log set 1' }));
+  await screen.findByText('Set 2 of 3');
+  const saved = (await getJson(db, 'formCheck.results')) as SetResult[];
+  expect(saved[0]).toMatchObject({ move: 'forearm-plank', holdSeconds: 45, goal: { type: 'hold', seconds: 45 } });
+});
+
+test("a goal that isn't a whole number in the move's range falls back to the move's goal", async () => {
+  for (const goal of ['1000', 'lots', '10.5']) {
+    const db = await renderGuide({ move: 'bicep-curl', camera: 'off', goal });
+    expect(screen.getByText('10')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Log set 1' }));
+    await screen.findByText('Set 2 of 3');
+    const saved = (await getJson(db, 'formCheck.results')) as SetResult[];
+    expect(saved[0]).toMatchObject({ reps: 10, goal: { type: 'reps', reps: 10 } });
+    expect(saved[0]).not.toHaveProperty('side');
+    await screen.unmount();
+  }
+});
+
 test('after the third set it says All 3 sets logged and Done goes back to the library', async () => {
   await renderGuide({ move: 'triceps-rope-pushdown' });
   for (const n of [1, 2, 3]) {

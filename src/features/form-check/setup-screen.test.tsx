@@ -66,6 +66,12 @@ test('shows the caution only when the area is in the person\'s limits', async ()
   expect(screen.getByText('Pick a light weight and stop just short of locking out.')).toBeOnTheScreen();
 });
 
+test("a plank's caution doesn't suggest a bent-knee hold the timer won't count", async () => {
+  await renderSetup('forearm-plank', { answers: { limits: ['Lower back'] } });
+  expect(screen.getByText('Going easy on your lower back')).toBeOnTheScreen();
+  expect(screen.getByText('Stop if your lower back aches.')).toBeOnTheScreen();
+});
+
 test('no caution when the area is not in the limits', async () => {
   await renderSetup('bicep-curl', { answers: { limits: ['Knees'] } });
   expect(screen.queryByText('Going easy on your elbows')).toBeNull();

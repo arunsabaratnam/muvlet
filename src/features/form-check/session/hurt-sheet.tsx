@@ -4,12 +4,11 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Button, Sheet } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
+import { BODY_AREAS } from '@/features/onboarding/body-areas';
 
-import type { SessionState } from '../session';
+import { isEmpty, type SessionState } from '../session';
 import { yours } from './parts';
 
-/** The body areas onboarding asks to go easy on, in its order. */
-const AREAS = ['Knees', 'Lower back', 'Shoulders', 'Wrists', 'Neck', 'Hips', 'Elbows', 'Ankles'];
 /** The set ends once the sheet has slid away. */
 const AFTER_SHEET_MS = 260;
 
@@ -32,7 +31,9 @@ export function HurtSheet({ visible, state, onEnd }: { visible: boolean; state: 
       header={
         <View style={styles.header}>
           <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>Stop here. What hurts?</Text>
-          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.sub}>{`This set has ended. ${yours(state, 'kept')}.`}</Text>
+          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.sub}>
+            {isEmpty(state) ? 'This set has ended.' : `This set has ended. ${yours(state, 'kept')}.`}
+          </Text>
         </View>
       }>
       {/* Kept while the sheet slides away, so it doesn't empty first. */}
@@ -59,7 +60,7 @@ function HurtBody({ area, onPick, onEnd }: { area?: string; onPick: (area: strin
   return (
     <ScrollView contentContainerStyle={styles.body}>
       <View accessibilityRole="radiogroup" accessibilityLabel="Where it hurts" style={styles.grid}>
-        {AREAS.map(name => {
+        {BODY_AREAS.map(name => {
           const on = name === area;
           return (
             <Pressable

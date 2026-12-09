@@ -150,6 +150,43 @@ test('tap pauses and shows the three choices', async () => {
   expect(screen.getByTestId('pose-camera')).toBeOnTheScreen();
 });
 
+test('Cancel in the countdown after Carry on goes back to Paused with the reps', async () => {
+  const db = await renderSession();
+  await play(LEAD + REP, curls(1));
+  await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
+  await fireEvent.press(screen.getByRole('button', { name: "Carry on: I'll count you in" }));
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).not.toHaveBeenCalled();
+  expect(screen.getByText('Paused')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'End set and keep 1 rep' })).toBeOnTheScreen();
+  expect(screen.queryByTestId('pose-camera')).toBeNull();
+  await act(() => jest.advanceTimersByTime(5000));
+  expect(await results(db)).toBeNull();
+});
+
+test('Cancel in Get in frame after Resume goes back to Paused with the reps', async () => {
+  await renderSession();
+  await play(LEAD + REP, curls(1));
+  await act(() => appState('background'));
+  await act(() => appState('active'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Carry on from 1' }));
+  expect(screen.getByText('Get in frame')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).not.toHaveBeenCalled();
+  expect(screen.getByText('Paused')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'End set and keep 1 rep' })).toBeOnTheScreen();
+});
+
+test('Cancel in the countdown of a set not yet started leaves', async () => {
+  await renderSession();
+  await play(10);
+  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Paused')).toBeNull();
+});
+
 test('Something hurts saves the area and ends the set', async () => {
   const db = await renderSession();
   await play(LEAD + REP, curls(1));
@@ -175,6 +212,9 @@ test('a set ended by Something hurts skips Set done and is kept, even with no re
   await play(TO_LIVE);
   await fireEvent.press(screen.getByRole('button', { name: 'Pause' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Something hurts' }));
+  // Nothing to keep, so it doesn't say so.
+  expect(screen.getByText('This set has ended.')).toBeOnTheScreen();
+  expect(screen.queryByText(/kept/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith(SUMMARY));
   expect(screen.queryByText('Set done')).toBeNull();
@@ -194,10 +234,10 @@ test('Paused with nothing counted leaves without saving', async () => {
 });
 
 test('Resume with nothing counted leaves without saving', async () => {
-  // Interrupted during a plank's countdown, before any time was held.
+  // Interrupted as a plank goes live, before a second was held.
   const db = await renderSession({ move: 'forearm-plank', side: 'left', goal: '30' });
-  await play(12, plankFrames(4));
-  expect(screen.getByText('Get into position')).toBeOnTheScreen();
+  await play(TO_LIVE, plankFrames(5));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   await act(() => appState('background'));
   expect(screen.getByText('Pick up where you left off?')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Carry on from 0:00' })).toBeOnTheScreen();
@@ -299,9 +339,10 @@ test('the right arm highlights the right elbow', async () => {
   // The head, and the ring on the elbow: right-side frames have no left elbow to ring.
   const circles = all(figure as unknown as Host, 'RNSVGCircle');
   expect(circles).toHaveLength(2);
-  const elbow = frames[played - 1].frame.joints.rightElbow!;
-  // The outline is mirrored, 280 square.
-  expect(circles[1].props.cx / 280).toBeCloseTo(1 - elbow.x, 3);
+  const { joints, aspectRatio } = frames[played - 1].frame;
+  const elbow = joints.rightElbow!;
+  // The outline is mirrored, 280 square, and x keeps the frame's aspect ratio about the middle.
+  expect(circles[1].props.cx / 280).toBeCloseTo(0.5 + (0.5 - elbow.x) * aspectRatio, 3);
   expect(circles[1].props.cy / 280).toBeCloseTo(elbow.y, 3);
 });
 

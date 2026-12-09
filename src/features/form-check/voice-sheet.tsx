@@ -26,23 +26,22 @@ export function VoiceSheet({ move, visible, route, onTest, onClose }: {
   onTest: () => void;
   onClose: () => void;
 }) {
+  // The sheet only draws while it's up, so its content stays as it slides away.
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
       header={
-        visible ? (
-          <View style={styles.header}>
-            <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>
-              Axel&apos;s voice and cues
-            </Text>
-            <Pressable accessibilityRole="button" onPress={onClose} style={styles.done}>
-              <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.doneText}>Done</Text>
-            </Pressable>
-          </View>
-        ) : null
+        <View style={styles.header}>
+          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} accessibilityRole="header" style={styles.title}>
+            Axel&apos;s voice and cues
+          </Text>
+          <Pressable accessibilityRole="button" onPress={onClose} style={styles.done}>
+            <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.doneText}>Done</Text>
+          </Pressable>
+        </View>
       }>
-      {visible ? <Body move={move} route={route} onTest={onTest} /> : null}
+      <Body move={move} route={route} onTest={onTest} />
     </Sheet>
   );
 }
@@ -116,12 +115,7 @@ function Body({ move, route, onTest }: { move: MoveProfile; route: AudioRoute; o
       </View>
 
       <View style={styles.list}>
-        <SwitchRow
-          title="Count my reps out loud"
-          value={shown.countAloud}
-          onChange={on => change(field('countAloud'), on)}
-          last={move.goal.type !== 'hold'}
-        />
+        {/* A hold has no reps to count, only its last seconds. */}
         {move.goal.type === 'hold' ? (
           <SwitchRow
             title="Count down the last 3 seconds"
@@ -130,7 +124,14 @@ function Body({ move, route, onTest }: { move: MoveProfile; route: AudioRoute; o
             onChange={on => change(field('lastSeconds'), on)}
             last
           />
-        ) : null}
+        ) : (
+          <SwitchRow
+            title="Count my reps out loud"
+            value={shown.countAloud}
+            onChange={on => change(field('countAloud'), on)}
+            last
+          />
+        )}
       </View>
 
       {watched.length ? (

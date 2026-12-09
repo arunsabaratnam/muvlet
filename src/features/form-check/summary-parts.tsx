@@ -4,10 +4,11 @@ import Svg, { Path } from 'react-native-svg';
 
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
+import { repsLabel } from './format';
 import { HowToSheet } from './how-to-sheet';
 import type { MoveProfile } from './moves/types';
 import { formCheckColors } from './palette';
-import { repsLabel, type Findings, type SeenCue } from './summary-cues';
+import type { Findings, SeenCue } from './summary-cues';
 
 const AXEL = coachColors.axel;
 const { adjust, good } = formCheckColors;

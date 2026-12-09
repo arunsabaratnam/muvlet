@@ -1,3 +1,4 @@
+import { SAFETY, TRACKER_CUES } from '../tracking';
 import { MOVES, moveById, todaysMoves } from './profiles';
 import type { FigureJoint, Pose } from './types';
 
@@ -66,6 +67,20 @@ describe('move profiles', () => {
       ['Torso swung', 'Torso stayed still'],
       ['Lowered too fast', 'Lowered slowly'],
     ]);
+  });
+
+  it('every cue a tracker can report is in its move, and the safety cues are the ones tracking puts first', () => {
+    for (const move of MOVES) {
+      if (!move.tracker) {
+        expect(move.cues).toEqual([]);
+        continue;
+      }
+      // Both ways: no cue the screen can't name, and no switch for a cue that never comes up.
+      expect(new Set(move.cues.map((c) => c.id))).toEqual(new Set(TRACKER_CUES[move.tracker]));
+    }
+    const safety = MOVES.flatMap((m) => m.cues.filter((c) => c.safety).map((c) => c.id));
+    expect(new Set(SAFETY)).toEqual(new Set(safety));
+    expect(SAFETY).toHaveLength(safety.length);
   });
 
   it("every move's area is one of the onboarding body areas", () => {

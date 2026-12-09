@@ -5,35 +5,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Card } from '@/components/ui';
-import { colors, fonts, MAX_TEXT_GROWTH, workoutChipColors } from '@/constants/theme';
+import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
 
+import { formatTime } from './format';
 import { HowToSheet } from './how-to-sheet';
+import { KIND_COLORS, KIND_LABELS } from './kinds';
 import { LibraryRow, SupportBadge } from './library-row';
-import { formCheckColors } from './palette';
 import { MOVES, todaysMoves } from './moves/profiles';
 import type { Kind, MoveProfile } from './moves/types';
 import { useFormCheck, type SetResult } from './store';
 
 const KINDS: { kind: Kind | 'all'; label: string }[] = [
   { kind: 'all', label: 'All' },
-  { kind: 'push', label: 'Push' },
-  { kind: 'pull', label: 'Pull' },
-  { kind: 'legs', label: 'Legs' },
-  { kind: 'core', label: 'Core' },
-  { kind: 'stretch', label: 'Stretch' },
+  ...(Object.keys(KIND_LABELS) as Kind[]).map((kind) => ({ kind, label: KIND_LABELS[kind] })),
 ];
-
-const KIND_COLORS: Record<Kind, { wash: string; ink: string }> = {
-  ...workoutChipColors,
-  core: formCheckColors.core,
-};
 
 /** What a person last did of a move: 'Last: 8 of 10' for reps, 'Last: 0:45' for a hold. */
 function lastDetail(result: SetResult) {
-  if (result.goal.type === 'hold') {
-    const seconds = Math.round(result.holdSeconds ?? 0);
-    return `Last: ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  }
+  if (result.goal.type === 'hold') return `Last: ${formatTime(Math.round(result.holdSeconds ?? 0) * 1000)}`;
   return `Last: ${result.reps} of ${result.goal.reps}`;
 }
 
@@ -121,7 +110,7 @@ export default function LibraryScreen() {
           contentContainerStyle={styles.chips}>
           {KINDS.map(({ kind: k, label }) => {
             const on = k === kind;
-            const tint = k === 'all' ? { wash: colors.text, ink: colors.onPrimary } : KIND_COLORS[k];
+            const tint = k === 'all' ? { wash: colors.surfaceMuted, ink: colors.text } : KIND_COLORS[k];
             return (
               <Pressable
                 key={k}
@@ -131,11 +120,11 @@ export default function LibraryScreen() {
                 onPress={() => setKind(k)}
                 style={[
                   styles.chip,
-                  { backgroundColor: tint.wash },
-                  // The chosen kind gets a ring in its own ink so it still shows in every colour.
-                  on && { borderColor: k === 'all' ? colors.text : tint.ink },
+                  // Each kind in its light wash; the chosen one, All included, filled with its ink.
+                  { backgroundColor: on ? tint.ink : tint.wash },
+                  on && { borderColor: tint.ink },
                 ]}>
-                <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.chipText, { color: tint.ink }]}>
+                <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={[styles.chipText, { color: on ? colors.onPrimary : tint.ink }]}>
                   {label}
                 </Text>
               </Pressable>

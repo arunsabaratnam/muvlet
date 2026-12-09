@@ -6,12 +6,13 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Button } from '@/components/ui';
 import { coachColors, colors, fonts, MAX_TEXT_GROWTH, stopColors } from '@/constants/theme';
 
+import { repsLabel } from '../format';
 import type { CueId, MoveProfile } from '../moves/types';
 import { formCheckColors } from '../palette';
-import type { SessionState } from '../session';
+import { isEmpty, type SessionState } from '../session';
 import type { RepRecord } from '../store';
 import { HurtSheet } from './hurt-sheet';
-import { isEmpty, keptOf, PauseIcon, SetCard } from './parts';
+import { keptOf, PauseIcon, SetCard } from './parts';
 
 const AXEL = coachColors.axel;
 
@@ -28,7 +29,7 @@ export function soFar(move: MoveProfile, records: RepRecord[], muted: CueId[] = 
   const most = seen.reduce((top, cue) => (count(cue.id) > count(top.id) ? cue : top));
   const clean = shown.find(cue => !cue.safety && count(cue.id) === 0);
   const n = count(most.id);
-  return [clean && `${clean.clean}.`, `${most.seen} on ${n} ${n === 1 ? 'rep' : 'reps'}.`].filter(Boolean).join(' ');
+  return [clean && `${clean.clean}.`, `${most.seen} on ${repsLabel(n)}.`].filter(Boolean).join(' ');
 }
 
 /**
