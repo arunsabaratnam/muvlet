@@ -2,7 +2,8 @@ type Fetch = typeof globalThis.fetch;
 
 const DEFAULT_WAIT_MS = 60_000;
 
-const isRefresh = (input: Parameters<Fetch>[0]) => {
+// Spelled out, not Parameters<Fetch>: runtimes order fetch's overloads differently.
+const isRefresh = (input: string | URL | Request) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   return url.includes('/auth/v1/token') && url.includes('grant_type=refresh_token');
 };
@@ -28,7 +29,8 @@ export function refreshRateLimitGuard(fetch: Fetch, now: () => number = Date.now
   return async (input, init) => {
     const refresh = isRefresh(input);
     if (refresh && now() < waitUntil) throw rateLimited();
-    const response = await fetch(input, init);
+    // A URL goes on as its text: not every runtime's fetch types accept a URL object.
+    const response = await fetch(input instanceof URL ? input.href : input, init);
     if (refresh && response.status === 429) {
       waitUntil = now() + waitFor(response);
       throw rateLimited();
