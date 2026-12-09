@@ -376,6 +376,22 @@ describe('session', () => {
     expect(states.some(s => s.cue?.id === 'hips-high')).toBe(false);
   });
 
+  it('a hold keeps the cues it showed as one record, leaving out muted ones', () => {
+    const muted = ['hips-high'];
+    const live = goLive(plank, { muted });
+    const frames = [...plankFrames(1, { start: 4125, hips: 'high' }), ...plankFrames(1, { start: 5250, hips: 'sag' }), ...plankFrames(1, { start: 6375 })];
+    const ended = (state: SessionState) => resultOf(send(state, { type: 'end', now: 7500 }, muted));
+    // The range is the last frame's: hips back in line.
+    expect(ended(feed(live, frames, muted).state).records).toEqual([{ range: 0.5, cues: ['hips-sag'] }]);
+    expect(ended(feed(live, frames).state).records).toEqual([{ range: 0.5, cues: ['hips-high', 'hips-sag'] }]);
+    // A clean hold keeps no record, and the countdown's frames never add one.
+    const sagged = feed(startSession(plank, 'left', plank.goal, true), [...plankFrames(1), ...plankFrames(2, { start: 1125, hips: 'sag' })]).state;
+    expect(sagged).toMatchObject({ phase: 'countdown', tracking: { cueId: 'hips-sag' } });
+    const level = feed(sagged, plankFrames(1, { start: 3250 })).state;
+    expect(level.phase).toBe('live');
+    expect(ended(level).records).toEqual([]);
+  });
+
   it('a duplicate frame never adds a record', () => {
     const live = goLive(curl);
     const frames = curlFrames(1, { start: next(live) });

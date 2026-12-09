@@ -30,6 +30,11 @@ export type SessionState = {
   records: RepRecord[];
   /** Mirrors `tracking.holdMs` during the set. */
   holdMs: number;
+  /**
+   * A hold has no reps, so it keeps one record while live: the range of the last frame that saw
+   * you and each cue the tracker reported, muted ones left out (as on screen).
+   */
+  holdRecord: RepRecord;
   /** The cue on screen, shown since `since`. Only set while live. */
   cue?: { id: CueId; since: number };
   /** Internal: when the tracker last reported the shown cue. */
@@ -67,7 +72,7 @@ const NO_CHECKS: FrameCheck = { steady: false, inView: false, light: false, only
 export function startSession(move: MoveProfile, side: Side, goal: Goal, cameraKnownAllowed: boolean): SessionState {
   return {
     phase: cameraKnownAllowed ? 'frame' : 'ask', move, side, goal, tracking: initialTracking(),
-    checks: NO_CHECKS, countdown: 3, records: [], holdMs: 0,
+    checks: NO_CHECKS, countdown: 3, records: [], holdMs: 0, holdRecord: { range: 0, cues: [] },
   };
 }
 
@@ -107,11 +112,12 @@ export function reduce(state: SessionState, event: SessionEvent, mutedCues: CueI
 }
 
 export function resultOf(state: SessionState): Omit<SetResult, 'id'> {
-  const { move, side, goal, records, hurt } = state;
+  const { move, side, goal, records, holdRecord, hurt } = state;
   return {
     move: move.id, side, goal, reps: state.tracking.reps,
     ...(goal.type === 'hold' ? { holdSeconds: Math.round(state.holdMs / 1000) } : {}),
-    records,
+    // A hold's one record, kept once a cue came up.
+    records: goal.type === 'hold' ? (holdRecord.cues.length ? [holdRecord] : []) : records,
     // Only a done state has endedAt; otherwise the last moment the set saw you.
     endedAt: state.endedAt ?? state.lastFrameAt ?? 0,
     ...(hurt !== undefined ? { hurt } : {}),
@@ -136,7 +142,7 @@ function onFrame(state: SessionState, frame: PoseFrame, now: number, muted: CueI
   // higher count is a new rep.
   const counted = tracking.reps > state.tracking.reps;
   const records = counted ? [...state.records, tracking.lastRep ?? { range: tracking.range, cues: [] }] : state.records;
-  let next: SessionState = { ...state, tracking, records, holdMs: tracking.holdMs, lastFrameAt: now };
+  let next: SessionState = { ...state, tracking, records, holdMs: tracking.holdMs, holdRecord: held(state, tracking, muted), lastFrameAt: now };
   const { goal } = state;
   if (goal.type === 'reps' ? tracking.reps >= goal.reps : tracking.holdMs >= goal.seconds * 1000) {
     return { ...offScreen(next), phase: 'done', endedAt: now };
@@ -211,14 +217,27 @@ function offScreen(state: SessionState): SessionState {
   return { ...state, cue: undefined, cueSeenAt: undefined, problemSince: undefined };
 }
 
+const isSafety = (move: MoveProfile, id: CueId) => move.cues.find(cue => cue.id === id)?.safety === true;
+/** A muted cue never shows unless its profile entry is a safety cue. */
+const shows = (move: MoveProfile, id: CueId, muted: CueId[]) => isSafety(move, id) || !muted.includes(id);
+
+/** A hold's record after this frame: only a frame that sees you changes it. */
+function held(state: SessionState, tracking: TrackingState, muted: CueId[]): RepRecord {
+  const { holdRecord } = state;
+  if (state.goal.type !== 'hold' || !tracking.visible) return holdRecord;
+  const id = tracking.cueId;
+  const fresh = id !== undefined && shows(state.move, id, muted) && !holdRecord.cues.includes(id);
+  return { range: tracking.range, cues: fresh ? [...holdRecord.cues, id] : holdRecord.cues };
+}
+
 /**
  * The cue to show while live. A muted cue never shows unless its profile entry is a safety cue. A
  * new cue replaces the shown one only when none is shown, the shown one is 2.5 s old, or the new
  * one is a safety cue; a shown cue clears 2.5 s after the tracker last reported it.
  */
 function withCue(state: SessionState, reported: CueId | undefined, now: number, muted: CueId[]): SessionState {
-  const safety = (id: CueId) => state.move.cues.find(cue => cue.id === id)?.safety === true;
-  const allowed = (id: CueId) => safety(id) || !muted.includes(id);
+  const safety = (id: CueId) => isSafety(state.move, id);
+  const allowed = (id: CueId) => shows(state.move, id, muted);
   const id = reported !== undefined && allowed(reported) ? reported : undefined;
   let cue = state.cue && allowed(state.cue.id) ? state.cue : undefined;
   let seen = cue ? state.cueSeenAt : undefined;

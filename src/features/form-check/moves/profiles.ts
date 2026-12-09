@@ -305,7 +305,7 @@ export const MOVES: MoveProfile[] = [
     ],
     cues: [
       cue('hips-sag', 'Lift your hips a little', 'Squeeze your belly in.', ['Hips sagged', 'Hips stayed level'], { safety: true, joint: 'hipL' }),
-      cue('hips-high', 'Lower your hips to a straight line', 'Head to heels, one line.', ['Hips went high', 'Hips stayed level']),
+      cue('hips-high', 'Lower your hips to a straight line', 'Head to heels, one line.', ['Hips went high', 'Hips never piked up']),
     ],
     rangeLabels: ['High', 'Low'],
     goodLine: 'Hips level. Hold it there',
