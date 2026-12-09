@@ -212,7 +212,7 @@ export function SaveStep() {
       footer={
         <>
           <SignInOptions
-            consentRequired
+            recordsConsent
             onSignedIn={() => play('jump')}
             onEmail={() => {
               play('jump');

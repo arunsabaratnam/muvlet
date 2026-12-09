@@ -58,7 +58,7 @@ export function SignInScreen() {
 
   return (
     <AuthFrame title="Welcome back">
-      <SignInOptions consentRequired={false} />
+      <SignInOptions />
       <Text style={styles.or}>or with your email</Text>
       <TextField
         label="Email"

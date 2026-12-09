@@ -9,7 +9,7 @@ import { useBusy } from '@/lib/use-busy';
 import { AuthFrame, authText } from './auth-frame';
 import { useAuth } from './auth-provider';
 import { ERROR_TEXT } from './errors';
-import { ConsentCheckbox } from './sign-in-options';
+import { AgreeFinePrint } from './fine-print';
 
 /**
  * Asked once, after a sign-in that hasn't recorded consent (an account made from Sign in, or an
@@ -19,7 +19,6 @@ import { ConsentCheckbox } from './sign-in-options';
 export function ConsentScreen() {
   const auth = useAuth();
   const { busy, run } = useBusy();
-  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
 
   const agree = () =>
@@ -37,15 +36,15 @@ export function ConsentScreen() {
     <AuthFrame title="Back up your details?" back={false}>
       <Text style={authText.body}>
         Your account keeps a copy of your plan, details and food log, so they&apos;re safe and follow you to a new
-        phone. Some of it is about your health, so we only store it with your OK.
+        phone. Some of it is about your health; our Privacy Policy says how we look after it.
       </Text>
-      <ConsentCheckbox checked={consent} onChange={setConsent} />
+      <AgreeFinePrint />
       {error ? (
         <Text accessibilityLiveRegion="polite" style={authText.error}>
           {error}
         </Text>
       ) : null}
-      <Button title="Continue" color={coachColors.rex} disabled={!consent || busy} onPress={agree} />
+      <Button title="Continue" color={coachColors.rex} disabled={busy} onPress={agree} />
       <TextButton title="Not now" onPress={decline} />
     </AuthFrame>
   );

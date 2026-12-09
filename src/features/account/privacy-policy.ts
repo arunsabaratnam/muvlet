@@ -34,7 +34,8 @@ export const PRIVACY_POLICY: { heading: string; paragraphs: string[] }[] = [
   {
     heading: 'Your consent',
     paragraphs: [
-      'Some of this is about your health, so we only store it with your OK, which you give when you make an account. You can say no and keep using muvlet on your phone without an account.',
+      'Some of this is about your health. muvlet needs an account, and by making one you agree to muvlet keeping a backup of your health and fitness details (age, weight, food log) in it, so they’re safe and follow you to a new phone.',
+      'You can delete your account, and everything backed up to it, at any time in the app.',
     ],
   },
   {

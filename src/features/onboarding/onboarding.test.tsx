@@ -113,9 +113,6 @@ function signedIn() {
   return fake;
 }
 
-const tickConsent = () =>
-  fireEvent.press(screen.getByRole('checkbox', { name: /Back up my health and fitness details/ }));
-
 // Every step keeps its Continue mounted underneath the next one, so press the last.
 async function pressContinue() {
   await fireEvent.press(screen.getAllByText('Continue').at(-1)!);
@@ -452,7 +449,6 @@ test('the whole flow ends on Today, with no way back into it', async () => {
   await fireEvent.press(screen.getByText('Looks good'));
   expect(app.pathname()).toBe('/onboarding/save');
   // An account is required here: Apple, with the consent box ticked.
-  await tickConsent();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
   await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
   await fireEvent.press(screen.getByText('Not now'));
@@ -497,7 +493,6 @@ test('skipping About you leaves food targets for later', async () => {
 
 test('Apple on Save your plan signs in with consent and moves on', async () => {
   const app = await start('save', fakeNativeSignIn({ apple: tokenFor('ada@example.com', 'Ada') }));
-  await tickConsent();
   await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
   await waitFor(() => expect(app.pathname()).toBe('/onboarding/reminders'));
   expect(app.fake.users.get('ada@example.com')?.consent).toBe(1);
@@ -519,7 +514,6 @@ test('Save your plan has no Later: an account is required', async () => {
 
 test('email sign-up checks the form, then the emailed code signs up and goes to Reminders', async () => {
   const app = await start('save');
-  await tickConsent();
   await fireEvent.press(screen.getByText('Continue with email'));
   expect(app.pathname()).toBe('/onboarding/sign-up');
 
@@ -549,7 +543,6 @@ test('email sign-up checks the form, then the emailed code signs up and goes to 
 
 test('the first name is optional', async () => {
   await start('save');
-  await tickConsent();
   await fireEvent.press(screen.getByText('Continue with email'));
   await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
   await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
@@ -558,7 +551,6 @@ test('the first name is optional', async () => {
 
 test('a double tap on Create account sends one code', async () => {
   const app = await start('save');
-  await tickConsent();
   await fireEvent.press(screen.getByText('Continue with email'));
   await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
   await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
@@ -575,7 +567,6 @@ test('an email that has an account says so and offers Sign in', async () => {
   const fake = fakeAuth();
   fake.addUser('arun@example.com', { password: 'muvlet12' });
   const app = await start('save', fakeNativeSignIn(), fake);
-  await tickConsent();
   await fireEvent.press(screen.getByText('Continue with email'));
   await fireEvent.changeText(screen.getByLabelText('Email'), 'arun@example.com');
   await fireEvent.changeText(screen.getByLabelText('Password'), 'muvlet12');
