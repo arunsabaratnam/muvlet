@@ -336,9 +336,10 @@ test('the right arm highlights the right elbow', async () => {
   // The head, and the ring on the elbow: right-side frames have no left elbow to ring.
   const circles = all(figure as unknown as Host, 'RNSVGCircle');
   expect(circles).toHaveLength(2);
-  const elbow = frames[played - 1].frame.joints.rightElbow!;
-  // The outline is mirrored, 280 square.
-  expect(circles[1].props.cx / 280).toBeCloseTo(1 - elbow.x, 3);
+  const { joints, aspectRatio } = frames[played - 1].frame;
+  const elbow = joints.rightElbow!;
+  // The outline is mirrored, 280 square, and x keeps the frame's aspect ratio about the middle.
+  expect(circles[1].props.cx / 280).toBeCloseTo(0.5 + (0.5 - elbow.x) * aspectRatio, 3);
   expect(circles[1].props.cy / 280).toBeCloseTo(elbow.y, 3);
 });
 

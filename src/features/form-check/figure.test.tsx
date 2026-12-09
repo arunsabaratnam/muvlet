@@ -23,7 +23,8 @@ const lines = (r: RenderResult) => all(r.toJSON(), 'RNSVGLine');
 const circles = (r: RenderResult) => all(r.toJSON(), 'RNSVGCircle');
 
 const pt = (x: number, y: number, confidence = 0.9) => ({ x, y, confidence });
-const frame = (joints: PoseFrame['joints']): PoseFrame => ({ timestamp: 0, aspectRatio: 0.75, people: 1, joints });
+/** A square frame by default; the phone's portrait buffer is 480 × 640, an aspect ratio of 0.75. */
+const frame = (joints: PoseFrame['joints'], aspectRatio = 1): PoseFrame => ({ timestamp: 0, aspectRatio, people: 1, joints });
 
 const stick: Pose = {
   joints: { head: [0.5, 0.1], neck: [0.5, 0.2], shoulderL: [0.4, 0.22], shoulderR: [0.6, 0.22], hipL: [0.45, 0.5], hipR: [0.55, 0.5] },
@@ -53,6 +54,18 @@ describe('poseFromFrame', () => {
   it('uses a fixed head offset with one shoulder', () => {
     const pose = poseFromFrame(frame({ leftShoulder: pt(0.4, 0.3) }), 'side');
     expect(pose.joints.head![1]).toBeCloseTo(0.3 - 0.08);
+  });
+
+  it('narrows x to the frame\'s aspect ratio, about the middle, so the outline keeps its shape', () => {
+    const pose = poseFromFrame(frame({ leftShoulder: pt(0.3, 0.3), rightShoulder: pt(0.7, 0.3), leftWrist: pt(0.9, 0.6) }, 0.75), 'front');
+    // Mirrored, then a quarter closer to the middle: 0.5 ± 0.2 × 0.75.
+    expect(pose.joints.shoulderL![0]).toBeCloseTo(0.65);
+    expect(pose.joints.shoulderR![0]).toBeCloseTo(0.35);
+    expect(pose.joints.wristL![0]).toBeCloseTo(0.5 - 0.4 * 0.75);
+    expect(pose.joints.wristL![1]).toBeCloseTo(0.6);
+    // The head sits above the narrowed shoulders: 0.6 of their width.
+    expect(pose.joints.neck![0]).toBeCloseTo(0.5);
+    expect(pose.joints.head![1]).toBeCloseTo(0.3 - 0.6 * 0.3);
   });
 });
 

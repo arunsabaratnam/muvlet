@@ -332,12 +332,17 @@ const FRAME_TO_FIGURE: Record<Joint, FigureJoint> = {
   rightAnkle: 'ankleR',
 };
 
-/** The live outline: confident joints only, x mirrored so it moves like a mirror. `view` is kept for callers; both views map the same. */
+/**
+ * The live outline: confident joints only, x mirrored so it moves like a mirror. The figure draws
+ * in a square, so x narrows to the frame's aspect ratio (width over height) about the middle and
+ * the outline keeps the body's shape. `view` is kept for callers; both views map the same.
+ */
 export function poseFromFrame(frame: PoseFrame, _view: 'side' | 'front'): Pose {
+  const aspect = Number.isFinite(frame.aspectRatio) && frame.aspectRatio > 0 ? frame.aspectRatio : 1;
   const joints: Pose['joints'] = {};
   for (const [name, p] of Object.entries(frame.joints) as [Joint, { x: number; y: number; confidence: number }][]) {
     if (!p || p.confidence < 0.5) continue;
-    joints[FRAME_TO_FIGURE[name]] = [1 - p.x, p.y];
+    joints[FRAME_TO_FIGURE[name]] = [0.5 + (1 - p.x - 0.5) * aspect, p.y];
   }
   const l = joints.shoulderL;
   const r = joints.shoulderR;
