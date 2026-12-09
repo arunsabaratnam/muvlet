@@ -8,10 +8,11 @@ import { CloseButton } from '@/features/nutrition/add/close-button';
 
 import { DemoFigure, Figure } from './figure';
 import type { MoveProfile } from './moves/types';
+import { formCheckColors } from './palette';
 
 const AXEL = coachColors.axel;
 // The tempo bar's steps, light to dark as the demo moves.
-const TEMPO_SHADES = ['#3F6DF3', '#A9BFF9', '#2E55C9'];
+const TEMPO_SHADES = [colors.primary, formCheckColors.tempoLight, colors.primaryPressed];
 
 /** How to do a move: the looping demo, three stills and what Axel watches for. */
 export function HowToSheet({ move, onClose }: { move: MoveProfile | null; onClose: () => void }) {
