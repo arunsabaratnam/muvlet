@@ -92,7 +92,9 @@ export function useVoice(state: SessionState, settings: FormCheckSettings, camer
 
   const live = state.phase === 'live';
   const heard = speaks(settings.voice, route);
+  const liveNow = useRef(live);
   useEffect(() => {
+    liveNow.current = live;
     if (live) readRoute();
   }, [live, readRoute]);
   useEffect(() => {
@@ -127,6 +129,16 @@ export function useVoice(state: SessionState, settings: FormCheckSettings, camer
     if (left !== undefined && wasLeft !== undefined && left < wasLeft && left >= 1 && left <= 3) voice.secondsLeft(left as 3 | 2 | 1);
   }, [state, voice, audio]);
 
-  const test = useCallback(() => voice.test(), [voice]);
+  // Test sounds like the set: the audio session is Axel's for the line, let go once it's over or
+  // 4 s on, unless the set has gone live meanwhile and needs it. Nothing is taken when he'd be quiet.
+  const test = useCallback(() => {
+    if (!heard) return voice.test();
+    const release = () => {
+      if (!liveNow.current) audio(false);
+    };
+    audio(true);
+    voice.test(release);
+    lastLine.current = setTimeout(release, LAST_LINE_MS);
+  }, [voice, heard, audio]);
   return { route, test };
 }

@@ -157,3 +157,14 @@ test('a quiet voice says nothing at the end, and is over at once', () => {
   expect(said()).toEqual([]);
   expect(over).toHaveBeenCalledTimes(2);
 });
+
+test('Test reports when its line is over, and at once when Axel is quiet', () => {
+  const { speaker, finish } = fakeSpeaker();
+  const over = jest.fn();
+  createVoice(speaker, settings(), 'speaker').test(over);
+  expect(over).not.toHaveBeenCalled();
+  finish("Hi, it's Axel. This is how loud I'll be.");
+  expect(over).toHaveBeenCalledTimes(1);
+  createVoice(speaker, settings({ voice: 'headphones' }), 'speaker').test(over);
+  expect(over).toHaveBeenCalledTimes(2);
+});

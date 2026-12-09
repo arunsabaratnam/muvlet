@@ -5,7 +5,7 @@ import 'react-native-gesture-handler/jestSetup';
 
 import { uncappedText } from '@/features/nutrition/test-utils';
 
-import { appState, audioRoute, fake, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session } from './session-test-kit';
+import { appState, audioRoute, fake, permissionStatus, play, prepareSessionTests, renderSession, requestPermission, session, setVoiceActive } from './session-test-kit';
 import { curlFrames, FRAME_MS } from './synthetic-frames';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -291,4 +291,48 @@ test('the countdown waits while the voice sheet is open', async () => {
   expect(screen.queryByText('Get into position')).toBeNull();
   await play(2, frames.slice(27));
   expect(screen.getByText('Get into position')).toBeOnTheScreen();
+});
+
+test('Test takes the audio session for its line, as the set does', async () => {
+  const line = "Hi, it's Axel. This is how loud I'll be.";
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(Speech.speak).toHaveBeenCalledWith(line, expect.anything());
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  // Let go once the line has been said.
+  const [, options] = jest.mocked(Speech.speak).mock.calls[0];
+  await act(() => options?.onDone?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+  // From the sheet too; a line that never reports back is let go 4 s on.
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Test voice' }));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false], [true]]);
+  await act(() => jest.advanceTimersByTime(3900));
+  expect(setVoiceActive).toHaveBeenCalledTimes(3);
+  await act(() => jest.advanceTimersByTime(100));
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false], [true], [false]]);
+});
+
+test('Test leaves the audio session alone when Axel would be quiet', async () => {
+  await renderSession({}, fake(), { settings: { voice: 'headphones' } });
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  expect(screen.getByText('Connect headphones to hear Axel.')).toBeOnTheScreen();
+  expect(setVoiceActive).not.toHaveBeenCalled();
+});
+
+test("a test line still being said as the set goes live doesn't let go of the set's audio session", async () => {
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  const [, options] = jest.mocked(Speech.speak).mock.calls[0];
+  // Standing still through the checks and the countdown, a frame every 125 ms.
+  const frames = curlFrames(0, { lead: 12_000 });
+  await play(34, frames);
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(setVoiceActive).toHaveBeenLastCalledWith(true);
+  setVoiceActive.mockClear();
+  // The line ends, and the 4 s fallback passes, with the set still live.
+  await act(() => options?.onDone?.());
+  await play(40, frames.slice(34));
+  expect(screen.getByText('Tracking you')).toBeOnTheScreen();
+  expect(setVoiceActive).not.toHaveBeenCalled();
 });
