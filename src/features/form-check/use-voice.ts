@@ -131,10 +131,14 @@ export function useVoice(state: SessionState, settings: FormCheckSettings, camer
 
   // Test sounds like the set: the audio session is Axel's for the line, let go once it's over or
   // 4 s on, unless the set has gone live meanwhile and needs it. Nothing is taken when he'd be quiet.
+  // Only the latest press lets go: an earlier line, cut off (perhaps by a voice made since, which
+  // its own tokens can't see), may report in late.
+  const tests = useRef(0);
   const test = useCallback(() => {
     if (!heard) return voice.test();
+    const mine = ++tests.current;
     const release = () => {
-      if (!liveNow.current) audio(false);
+      if (mine === tests.current && !liveNow.current) audio(false);
     };
     audio(true);
     voice.test(release);

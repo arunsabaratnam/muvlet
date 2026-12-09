@@ -336,3 +336,32 @@ test("a test line still being said as the set goes live doesn't let go of the se
   expect(screen.getByText('Tracking you')).toBeOnTheScreen();
   expect(setVoiceActive).not.toHaveBeenCalled();
 });
+
+test("pressing Test again while its line plays keeps the audio session for the second line", async () => {
+  await renderSession();
+  const test = () => fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  await test();
+  await test();
+  const [[, first], [, second]] = jest.mocked(Speech.speak).mock.calls;
+  // The first line, cut off by the second, reports in late.
+  await act(() => first?.onStopped?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  await act(() => second?.onDone?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+});
+
+test('a test line from before a settings change reporting in late keeps the session for the newer one', async () => {
+  session.route = 'headphones';
+  await renderSession();
+  await fireEvent.press(screen.getByRole('button', { name: "Test Axel's voice" }));
+  // A change in the sheet makes a new voice; Test there speaks with it.
+  await fireEvent.press(screen.getByRole('button', { name: "Axel's voice: out loud. Change" }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Headphones' }));
+  expect(await screen.findByText('Axel: headphones')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Test voice' }));
+  const [[, first], [, second]] = jest.mocked(Speech.speak).mock.calls;
+  await act(() => first?.onStopped?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true]]);
+  await act(() => second?.onDone?.());
+  expect(setVoiceActive.mock.calls).toEqual([[true], [false]]);
+});

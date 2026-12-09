@@ -16,7 +16,13 @@ function fakeSpeaker() {
     },
     stop: jest.fn(),
   };
-  return { speaker, said: () => lines.map(line => line.text), finish: (text: string) => lines.filter(line => line.text === text).forEach(line => line.onDone()) };
+  return {
+    speaker,
+    said: () => lines.map(line => line.text),
+    finish: (text: string) => lines.filter(line => line.text === text).forEach(line => line.onDone()),
+    /** The `i`th line said reports its end. */
+    end: (i: number) => lines[i].onDone(),
+  };
 }
 
 const settings = (over: Partial<FormCheckSettings> = {}): FormCheckSettings => ({ ...DEFAULT_SETTINGS, ...over });
@@ -167,4 +173,25 @@ test('Test reports when its line is over, and at once when Axel is quiet', () =>
   expect(over).toHaveBeenCalledTimes(1);
   createVoice(speaker, settings({ voice: 'headphones' }), 'speaker').test(over);
   expect(over).toHaveBeenCalledTimes(2);
+});
+
+test("a line another one replaced doesn't report its end; the line that replaced it does", () => {
+  const { speaker, end } = fakeSpeaker();
+  const voice = createVoice(speaker, settings(), 'speaker');
+  const first = jest.fn();
+  const second = jest.fn();
+  voice.test(first);
+  voice.test(second);
+  // The first line, cut off by the second, reports in late.
+  end(0);
+  expect(first).not.toHaveBeenCalled();
+  expect(second).not.toHaveBeenCalled();
+  end(1);
+  expect(second).toHaveBeenCalledTimes(1);
+  // A line stopped, not replaced, still reports its end.
+  const third = jest.fn();
+  voice.test(third);
+  voice.stop();
+  end(2);
+  expect(third).toHaveBeenCalledTimes(1);
 });

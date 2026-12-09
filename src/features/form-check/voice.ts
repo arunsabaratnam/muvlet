@@ -28,7 +28,7 @@ export function speaks(voice: VoiceMode, route: AudioRoute) {
 export function createVoice(speaker: Speaker, settings: FormCheckSettings, route: AudioRoute) {
   const silent = !speaks(settings.voice, route);
   // What is speaking now. Each line has its own token, so a stopped line reporting in late
-  // can't clear the one that replaced it.
+  // can't clear the one that replaced it, nor report its own end: the newer line does that.
   let speaking: { kind: 'cue' | 'count'; token: number } | undefined;
   let tokens = 0;
   const said = new Map<CueId, number>();
@@ -38,7 +38,8 @@ export function createVoice(speaker: Speaker, settings: FormCheckSettings, route
     speaking = { kind, token };
     speaker.speak(text, () => {
       if (speaking?.token === token) speaking = undefined;
-      after?.();
+      // Said, stopped or failed; but not replaced by a newer line.
+      if (token === tokens) after?.();
     });
   };
   // A number gives way to a cue: dropped while one is speaking.
@@ -69,14 +70,18 @@ export function createVoice(speaker: Speaker, settings: FormCheckSettings, route
     secondsLeft(n: 3 | 2 | 1) {
       if (settings.lastSeconds) count(String(n));
     },
-    /** Says the test line; `onDone` runs once it has been said, or at once if Axel is quiet. */
+    /**
+     * Says the test line; `onDone` runs once it has been said or stopped (not if a newer line
+     * replaced it), or at once if Axel is quiet.
+     */
     test(onDone?: () => void) {
       if (silent) return onDone?.();
       interrupt(TEST_LINE, onDone);
     },
     /**
      * The set reached its goal: the last count (when counting out loud) and 'Set done.', or
-     * 'Time. Set done.' for a hold. `onDone` runs once it has been said, or at once if Axel is quiet.
+     * 'Time. Set done.' for a hold. `onDone` runs once it has been said or stopped (not if a newer
+     * line replaced it), or at once if Axel is quiet.
      */
     finish(goal: Goal, onDone: () => void) {
       if (silent) return onDone();
