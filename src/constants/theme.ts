@@ -143,8 +143,8 @@ export const workoutColors = {
   push: '#3F6DF3',
   pull: '#F2711F',
   legs: '#14A07F',
-  upper: '#C2399B',
-  full: '#E0A100',
+  upper: '#993322',
+  full: '#335588',
   stretch: '#CDBDFB',
   empty: '#EEF1F6',
   ahead: '#F7F9FC',
@@ -164,8 +164,8 @@ export const workoutChipColors = {
   push: { wash: '#E3EAFF', ink: '#2C54C9' },
   pull: { wash: '#FFE8D8', ink: '#A9460A' },
   legs: { wash: '#DDF5EC', ink: '#0B6B56' },
-  upper: { wash: '#FBE4F3', ink: '#9A1F74' },
-  full: { wash: '#FFF2CC', ink: '#7A5600' },
+  upper: { wash: '#F7E4DF', ink: '#86301F' },
+  full: { wash: '#E2E8F2', ink: '#2C4A78' },
   stretch: { wash: '#F1ECFF', ink: '#5E42C7' },
 } as const;
 

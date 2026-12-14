@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useEffect } from 'react';
 import { router } from 'expo-router';
 
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
@@ -7,7 +8,7 @@ import { FINISHED_KEY, OnboardingFinishedProvider } from '@/features/onboarding/
 import { saveAnswers } from '@/features/onboarding/saved-answers';
 import { startPlan } from '@/features/workouts/data/plan-repo';
 import { finishSession, startLiveSession } from '@/features/workouts/data/session-repo';
-import { WorkoutsProvider } from '@/features/workouts/data/store';
+import { useWorkouts, WorkoutsProvider, type WorkoutsStore } from '@/features/workouts/data/store';
 import { emptySession } from '@/features/workouts/logger/model';
 import { DbContext } from '@/lib/db/context';
 import { setJson } from '@/lib/db/kv';
@@ -93,6 +94,45 @@ test('shows the newest badges and the next one, and opens them all', async () =>
 });
 
 describe('from the workouts done', () => {
+  test('left open past midnight, today moves on and the new day counts', async () => {
+    jest.setSystemTime(new Date(2026, 11, 7, 23, 58));
+    const db = serialized(await createTestDb());
+    await prepareDb(db);
+    await saveAnswers(db, { ...DEFAULT_ANSWERS, place: 'Gym', aboutDone: true, age: 30 });
+    await setJson(db, FINISHED_KEY, true);
+    await startPlan(db, { programId: 'full-body-starter', name: 'Full Body Starter', contentVersion: 1, reasons: [], workouts: [{ name: 'A', short: 'A', exercises: [] }] });
+    let store: WorkoutsStore | undefined;
+    function Probe() {
+      const workouts = useWorkouts();
+      useEffect(() => {
+        store = workouts;
+      });
+      return null;
+    }
+    await render(
+      <DbContext value={db}>
+        <OnboardingFinishedProvider>
+          <NutritionSettingsProvider>
+            <WorkoutsProvider>
+              <ProgressScreen />
+              <Probe />
+            </WorkoutsProvider>
+          </NutritionSettingsProvider>
+        </OnboardingFinishedProvider>
+      </DbContext>,
+    );
+    await screen.findByText('50');
+    await act(async () => {
+      jest.setSystemTime(new Date(2026, 11, 8, 9));
+      jest.advanceTimersByTime(12 * 60 * 60 * 1000);
+    });
+    await act(async () => {
+      await store!.startSession('empty');
+    });
+    await act(() => store!.finishSession({ notes: '', updateWorkout: false }));
+    expect(screen.getByLabelText(/^Last 16 weeks: .* 1 full body /)).toBeOnTheScreen();
+  });
+
   test('the real level and no sample PRs', async () => {
     const db = serialized(await createTestDb());
     await prepareDb(db);

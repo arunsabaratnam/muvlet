@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fonts, workoutChipColors, workoutColors } from '@/constants/theme';
+import { noonOf, useToday } from '@/features/nutrition/log/dates';
 import { MOCK_POINTS } from '@/features/today/day';
 import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
@@ -29,11 +30,18 @@ const KEPT_WEEKS = 0;
  */
 export default function ProgressScreen() {
   const store = useOptionalWorkouts();
-  const [now] = useState(() => new Date());
-  const sample = useMemo(() => ({ grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) }), [now]);
+  // Today's date, which moves at midnight and on coming back to the app.
+  const day = useToday();
+  const now = useMemo(() => noonOf(day), [day]);
+  // Worked out again only when the workouts, the day or the unit change.
+  const sessions = store?.sessions;
+  const content = store?.content;
+  const unit = store?.profile.units ?? 'lb';
+  const { grid, prs } = useMemo(() => {
+    if (!sessions || !content) return { grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) };
+    return { grid: weeksGrid(historyFrom(sessions, content), now), prs: prsFrom(workoutsFrom(sessions, content, unit)) };
+  }, [sessions, content, unit, now]);
   const points = store ? store.points : MOCK_POINTS;
-  const grid = store ? weeksGrid(historyFrom(store.sessions, store.content), now) : sample.grid;
-  const prs = store ? prsFrom(workoutsFrom(store.sessions, store.content, store.profile.units)) : sample.prs;
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>
