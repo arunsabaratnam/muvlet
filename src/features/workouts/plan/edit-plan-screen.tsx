@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -159,6 +159,8 @@ export function EditPlanScreen() {
   };
 
   return (
+    // Its own gesture root, so rows can be dragged into a new order.
+    <GestureHandlerRootView style={styles.screen}>
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.top}>
@@ -278,6 +280,7 @@ export function EditPlanScreen() {
         </View>
       </Sheet>
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
