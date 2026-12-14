@@ -107,7 +107,7 @@ test('a level-1 move says so', async () => {
 test('the Form check card shows only where Form check has the move', async () => {
   await open(<ExerciseScreen exerciseId="bicep-curl" />, 'Bicep curl');
   await fireEvent.press(screen.getByRole('button', { name: /Axel can talk you through it/ }));
-  expect(router.push).toHaveBeenCalledWith('/form-check/bicep-curl');
+  expect(router.push).toHaveBeenCalledWith('/form-check/bicep-curl', { withAnchor: true });
   screen.unmount();
   await open(<ExerciseScreen exerciseId="leg-press" />, 'Leg press');
   expect(screen.queryByText('Axel can talk you through it')).toBeNull();
