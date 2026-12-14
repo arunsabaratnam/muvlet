@@ -31,11 +31,20 @@ export type LoggedSession = SessionSummary & {
 const working = (s: LoggedSet) => s.doneAt !== null && s.kind !== 'warmup';
 const newestFirst = (history: LoggedSession[]) => [...history].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
 
-/** Last time's working sets for an exercise, in order, for the Previous column. */
+/**
+ * Last time's working sets for an exercise, for the Previous column. Numbered 0, 1, 2… over the
+ * working sets, so today's first working set lines up with last time's even after a warm-up. If
+ * the exercise was done twice in that workout, the first time counts.
+ */
 export function previousSets(exerciseId: string, history: LoggedSession[]): LoggedSet[] {
   for (const session of newestFirst(history)) {
     const sets = session.sets.filter((s) => s.exerciseId === exerciseId && working(s));
-    if (sets.length) return [...sets].sort((a, b) => a.setIndex - b.setIndex);
+    if (!sets.length) continue;
+    const first = Math.min(...sets.map((s) => s.exercisePosition));
+    return sets
+      .filter((s) => s.exercisePosition === first)
+      .sort((a, b) => a.setIndex - b.setIndex)
+      .map((s, setIndex) => ({ ...s, setIndex }));
   }
   return [];
 }
@@ -51,14 +60,15 @@ const weightKey = (kg: number) => Math.round(kg * 100);
 
 /**
  * This session's new bests: a heavier weight than ever, or more reps at a weight lifted before.
- * Only for exercises done before, so a first workout isn't all bests. Worked out, never stored.
+ * Only for exercises done in earlier sessions, so a first workout isn't all bests, and a session
+ * is judged against what came before it, not after. Worked out, never stored.
  */
 export function bests(session: LoggedSession, history: LoggedSession[]): Best[] {
   const found: Best[] = [];
   const now = session.sets.filter((s) => working(s) && s.weightKg !== null && s.reps !== null);
   for (const exerciseId of [...new Set(now.map((s) => s.exerciseId))]) {
     const prior = history
-      .filter((h) => h.id !== session.id)
+      .filter((h) => h.id !== session.id && h.finishedAt < session.finishedAt)
       .flatMap((h) => h.sets)
       .filter((s) => s.exerciseId === exerciseId && working(s) && s.weightKg !== null && s.reps !== null);
     if (!prior.length) continue;
@@ -102,12 +112,13 @@ export function sessionKind(session: LoggedSession, content: Content): 'push' | 
 }
 
 /**
- * A stored kg weight in the person's unit. Typed in that unit, it reads back exactly (to the
- * half: 45 lb stays 45, not 44.99); typed in the other unit, to one decimal place.
+ * A stored kg weight in the person's unit. Typed in that unit, it reads back as typed (to the
+ * hundredth: 45 lb stays 45, not 44.99, and 11.3 kg stays 11.3); typed in the other unit, to one
+ * decimal place.
  */
 export function displayWeight(kg: number, unit: 'lb' | 'kg', entered: 'lb' | 'kg' | null): number {
   const value = unit === 'lb' ? kg / KG_PER_LB : kg;
-  const step = entered === unit ? 0.5 : 0.1;
+  const step = entered === unit ? 0.01 : 0.1;
   // `|| 0` turns a rounded -0 into 0.
-  return Number((Math.round(value / step) * step).toFixed(1)) || 0;
+  return Number((Math.round(value / step) * step).toFixed(2)) || 0;
 }

@@ -24,9 +24,11 @@ export type BuiltPlan = {
 };
 
 /**
- * The exercise for a slot. The slot's own choices come first, then any exercise with the same
- * movement; at each step the safest fit wins: kit and limits and level, then kit and limits,
- * then kit alone (shown with a "go easy" tag). Undefined when nothing fits the kit.
+ * The exercise for a slot (spec §3). Limits come before level, and level before staying in the
+ * slot's list: its choices that fit the kit, limits and level; then its choices a level up (tagged
+ * "New move"); then any exercise with the same movement, the same two ways; then, only when
+ * nothing avoids the limits, its choices and then the movement on kit alone (tagged "go easy").
+ * Undefined when nothing fits the kit.
  */
 export function fillSlot(slot: Slot, profile: Profile, content: Content, used: Set<string> = new Set()): Exercise | undefined {
   // An exercise already in this workout isn't offered twice.
@@ -37,16 +39,17 @@ export function fillSlot(slot: Slot, profile: Profile, content: Content, used: S
   const movement = content
     .byPattern(slot.pattern)
     .filter((e) => fresh(e) && (e.loadType === 'duration') === timed);
-  const tests: ((e: Exercise) => boolean)[] = [
-    (e) => fits(e, profile) && avoids(e, profile) && suits(e, profile),
-    (e) => fits(e, profile) && avoids(e, profile),
-    (e) => fits(e, profile),
-  ];
-  for (const test of tests) {
-    const found = choices.find(test) ?? movement.find(test);
-    if (found) return found;
-  }
-  return undefined;
+  const best = (e: Exercise) => fits(e, profile) && avoids(e, profile) && suits(e, profile);
+  const safe = (e: Exercise) => fits(e, profile) && avoids(e, profile);
+  const any = (e: Exercise) => fits(e, profile);
+  return (
+    choices.find(best) ??
+    choices.find(safe) ??
+    movement.find(best) ??
+    movement.find(safe) ??
+    choices.find(any) ??
+    movement.find(any)
+  );
 }
 
 type Entry = PlanExercise & { priority: number };

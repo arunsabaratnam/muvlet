@@ -142,3 +142,13 @@ test('a fallback keeps the slot timed or counted, as its choices are', () => {
   const home = profileOf({ ...DEFAULT_ANSWERS, place: 'Home', equipment: ['Just my body'], aboutDone: true, age: 30 }, small);
   expect(buildPlan(small.program('p')!, home, small).workouts[0].exercises[0].exerciseId).toBe('crunch');
 });
+
+test('a listed level-2 choice beats a level-1 move from outside the slot, tagged New move', () => {
+  const home = profileOf(
+    { ...DEFAULT_ANSWERS, place: 'Home', equipment: ['Dumbbells'], days: [1, 2, 4, 5], experience: 'Never lifted', aboutDone: true, age: 30 },
+    content,
+  );
+  const plan = buildPlan(content.program('upper-lower-home')!, home, content);
+  const rows = plan.workouts.flatMap((w) => w.exercises.map((e) => e.exerciseId)).filter((id) => content.exercise(id)!.pattern === 'pull-horizontal');
+  expect(rows).toEqual(['bent-over-dumbbell-row', 'bent-over-dumbbell-row']);
+});

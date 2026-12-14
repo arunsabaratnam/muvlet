@@ -52,8 +52,11 @@ export function schedule(input: {
   days: number[];
   sessions: SessionSummary[];
   now: Date;
+  /** When the plan started: chosen days before then aren't missed. */
+  startedAt?: string | null;
 }): Schedule {
   const { userProgramId, days, sessions, now } = input;
+  const startDay = input.startedAt ? startOfDay(new Date(input.startedAt)).getTime() : -Infinity;
   const workouts = [...input.workouts].sort((a, b) => a.position - b.position);
   const newestFirst = [...sessions].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt));
 
@@ -83,7 +86,9 @@ export function schedule(input: {
     const isToday = dayKey(date) === dayKey(today);
     let state: WeekDayState['state'] = 'rest';
     if (trainedOn.has(dayKey(date))) state = 'done';
-    else if (days.includes(index)) state = date.getTime() < today.getTime() ? 'missed' : 'planned';
+    else if (days.includes(index) && date.getTime() >= startDay) {
+      state = date.getTime() < today.getTime() ? 'missed' : 'planned';
+    }
     return { state, today: isToday };
   });
 
