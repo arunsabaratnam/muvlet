@@ -98,8 +98,17 @@ export function ExerciseScreen({ exerciseId, inWorkout = false }: ExerciseScreen
   useEffect(() => {
     if (!workoutId || inWorkout) return;
     return listen(workoutId, (result) => {
+      if (result.target.kind !== 'swap-workout') return;
       const rows = (plan?.workouts.find((w) => w.id === workoutId)?.exercises ?? []).map(({ id: _id, ...e }) => e);
-      store.saveWorkoutExercises(workoutId, applyPick(rows, result, profile, content)).catch(() => {});
+      const to = result.ids[0];
+      // Saved, then this page becomes the new exercise's, as a swap from the sheet does. The
+      // library has gone back by then.
+      store
+        .saveWorkoutExercises(workoutId, applyPick(rows, result, profile, content))
+        .then(() => {
+          if (to) router.replace(`/workouts/exercise/${to}`);
+        })
+        .catch(() => {});
     });
   }, [listen, workoutId, inWorkout, plan, profile, content, store]);
 

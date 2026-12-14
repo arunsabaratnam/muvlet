@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Sheet } from '@/components/ui/sheet';
@@ -88,7 +88,8 @@ export function SwapSheet({ visible, exercise, onSwap, onPickAny, onClose }: Swa
           </Text>
         </View>
       }>
-      <View style={styles.body}>
+      {/* The sheet stops short of the top of the screen; what's in it scrolls. */}
+      <ScrollView testID="swap-options" style={styles.scroll} contentContainerStyle={styles.body}>
         {bestShown.length ? (
           <>
             <Text accessibilityRole="header" maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.section}>
@@ -111,7 +112,7 @@ export function SwapSheet({ visible, exercise, onSwap, onPickAny, onClose }: Swa
           </Text>
           <Chevron />
         </Pressable>
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }
@@ -129,6 +130,9 @@ const styles = StyleSheet.create({
     fontFamily: fonts.headingHeavy,
     fontSize: 26,
     color: colors.text,
+  },
+  scroll: {
+    flexShrink: 1,
   },
   body: {
     gap: 12,

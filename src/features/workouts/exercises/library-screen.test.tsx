@@ -123,3 +123,19 @@ test('a swap picks one', async () => {
   expect(screen.getByRole('checkbox', { name: /^Dumbbell squat,/ })).not.toBeChecked();
   expect(screen.getByText('Swap')).toBeOnTheScreen();
 });
+
+test('a double tap on "Add 2 exercises" adds them once and goes back once', async () => {
+  const db = await open(<LibraryScreen pick />, { live: true });
+  await act(async () => store.pick.begin({ kind: 'live' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^Leg press,/ }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: /^Lateral raise,/ }));
+  const add = screen.getByRole('button', { name: 'Add 2 exercises' });
+  // Two taps before the screen redraws.
+  await act(async () => {
+    fireEvent.press(add);
+    fireEvent.press(add);
+  });
+  await act(async () => {});
+  expect((await getLiveSession(db))!.exercises.map((e) => e.exerciseId)).toEqual(['leg-press', 'lateral-raise']);
+  expect(router.back).toHaveBeenCalledTimes(1);
+});
