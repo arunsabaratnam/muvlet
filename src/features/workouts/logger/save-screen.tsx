@@ -121,8 +121,11 @@ export function SaveScreen() {
   const empty = live.userWorkoutId === null && live.programId === null;
   const canSaveAs = empty && plan !== null && live.exercises.length > 0;
 
+  // A workout with nothing ticked isn't a workout: no points, no streak, nothing moves on.
+  const nothingDone = !live.exercises.some((e) => e.sets.some((set) => set.doneAt !== null));
+
   const save = async () => {
-    if (busy) return;
+    if (busy || nothingDone) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -224,7 +227,12 @@ export function SaveScreen() {
             Your workout didn&apos;t save. Try again.
           </Text>
         ) : null}
-        <Button title="Save workout" onPress={save} disabled={busy} />
+        {nothingDone ? (
+          <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.nothing}>
+            Tick a set to save this workout, or discard it.
+          </Text>
+        ) : null}
+        <Button title="Save workout" onPress={save} disabled={busy || nothingDone} />
         <Pressable accessibilityRole="button" onPress={() => setConfirmDiscard(true)} style={styles.discardLink}>
           <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.discardLinkText}>
             Discard workout
@@ -436,6 +444,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 16,
     color: colors.text,
+  },
+  nothing: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 15,
+    textAlign: 'center',
+    color: colors.textSoft,
   },
   error: {
     fontFamily: fonts.bodyBold,
