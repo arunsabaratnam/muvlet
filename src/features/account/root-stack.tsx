@@ -56,6 +56,7 @@ export function RootStack() {
         </Stack.Protected>
         {/* Open to everyone: they're linked from Save your plan and the sign-up form. */}
         <Stack.Screen name="privacy" />
+        <Stack.Screen name="credits" />
         <Stack.Screen name="terms" />
       </Stack>
     </>

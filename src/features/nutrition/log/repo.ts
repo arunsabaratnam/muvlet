@@ -1,3 +1,4 @@
+import { newId } from '@/lib/db/id';
 import type { Db } from '@/lib/db/types';
 
 import type { LogEntry, LogItem, NewEntry, NewItem, Nutrients, Slot } from './types';
@@ -30,9 +31,7 @@ type ItemRow = {
   extra: number;
 };
 
-export function newId() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
+export { newId };
 
 const now = () => new Date().toISOString();
 
