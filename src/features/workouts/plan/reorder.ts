@@ -2,6 +2,12 @@ import { Gesture } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+/** Where a row dragged `translationY` from `index` lands: the nearest row, never past the ends. */
+export function dropIndex(index: number, total: number, translationY: number, rowHeight: number): number {
+  'worklet';
+  return Math.max(0, Math.min(total - 1, index + Math.round(translationY / rowHeight)));
+}
+
 /**
  * Drag a row by its handle to reorder a short list: the row lifts and follows the finger, and on
  * release it moves to the nearest place. Lists here are a handful of rows, so the others don't
@@ -11,6 +17,9 @@ export function useReorderDrag(index: number, total: number, rowHeight: number, 
   const dragY = useSharedValue(0);
   const lifted = useSharedValue(0);
   const gesture = Gesture.Pan()
+    // A clear vertical pull on the handle drags the row; anything else is left to the scroll.
+    .activeOffsetY([-6, 6])
+    .failOffsetX([-20, 20])
     .onStart(() => {
       lifted.value = withTiming(1, { duration: 120 });
     })
@@ -18,7 +27,7 @@ export function useReorderDrag(index: number, total: number, rowHeight: number, 
       dragY.value = event.translationY;
     })
     .onEnd((event) => {
-      const to = Math.max(0, Math.min(total - 1, index + Math.round(event.translationY / rowHeight)));
+      const to = dropIndex(index, total, event.translationY, rowHeight);
       dragY.value = 0;
       lifted.value = withTiming(0, { duration: 120 });
       if (to !== index) scheduleOnRN(onMove, index, to);

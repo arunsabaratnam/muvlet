@@ -158,3 +158,29 @@ test('Delete workout asks first', async () => {
   expect((await getActivePlan(db))!.workouts).toHaveLength(0);
   expect(router.back).toHaveBeenCalled();
 });
+
+test('leaving with no edits writes nothing', async () => {
+  const { db, workoutId } = await open();
+  const before = await db.getFirstAsync<{ updated_at: string }>('SELECT updated_at FROM user_workout WHERE id = ?', workoutId);
+  await fireEvent.press(screen.getByLabelText('Back to Edit plan'));
+  expect(router.back).toHaveBeenCalled();
+  expect(await db.getFirstAsync('SELECT updated_at FROM user_workout WHERE id = ?', workoutId)).toEqual(before);
+});
+
+test('a change made elsewhere while the screen is open isn’t written over', async () => {
+  const { workoutId, saved } = await open();
+  await act(() =>
+    store.saveWorkoutExercises(workoutId, [{ exerciseId: 'leg-press', sets: 5, repsMin: 10, repsMax: 12, restSeconds: 120 }]),
+  );
+  expect(await screen.findByText('5 sets')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByLabelText('Back to Edit plan'));
+  expect((await saved()).exercises.map((e) => [e.exerciseId, e.sets])).toEqual([['leg-press', 5]]);
+});
+
+test('leaving by a swipe or the system back still saves the edits', async () => {
+  const { saved } = await open();
+  await fireEvent.press(screen.getByLabelText('Remove Leg press'));
+  screen.unmount();
+  await act(async () => {});
+  expect((await saved()).exercises.map((e) => e.exerciseId)).toEqual(['close-grip-pulldown']);
+});

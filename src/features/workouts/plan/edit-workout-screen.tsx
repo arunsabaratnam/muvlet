@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
@@ -12,7 +12,7 @@ import { colors, fonts, logColors, MAX_TEXT_GROWTH } from '@/constants/theme';
 import { newId } from '@/lib/db/id';
 
 import { applyPick } from '../data/pick';
-import { useWorkouts } from '../data/store';
+import { useWorkouts, type WorkoutsStore } from '../data/store';
 import type { PlanExercise } from '../domain/build-plan';
 import { Drawing } from '../exercises/drawing';
 import { formatClock } from '../logger/use-elapsed';
@@ -114,13 +114,35 @@ function ExerciseRow({ row, index, total, last, onMove, onRemove, onTargets }: E
   );
 }
 
+/** Writes a changed draft: its name, if renamed, and its rows. */
+async function writeDraft(draft: { name: string; rows: Row[]; workoutId: string; store: WorkoutsStore; loadedName: string }) {
+  const trimmed = draft.name.trim();
+  if (trimmed && trimmed !== draft.loadedName) await draft.store.renameWorkout(draft.workoutId, trimmed);
+  await draft.store.saveWorkoutExercises(
+    draft.workoutId,
+    draft.rows.map(({ key: _key, ...row }) => row),
+  );
+}
+
 /** Editing one workout (board 3): its name, exercises, their order and targets. Saved on Save. */
 export function EditWorkoutScreen({ workoutId }: { workoutId: string }) {
   const store = useWorkouts();
   const { plan, profile, content } = store;
   const workout = plan?.workouts.find((w) => w.id === workoutId);
-  const [name, setName] = useState(workout?.name ?? '');
-  const [rows, setRows] = useState<Row[]>(() => withKeys((workout?.exercises ?? []).map(({ id: _id, ...e }) => e)));
+  const saved = (workout?.exercises ?? []).map(({ id: _id, ...e }) => e);
+  // What was last loaded from the plan; the draft is "changed" when it differs from this.
+  const [loaded, setLoaded] = useState({ at: workout?.updatedAt ?? '', name: workout?.name ?? '', rows: saved });
+  const [name, setName] = useState(loaded.name);
+  const [rows, setRows] = useState<Row[]>(() => withKeys(loaded.rows));
+  const changed = name.trim() !== loaded.name || JSON.stringify(rows.map(({ key: _key, ...r }) => r)) !== JSON.stringify(loaded.rows);
+  // The workout changed elsewhere (a workout's "Update" on save): an untouched draft follows it.
+  if (workout && workout.updatedAt !== loaded.at) {
+    setLoaded({ at: workout.updatedAt, name: workout.name, rows: saved });
+    if (!changed) {
+      setName(workout.name);
+      setRows(withKeys(saved));
+    }
+  }
   const [editing, setEditing] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -138,18 +160,28 @@ export function EditWorkoutScreen({ workoutId }: { workoutId: string }) {
     [listen, workoutId, profile, content],
   );
 
+  // Leaving any way (a swipe, the system back, the tab) keeps the edits, as the back link does.
+  const latest = useRef({ changed, name, rows, workoutId, store, loadedName: loaded.name });
+  const left = useRef(false);
+  useEffect(() => {
+    latest.current = { changed, name, rows, workoutId, store, loadedName: loaded.name };
+  });
+  useEffect(
+    () => () => {
+      if (left.current || !latest.current.changed) return;
+      writeDraft(latest.current).catch(() => {});
+    },
+    [],
+  );
+
   if (!workout) return null;
 
   const save = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const trimmed = name.trim();
-      if (trimmed && trimmed !== workout.name) await store.renameWorkout(workout.id, trimmed);
-      await store.saveWorkoutExercises(
-        workout.id,
-        rows.map(({ key: _key, ...row }) => row),
-      );
+      if (changed) await writeDraft({ name, rows, workoutId: workout.id, store, loadedName: loaded.name });
+      left.current = true;
       router.back();
     } catch {
       setBusy(false);
@@ -257,6 +289,7 @@ export function EditWorkoutScreen({ workoutId }: { workoutId: string }) {
             accessibilityRole="button"
             onPress={async () => {
               setConfirmDelete(false);
+              left.current = true;
               await store.deleteWorkout(workout.id).catch(() => {});
               router.back();
             }}
