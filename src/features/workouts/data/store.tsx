@@ -16,7 +16,7 @@ import { profileOf, type Profile } from '../domain/profile';
 import { recommend } from '../domain/recommend';
 import { schedule as scheduleOf, type Schedule } from '../domain/schedule';
 import { toSundayFirst } from '../domain/weekdays';
-import { addExercise, emptySession, fromWorkout, replaceExercise } from '../logger/model';
+import { addExercise, emptySession, fromWorkout, replaceExercise, rowsToKeep } from '../logger/model';
 import type { PickResult, PickTarget } from './pick';
 import * as plans from './plan-repo';
 import type { ActivePlan } from './plan-repo';
@@ -87,16 +87,6 @@ async function readAll(db: Db): Promise<Loaded> {
   const [plan, sessions] = await Promise.all([plans.getActivePlan(db), sessionsRepo.listFinished(db)]);
   return { plan, sessions };
 }
-
-/** A live workout's exercises as plan rows: working sets only, since plan rows hold no kinds. */
-const asPlanExercises = (live: LiveSession): PlanExercise[] =>
-  live.exercises.map((e) => ({
-    exerciseId: e.exerciseId,
-    sets: Math.max(1, e.sets.filter((s) => s.kind !== 'warmup').length),
-    repsMin: e.repsMin,
-    repsMax: e.repsMax,
-    restSeconds: e.restSeconds,
-  }));
 
 const Context = createContext<WorkoutsStore | null>(null);
 
@@ -299,18 +289,21 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
     finishSession: async ({ notes, updateWorkout, saveAsWorkout }) => {
       const done = liveNow.current;
       if (!done) return;
-      const rows = asPlanExercises(done);
+      const workout = plan?.workouts.find((w) => w.id === done.userWorkoutId);
+      // A member's first workout ever was capped; the plan keeps its own sets.
+      const cap = sessions.length === 0 ? content.config.firstSessionMaxSets : undefined;
       // All or nothing: the session ends and the plan changes together.
       await db.withTransactionAsync(async () => {
         await sessionsRepo.finishSession(db, done.id, notes, new Date().toISOString());
-        const inPlan = plan?.workouts.some((w) => w.id === done.userWorkoutId);
-        if (updateWorkout && inPlan && done.userWorkoutId) await plans.replaceWorkoutExercises(db, done.userWorkoutId, rows);
-        if (saveAsWorkout && plan) await plans.appendWorkout(db, plan.id, saveAsWorkout, rows);
+        if (updateWorkout && workout) await plans.replaceWorkoutExercises(db, workout.id, rowsToKeep(done, workout.exercises, cap));
+        if (saveAsWorkout && plan) await plans.appendWorkout(db, plan.id, saveAsWorkout, rowsToKeep(done, []));
       });
       putLive(null);
       // Its rest ends with it, so no "Rest done" arrives after the workout is saved.
       await skipRest(db).catch(() => {});
-      await write(async () => {}, TABLES);
+      // Saved either way; a failed re-read is put right by the next one.
+      await refresh().catch(() => {});
+      notifyChanged(TABLES);
     },
     discardSession: async () => {
       const done = liveNow.current;

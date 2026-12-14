@@ -13,6 +13,7 @@ import {
   moveExercise,
   removeExercise,
   replaceExercise,
+  rowsToKeep,
   setValue,
   tickSet,
   totals,
@@ -217,4 +218,22 @@ test('a kg user’s previous typed in lb reads back to one decimal', () => {
   before.sets[0].weightKg = 20.412;
   const set = tickSet(one('leg-press'), 0, 0, ctx([before], 'kg')).live.exercises[0].sets[0];
   expect(displayWeight(set.weightKg!, 'kg', set.enteredUnit)).toBe(20.4);
+});
+
+test('rows kept after a first workout: the cap isn’t a change, real changes are', () => {
+  const planned = [
+    { exerciseId: 'leg-press', sets: 4, repsMin: 10, repsMax: 12, restSeconds: 120 },
+    { exerciseId: 'lat-pulldown', sets: 3, repsMin: 8, repsMax: 12, restSeconds: 120 },
+  ];
+  const live = fromWorkout({ name: 'A', exercises: planned }, origin, { now, firstSession: true, maxSets: 2 });
+  const rested = { ...live, exercises: [live.exercises[0], { ...live.exercises[1], restSeconds: 90 }] };
+  expect(rowsToKeep(rested, planned, 2)).toEqual([
+    { exerciseId: 'leg-press', sets: 4, repsMin: 10, repsMax: 12, restSeconds: 120 },
+    { exerciseId: 'lat-pulldown', sets: 3, repsMin: 8, repsMax: 12, restSeconds: 90 },
+  ]);
+  // A set added on top of the cap is kept as done: 3.
+  expect(rowsToKeep(addSet(live, 0), planned, 2)[0].sets).toBe(3);
+  // No cap: what was done is what's kept; warm-ups don't count.
+  const later = fromWorkout({ name: 'A', exercises: planned }, origin, { now, firstSession: false, maxSets: 2 });
+  expect(rowsToKeep(cycleKind(addSet(later, 1), 1, 3), planned).map((r) => r.sets)).toEqual([4, 3]);
 });

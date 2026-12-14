@@ -76,6 +76,15 @@ export const SetRow = memo(function SetRow(props: SetRowProps) {
   const [weight, setWeight] = useState(() => text(props.weight));
   const [reps, setReps] = useState(() => text(set.reps));
   const [seconds, setSeconds] = useState(() => text(set.durationSeconds));
+  // A tick or untick fills the cells from what was saved (a blank tick takes the placeholders).
+  // The row itself stays, so a screen reader keeps its place on it.
+  const [seenDone, setSeenDone] = useState(set.doneAt);
+  if (seenDone !== set.doneAt) {
+    setSeenDone(set.doneAt);
+    setWeight(text(props.weight));
+    setReps(text(set.reps));
+    setSeconds(text(set.durationSeconds));
+  }
   const pending = useRef<RowValues>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(props);
@@ -133,12 +142,20 @@ export const SetRow = memo(function SetRow(props: SetRowProps) {
   );
 
   const unitName = unit === 'lb' ? 'pounds' : 'kilograms';
+  // Swiping is the only way to Delete by sight; screen readers get it as an action.
+  const deleteAction = {
+    accessibilityActions: [{ name: 'delete', label: `Delete ${label.toLowerCase()}` }],
+    onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => {
+      if (event.nativeEvent.actionName === 'delete') props.onDelete();
+    },
+  };
   const row = (
     <View style={[styles.row, done && styles.doneRow]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${KIND_NAME[set.kind]}`}
         accessibilityHint="Changes the kind of set"
+        {...deleteAction}
         onPress={props.onCycleKind}
         hitSlop={4}
         style={styles.marker}>
@@ -187,6 +204,7 @@ export const SetRow = memo(function SetRow(props: SetRowProps) {
         accessibilityRole="button"
         accessibilityLabel={done ? `${label} done` : `Mark ${label.toLowerCase()} done`}
         accessibilityState={{ checked: done }}
+        {...deleteAction}
         onPress={tick}
         hitSlop={4}
         style={[styles.tick, done && styles.ticked]}>

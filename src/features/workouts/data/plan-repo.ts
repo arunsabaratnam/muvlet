@@ -6,7 +6,11 @@ import type { Reason } from '../domain/reasons';
 import type { PlanWorkout } from '../domain/schedule';
 
 /** A workout in the person's plan, with its exercises in order. */
-export type ActiveWorkout = PlanWorkout & { exercises: (PlanExercise & { id: string })[] };
+export type ActiveWorkout = PlanWorkout & {
+  exercises: (PlanExercise & { id: string })[];
+  /** When it was last changed: a workout edited during a session isn't overwritten by default. */
+  updatedAt: string;
+};
 
 /** The plan the person is on: their own rows, which they can edit. */
 export type ActivePlan = {
@@ -22,7 +26,7 @@ export type ActivePlan = {
 };
 
 type ProgramRow = { id: string; program_id: string | null; name: string; reason_codes: string; started_at: string };
-type WorkoutRow = { id: string; position: number; name: string };
+type WorkoutRow = { id: string; position: number; name: string; updated_at: string };
 type ExerciseRow = {
   id: string;
   workout_id: string;
@@ -51,7 +55,7 @@ export async function getActivePlan(db: Db): Promise<ActivePlan | null> {
   );
   if (!program) return null;
   const workouts = await db.getAllAsync<WorkoutRow>(
-    'SELECT id, position, name FROM user_workout WHERE user_program_id = ? AND deleted_at IS NULL ORDER BY position',
+    'SELECT id, position, name, updated_at FROM user_workout WHERE user_program_id = ? AND deleted_at IS NULL ORDER BY position',
     program.id,
   );
   const exercises = workouts.length
@@ -70,6 +74,7 @@ export async function getActivePlan(db: Db): Promise<ActivePlan | null> {
       id: w.id,
       position: w.position,
       name: w.name,
+      updatedAt: w.updated_at,
       exercises: exercises
         .filter((e) => e.workout_id === w.id)
         .map((e) => ({

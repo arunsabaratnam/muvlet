@@ -224,6 +224,37 @@ export function totals(live: LiveSession): {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
+/** Rows keyed by the n-th time their exercise appears, so the same exercise twice is two rows. */
+function keyed<T extends { exerciseId: string }>(list: T[]) {
+  const seen = new Map<string, number>();
+  return list.map((item) => {
+    const n = seen.get(item.exerciseId) ?? 0;
+    seen.set(item.exerciseId, n + 1);
+    return { key: `${item.exerciseId}#${n}`, item };
+  });
+}
+
+/**
+ * The workout's rows to keep after "Update {workout}": what was done, in its order and targets.
+ * Plan rows hold working sets only. On a first workout capped at `cap` sets, an exercise done at
+ * the cap keeps the plan's own sets: the cap was the app's choice, not the person's.
+ */
+export function rowsToKeep(live: LiveSession, planned: PlanExercise[], cap?: number): PlanExercise[] {
+  const plan = new Map(keyed(planned).map(({ key, item }) => [key, item]));
+  return keyed(live.exercises).map(({ key, item }) => {
+    const working = item.sets.filter(isWorking).length;
+    const was = plan.get(key);
+    const capped = cap !== undefined && was !== undefined && working === Math.min(was.sets, cap);
+    return {
+      exerciseId: item.exerciseId,
+      sets: capped ? was.sets : Math.max(1, working),
+      repsMin: item.repsMin,
+      repsMax: item.repsMax,
+      restSeconds: item.restSeconds,
+    };
+  });
+}
+
 /**
  * How the workout done differs from the workout in the plan, as one short line ("Set added to
  * Leg press, and 2 more changes"), or null when it doesn't. `cap` is the first workout's set cap,
@@ -231,15 +262,6 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : `${n} 
  */
 export function differsFrom(live: LiveSession, workout: { exercises: PlanExercise[] }, content: Content, cap?: number): string | null {
   const name = (id: string) => content.exercise(id)?.name ?? id;
-  // The n-th time an exercise appears, so the same exercise twice is two different rows.
-  const keyed = <T extends { exerciseId: string }>(list: T[]) => {
-    const seen = new Map<string, number>();
-    return list.map((item) => {
-      const n = seen.get(item.exerciseId) ?? 0;
-      seen.set(item.exerciseId, n + 1);
-      return { key: `${item.exerciseId}#${n}`, item };
-    });
-  };
   const planned = keyed(workout.exercises);
   const done = keyed(live.exercises);
   const plannedKeys = new Set(planned.map((p) => p.key));
