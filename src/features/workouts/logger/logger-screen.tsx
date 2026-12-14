@@ -350,8 +350,8 @@ export function LoggerScreen() {
             onPress={async () => {
               setConfirmCancel(false);
               setRest(null);
+              // The workout's layout closes the modal once it's gone.
               await store.discardSession().catch(() => {});
-              router.back();
             }}
             style={styles.discard}>
             <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.discardText}>

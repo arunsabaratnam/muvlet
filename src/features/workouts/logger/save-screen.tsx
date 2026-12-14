@@ -1,4 +1,4 @@
-import { router, useNavigation } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -90,7 +90,6 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /** Finishing a workout (board 13): its totals and new bests, keeping changes in the plan, notes, Save. */
 export function SaveScreen() {
-  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const store = useWorkouts();
   const { live, plan, sessions, content, profile } = store;
@@ -99,20 +98,18 @@ export function SaveScreen() {
   const [now] = useState(() => new Date());
   const [notes, setNotes] = useState('');
   const [name, setName] = useState(live?.name ?? 'Workout');
-  const [update, setUpdate] = useState(true);
+  // On, unless the workout was edited in the plan after this one started: keep that edit.
+  const [update, setUpdate] = useState(() => {
+    const workout = store.plan?.workouts.find((w) => w.id === live?.userWorkoutId);
+    return !(workout && live && workout.updatedAt > live.startedAt);
+  });
   const [saveAs, setSaveAs] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
+  // Once it's saved or thrown away, the workout's layout closes the modal (CloseWhenEnded).
   if (!live) return null;
-
-  // Closes the whole workout, back to wherever it was opened.
-  const close = () => {
-    const parent = navigation.getParent();
-    if (parent) parent.goBack();
-    else router.back();
-  };
 
   const finishedAt = now.toISOString();
   const { volumeKg, setsDone } = totals(live);
@@ -136,7 +133,6 @@ export function SaveScreen() {
         updateWorkout: changed !== null && update,
         saveAsWorkout: canSaveAs && saveAs ? title : undefined,
       });
-      close();
     } catch {
       setBusy(false);
       setFailed(true);
@@ -253,7 +249,6 @@ export function SaveScreen() {
             onPress={async () => {
               setConfirmDiscard(false);
               await store.discardSession().catch(() => {});
-              close();
             }}
             style={styles.discard}>
             <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.discardText}>

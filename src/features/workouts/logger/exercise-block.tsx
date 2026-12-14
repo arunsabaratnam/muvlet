@@ -94,8 +94,7 @@ export const ExerciseBlock = memo(function ExerciseBlock({
           : `${before.reps ?? 0} reps`;
     return (
       <SetRow
-        // A tick or untick starts the row afresh from what's saved.
-        key={`${set.id}:${set.doneAt ? 'done' : 'open'}`}
+        key={set.id}
         set={set}
         label={label}
         marker={marker}

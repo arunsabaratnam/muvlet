@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { router } from 'expo-router';
 import 'react-native-gesture-handler/jestSetup';
 
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
@@ -143,7 +142,6 @@ test('Cancel workout asks, then throws the workout away', async () => {
   await fireEvent.press(screen.getByText('Cancel workout'));
   await fireEvent.press(await screen.findByText('Discard workout'));
   expect(await getLiveSession(db)).toBeNull();
-  expect(router.back).toHaveBeenCalled();
 });
 
 test('swiping a set offers Delete, which removes it', async () => {
@@ -160,4 +158,24 @@ test('a weight set ticked with nothing to go on asks for the weight', async () =
   await fireEvent.press(screen.getByLabelText('Mark set 1 done'));
   expect(screen.getByLabelText('Mark set 1 done')).toBeOnTheScreen();
   expect(screen.getByLabelText('Set 1 weight in pounds')).toHaveProp('autoFocus', true);
+});
+
+test('ticking keeps the same row, so a screen reader stays on it', async () => {
+  await open(await seeded());
+  const button = screen.getByLabelText('Mark set 1 done');
+  await fireEvent.changeText(screen.getByLabelText('Set 1 weight in pounds'), '100');
+  await fireEvent.press(button);
+  expect(button).toBeOnTheScreen();
+  expect(button).toHaveAccessibleName('Set 1 done');
+  // Unticked, it reads back what was saved.
+  await fireEvent.press(button);
+  expect(screen.getByLabelText('Set 1 weight in pounds')).toHaveDisplayValue('100');
+});
+
+test('a screen reader can delete a set without a swipe', async () => {
+  const db = await seeded();
+  await open(db);
+  await fireEvent(screen.getByLabelText('Mark set 2 done'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+  await act(async () => {});
+  expect((await getLiveSession(db))!.exercises[0].sets).toHaveLength(2);
 });
