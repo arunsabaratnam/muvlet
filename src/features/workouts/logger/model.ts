@@ -273,3 +273,30 @@ export function differsFrom(live: LiveSession, workout: { exercises: PlanExercis
   const first = changes[0].charAt(0).toUpperCase() + changes[0].slice(1);
   return more ? `${first}, and ${more} more change${more === 1 ? '' : 's'}` : first;
 }
+
+/** The live workout as it will be saved, finished at `finishedAt`: for bests and history. */
+export function asLogged(live: LiveSession, finishedAt: string): LoggedSession {
+  return {
+    id: live.id,
+    name: live.name,
+    notes: live.notes,
+    programId: live.programId,
+    userProgramId: live.userProgramId,
+    userWorkoutId: live.userWorkoutId,
+    startedAt: live.startedAt,
+    finishedAt,
+    sets: live.exercises.flatMap((exercise, exercisePosition) =>
+      exercise.sets.map((set, setIndex) => ({
+        exerciseId: exercise.exerciseId,
+        exercisePosition,
+        setIndex,
+        kind: set.kind,
+        weightKg: set.weightKg,
+        enteredUnit: set.enteredUnit,
+        reps: set.reps,
+        durationSeconds: set.durationSeconds,
+        doneAt: set.doneAt,
+      })),
+    ),
+  };
+}
