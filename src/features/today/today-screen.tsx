@@ -128,15 +128,10 @@ function useRealDay(): RealToday | null {
   const now = useNow();
   if (!store) return null;
   const { plan, schedule, sessions, content, profile, live, points } = store;
-  // A plan workout finished today stays Today's workout, though the schedule has moved on.
-  const doneToday = plan
-    ? sessions.find(
-        (s) => dayOf(new Date(s.startedAt)) === current && s.userProgramId === plan.id && plan.workouts.some((w) => w.id === s.userWorkoutId),
-      )
-    : undefined;
+  // Today's workout as every screen sees it: one finished today, or else the next.
   const first = sessions.length === 0;
-  const next = nextWorkoutOf(plan, schedule, content, first, doneToday?.userWorkoutId ?? schedule.next?.id);
-  const doneAt = doneToday ? minutesOf(new Date(doneToday.finishedAt)) : undefined;
+  const next = nextWorkoutOf(plan, schedule, content, first, store.today.workoutId ?? undefined);
+  const doneAt = store.today.finishedAt ? minutesOf(new Date(store.today.finishedAt)) : undefined;
   const action = live ? 'Resume' : 'Start workout';
   const started = plan ? new Date(plan.startedAt) : null;
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -189,9 +184,9 @@ function TodayDay({ start, real, focused, onTryDay }: TodayDayProps) {
 
   // The real workout finished, started, edited or earned points elsewhere: the step follows.
   const syncWorkout = useEffectEvent(() => {
-    if (real) day.syncWorkout({ step: real.step, points: real.points });
+    if (real) day.syncWorkout({ step: real.step, points: real.points, week: real.day.week });
   });
-  const latest = real ? JSON.stringify([real.step, real.points]) : '';
+  const latest = real ? JSON.stringify([real.step, real.points, real.day.week]) : '';
   useEffect(() => {
     syncWorkout();
   }, [latest]);
@@ -281,7 +276,7 @@ function TodayDay({ start, real, focused, onTryDay }: TodayDayProps) {
               gain={day.gain}
             />
           </Animated.View>
-          {start.firstOffer && real?.workoutId ? (
+          {start.firstOffer && real?.workoutId && !real.live ? (
             <Animated.View entering={riseIn(1)} style={styles.offer}>
               <Text style={styles.offerText}>{`Your first workout is ${start.firstOffer.nextDay}`}</Text>
               <Button title="Do it today" onPress={() => startWorkout({ workoutId: real.workoutId! })} />

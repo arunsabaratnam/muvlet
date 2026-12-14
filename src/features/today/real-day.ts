@@ -3,6 +3,8 @@ import type { Content, Equipment } from '@/features/workouts/content/types';
 import type { ActivePlan } from '@/features/workouts/data/plan-repo';
 import type { Schedule } from '@/features/workouts/domain/schedule';
 
+import { workoutMinutes } from '@/features/workouts/domain/minutes';
+
 import { MOCK_STEPS, PLAN, type RealWorkout, type Step, type StepId, type Week } from './day';
 import type { Day } from './days';
 
@@ -44,17 +46,20 @@ export function nextWorkoutOf(
 ): NextWorkout | null {
   const workout = plan?.workouts.find((w) => w.id === workoutId);
   if (!plan || !workout) return null;
-  const { setMinutes, warmupMinutes, firstSessionMaxSets } = content.config;
+  const { firstSessionMaxSets } = content.config;
   const setsOf = (sets: number) => (first ? Math.min(sets, firstSessionMaxSets) : sets);
   const exercises = workout.exercises.map((e) => ({ ...e, info: content.exercise(e.exerciseId) }));
-  const sets = exercises.reduce((sum, e) => sum + setsOf(e.sets), 0);
   const areas = [...new Set(exercises.flatMap((e) => (e.info ? [e.info.primary[0]] : [])))];
   const kit = [...new Set(exercises.flatMap((e) => e.info?.equipment ?? []))].map((item) => KIT[item]).filter(Boolean);
   const focus = listed(areas);
   return {
     workoutId: workout.id,
     name: workout.name,
-    minutes: Math.max(5, Math.round((sets * setMinutes + warmupMinutes) / 5) * 5),
+    minutes: workoutMinutes(
+      workout.exercises.map((e) => e.sets),
+      content.config,
+      first,
+    ),
     focus: focus.charAt(0).toUpperCase() + focus.slice(1),
     chip: `${workout.exercises.length} exercise${workout.exercises.length === 1 ? '' : 's'} · ${plan.name}`,
     items: exercises.map((e) => ({
@@ -137,7 +142,8 @@ export function realDay(input: {
     ...(first && input.joinedThisWeek ? { first: true } : {}),
   };
 
-  const offer = firstDay && !chosen && next && schedule.nextDate;
+  // Only before the first workout: once it's done, there's nothing to offer.
+  const offer = firstDay && first && !chosen && next && schedule.nextDate;
   return {
     key: 'normal',
     name: 'Today',

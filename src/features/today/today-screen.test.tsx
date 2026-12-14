@@ -552,6 +552,24 @@ describe('the real day, from the plan', () => {
     expect(screen.queryByText('2,080')).toBeNull();
   });
 
+  test('a finished workout can’t be undone from Today', async () => {
+    await renderReal({ doneToday: true });
+    await fireEvent.press(await screen.findByText('Workout · 30 min'));
+    await fireEvent.press(await screen.findByText('Full body B done'));
+    expect(screen.queryByText('Undo')).toBeNull();
+  });
+
+  test('an empty workout finished on a training day counts on Today’s week', async () => {
+    await renderReal();
+    expect(await screen.findByText('0 of 3 workouts this week')).toBeOnTheScreen();
+    await act(async () => {
+      await store.startSession('empty');
+    });
+    await act(() => store.updateLive((was) => ({ ...was, exercises: [{ exerciseId: 'leg-press', restSeconds: 90, repsMin: 8, repsMax: 12, sets: [{ id: 'x', kind: 'normal', weightKg: 50, enteredUnit: 'kg', reps: 10, durationSeconds: null, doneAt: new Date().toISOString() }] }] })));
+    await act(() => store.finishSession({ notes: '', updateWorkout: false }));
+    expect(await screen.findByText('1 of 3 workouts this week')).toBeOnTheScreen();
+  });
+
   test('Today shows the next workout, and Start workout opens it', async () => {
     const db = await renderReal();
     expect(await screen.findByText('Full body B')).toBeOnTheScreen();

@@ -311,3 +311,15 @@ test('a finish that fails partway changes nothing', async () => {
   expect(store.live).not.toBeNull();
   expect(store.sessions).toHaveLength(0);
 });
+
+test('today’s workout: the next one, or the one already finished today', async () => {
+  await setup();
+  const [a, b] = store.plan!.workouts;
+  expect(store.today).toMatchObject({ workoutId: a.id, done: false });
+  await act(async () => {
+    await store.startSession({ workoutId: a.id });
+  });
+  await act(() => store.finishSession({ notes: '', updateWorkout: false }));
+  expect(store.schedule.next!.id).toBe(b.id);
+  expect(store.today).toMatchObject({ workoutId: a.id, done: true });
+});
