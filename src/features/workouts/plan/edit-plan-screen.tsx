@@ -1,11 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
@@ -13,6 +12,7 @@ import { coachColors, colors, fonts, logColors, MAX_TEXT_GROWTH } from '@/consta
 
 import type { ActiveWorkout } from '../data/plan-repo';
 import { useWorkouts } from '../data/store';
+import { moveActions, useReorderDrag } from './reorder';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 // The same limits as onboarding's days question.
@@ -63,31 +63,8 @@ type RowProps = {
 
 /** A workout in the plan: drag its handle to reorder, or tap to edit it. */
 function WorkoutRow({ workout, index, total, onMove }: RowProps) {
-  const dragY = useSharedValue(0);
-  const lifted = useSharedValue(0);
-  const drag = Gesture.Pan()
-    .onStart(() => {
-      lifted.value = withTiming(1, { duration: 120 });
-    })
-    .onUpdate((event) => {
-      dragY.value = event.translationY;
-    })
-    .onEnd((event) => {
-      const to = Math.max(0, Math.min(total - 1, index + Math.round(event.translationY / ROW_HEIGHT)));
-      dragY.value = 0;
-      lifted.value = withTiming(0, { duration: 120 });
-      if (to !== index) scheduleOnRN(onMove, index, to);
-    });
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateY: dragY.value }, { scale: 1 + lifted.value * 0.02 }],
-    zIndex: lifted.value > 0 ? 1 : 0,
-    boxShadow: lifted.value > 0 ? '0 8px 20px rgba(30, 42, 58, 0.14)' : '0 0 0 rgba(0, 0, 0, 0)',
-  }));
-
-  const actions = [
-    ...(index > 0 ? [{ name: 'moveUp', label: 'Move up' }] : []),
-    ...(index < total - 1 ? [{ name: 'moveDown', label: 'Move down' }] : []),
-  ];
+  const { gesture: drag, style } = useReorderDrag(index, total, ROW_HEIGHT, onMove);
+  const actions = moveActions(index, total);
 
   return (
     <Animated.View style={[styles.rowWrap, style]}>
