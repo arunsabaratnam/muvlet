@@ -1,7 +1,9 @@
-process.env.TZ = 'America/Toronto';
-
 import { workoutPoints } from './points';
 import { schedule, type SessionSummary } from './schedule';
+
+// CI runs in UTC; a fixed local zone makes the midnight and week-boundary cases real. Node
+// applies a change to TZ at once, and nothing above creates a date.
+process.env.TZ = 'America/Toronto';
 
 const A = { id: 'wa', position: 0, name: 'Full body A' };
 const B = { id: 'wb', position: 1, name: 'Full body B' };
