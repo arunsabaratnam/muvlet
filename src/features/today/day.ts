@@ -38,6 +38,21 @@ export type Step = {
   lite?: boolean;
   /** A new member's first workout: shorter, with no weights until they find theirs. */
   first?: boolean;
+  /** A real workout from the plan, which the card and preview show in place of the mockup's. */
+  real?: RealWorkout;
+};
+
+/** The plan's workout as Today shows it. */
+export type RealWorkout = {
+  workoutId: string;
+  minutes: number;
+  /** "Legs, back, chest and arms". */
+  focus: string;
+  /** "6 exercises · Full Body Starter". */
+  chip: string;
+  items: { name: string; detail: string }[];
+  /** "You'll need dumbbells and a bench." */
+  need: string;
 };
 
 export const MOCK_NAME = 'Arun';
@@ -142,6 +157,14 @@ export const PLAN: Step = {
 
 /** Push Day A, as its big card shows it. */
 export function workoutOf(step: Step) {
+  if (step.real) {
+    return {
+      kind: step.first ? 'Your first workout' : "Today's workout",
+      minutes: step.real.minutes,
+      focus: step.real.focus,
+      progress: step.real.chip,
+    };
+  }
   if (step.first) {
     return {
       kind: 'Your first workout',
@@ -172,6 +195,16 @@ export type Preview = {
 
 /** What's inside a step, for the sheet that previews it before you start. */
 export function previewOf(step: Step): Preview | undefined {
+  if (step.real) {
+    const { minutes, focus, items, need } = step.real;
+    return {
+      kind: `Workout · ${minutes} min`,
+      focus,
+      chips: [`${minutes} min`, `${items.length} exercise${items.length === 1 ? '' : 's'}`, `+${step.points} XP`],
+      items,
+      need,
+    };
+  }
   const preview = PREVIEWS[step.id];
   if (preview && step.first) {
     // A first go: 25 minutes, two sets of each, and no weights until you find yours.
@@ -264,6 +297,10 @@ export type Week = {
   pausedUntil?: Date;
   /** A new member's first week, so there's no streak yet. */
   first?: boolean;
+  /** Days with a workout done this week, 0 for Monday, from the real workouts. */
+  done?: number[];
+  /** This week has hit its workouts, as the real schedule counts them. */
+  met?: boolean;
 };
 
 export type WeekDay = {
@@ -281,7 +318,9 @@ export function thisWeek(now: Date, week: Week, workout?: Step) {
   const plan = week.plan ?? [0, 2, 4].map((day) => (today + day) % 7);
   const days: WeekDay[] = DAY_LETTERS.map((letter, index) => {
     let state: WeekDay['state'] = 'rest';
-    if (index === today && workout) state = workout.doneAt === undefined ? 'planned' : 'done';
+    if (week.done?.includes(index)) state = 'done';
+    else if (index === today && workout) state = workout.doneAt === undefined ? 'planned' : 'done';
+    else if (week.done && index < today) state = week.missed?.includes(index) ? 'missed' : 'rest';
     else if (!plan.includes(index)) state = 'rest';
     else if (index > today || (index === today && week.pausedUntil)) state = 'planned';
     else if (index < today) state = week.missed?.includes(index) ? 'missed' : 'done';
@@ -295,7 +334,7 @@ export function thisWeek(now: Date, week: Week, workout?: Step) {
     const short = `${WEEKDAYS[until.getDay()].slice(0, 3)}, ${MONTHS[until.getMonth()]} ${until.getDate()}`;
     return { days, held: true, title: 'Streak on hold', detail: `Paused until ${short}` };
   }
-  const finished = done >= goal;
+  const finished = week.met ?? done >= goal;
   // Before a new member's first workout, the tile says when it is.
   const first = days.findIndex((day) => day.state === 'planned');
   const firstWhen =
@@ -435,10 +474,10 @@ export function skyPhase(now: Date): SkyPhase {
   return 'night';
 }
 
-export function greeting(now: Date, name: string) {
+export function greeting(now: Date, name?: string | null) {
   const hour = now.getHours();
   const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-  return `Good ${part}, ${name}`;
+  return name ? `Good ${part}, ${name}` : `Good ${part}`;
 }
 
 /** "Monday, Sept 28", without relying on the device's locale. */

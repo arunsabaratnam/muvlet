@@ -16,13 +16,17 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Button } from '@/components/ui/button';
 import { colors, fonts } from '@/constants/theme';
+import { useOptionalAuth } from '@/features/account/auth-provider';
 import { dayKey, dayStateOf } from '@/features/for-you/pick';
 import { useForYou } from '@/features/for-you/store';
-import { useToday } from '@/features/nutrition/log/dates';
+import { today as dayOf, useToday } from '@/features/nutrition/log/dates';
 import { proteinTile } from '@/features/nutrition/log/protein-today';
 import { useLoggedProtein } from '@/features/nutrition/log/store';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
+import { useStartWorkout } from '@/features/workouts/logger/start-workout';
 
 import { AskPill } from './ask-pill';
 import { CoachCard } from './coach-card';
@@ -38,6 +42,7 @@ import {
   skyPhase,
   thisWeek,
   tomorrowText,
+  type Step,
 } from './day';
 import { DayPath, MOVE } from './day-path';
 import { CARD_COACH, DAYS, type Day, type DayKey } from './days';
@@ -45,6 +50,7 @@ import { FloatingStart } from './floating-start';
 import { ForYou } from './for-you';
 import { LevelCard } from './level-card';
 import { PreviewSheet } from './preview-sheet';
+import { nextWorkoutOf, realDay } from './real-day';
 import { Sky, SKY_HEIGHT } from './sky';
 import { Tiles } from './tiles';
 import { TryDaySheet } from './try-day-sheet';
@@ -58,15 +64,22 @@ type TodayScreenProps = {
 };
 
 export default function TodayScreen({ focused = true, first = false }: TodayScreenProps) {
-  const [dayKey, setDayKey] = useState<DayKey>(first ? 'first' : 'normal');
+  // A day picked from Try a day; otherwise the real day from the plan, when there is one.
+  const [tried, setTried] = useState<DayKey | null>(null);
   const [trying, setTrying] = useState(false);
+  const real = useRealDay();
+  const fixture = tried ?? (first ? 'first' : 'normal');
+  // The sample days only for Try a day, or where there's no workouts store (Today's own tests).
+  const showReal = !tried && real !== null;
+  const dayKey = showReal ? real.key : fixture;
 
   return (
     <View style={styles.screen}>
-      {/* A fresh Today for each day tried. */}
+      {/* A fresh Today for each day tried, and each real day; a finished workout doesn't remount it. */}
       <TodayDay
         key={dayKey}
-        start={DAYS[dayKey]}
+        start={showReal ? real.day : DAYS[fixture]}
+        real={showReal ? real : null}
         focused={focused}
         // Development builds can open Today on other days to check them.
         onTryDay={__DEV__ ? () => setTrying(true) : undefined}
@@ -74,10 +87,10 @@ export default function TodayScreen({ focused = true, first = false }: TodayScre
       {__DEV__ ? (
         <TryDaySheet
           visible={trying}
-          current={dayKey}
+          current={tried ?? fixture}
           onPick={(key) => {
             setTrying(false);
-            setDayKey(key);
+            setTried(key);
           }}
           onClose={() => setTrying(false)}
         />
@@ -86,18 +99,107 @@ export default function TodayScreen({ focused = true, first = false }: TodayScre
   );
 }
 
+/** Today from the person's plan, with what it needs to stay in step with their workouts. */
+type RealToday = {
+  day: Day;
+  /**
+   * Changes when today's shape does (the date, the plan, which workout, whether there is one,
+   * the chosen days), not when its workout is started or finished.
+   */
+  key: string;
+  /** The workout Today shows, to start. */
+  workoutId: string | null;
+  /** Its step as it is now, for the mounted day to follow. */
+  step: Step | undefined;
+  points: number;
+  live: boolean;
+  /** The person's first name, if they gave one. */
+  name: string | null;
+  initial: string;
+};
+
+const minutesOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
+
+/** The real day from the workouts store (with or without a plan), or null without a store. */
+function useRealDay(): RealToday | null {
+  const store = useOptionalWorkouts();
+  const auth = useOptionalAuth();
+  const current = useToday();
+  const now = useNow();
+  if (!store) return null;
+  const { plan, schedule, sessions, content, profile, live, points } = store;
+  // Today's workout as every screen sees it: one finished today, or else the next.
+  const first = sessions.length === 0;
+  const next = nextWorkoutOf(plan, schedule, content, first, store.today.workoutId ?? undefined);
+  const doneAt = store.today.finishedAt ? minutesOf(new Date(store.today.finishedAt)) : undefined;
+  const action = live ? 'Resume' : 'Start workout';
+  const started = plan ? new Date(plan.startedAt) : null;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const joinedToday = started !== null && dayOf(started) === current;
+  const day = realDay({
+    now,
+    schedule,
+    next,
+    doneAt,
+    time: profile.time,
+    points,
+    first,
+    joinedToday,
+    joinedThisWeek: started !== null && started.getTime() >= monday.getTime(),
+    daysChosen: profile.days,
+    workoutTime: content.config.workoutTime,
+  });
+  const steps = day.steps.map((s) => (s.id === 'workout' ? { ...s, action } : s));
+  const step = steps.find((s) => s.id === 'workout');
+  const user = auth?.status === 'signedIn' ? auth.user : null;
+  const name = user?.name?.trim().split(/\s+/)[0] || null;
+  return {
+    day: { ...day, steps },
+    key: ['real', current, plan?.id ?? 'none', next?.workoutId ?? '-', step ? 'workout' : 'rest', profile.days.join(''), joinedToday].join(':'),
+    workoutId: next?.workoutId ?? null,
+    step,
+    points,
+    live: live !== null,
+    name,
+    initial: (name ?? user?.email ?? '').charAt(0).toUpperCase(),
+  };
+}
+
 type TodayDayProps = {
   start: Day;
+  real: RealToday | null;
   focused: boolean;
   onTryDay?: () => void;
 };
 
-function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
+function TodayDay({ start, real, focused, onTryDay }: TodayDayProps) {
   const now = useNow(start.at);
   const phase = skyPhase(now);
   const insets = useSafeAreaInsets();
   const minutes = now.getHours() * 60 + now.getMinutes();
   const day = useDay(start, minutes);
+  const { start: startWorkout, prompt } = useStartWorkout();
+  const name = real ? real.name : MOCK_NAME;
+  const initial = real ? real.initial : MOCK_NAME[0];
+
+  // The real workout finished, started, edited or earned points elsewhere: the step follows.
+  const syncWorkout = useEffectEvent(() => {
+    if (real) day.syncWorkout({ step: real.step, points: real.points, week: real.day.week });
+  });
+  const latest = real ? JSON.stringify([real.step, real.points, real.day.week]) : '';
+  useEffect(() => {
+    syncWorkout();
+  }, [latest]);
+
+  /** The workout's button starts the real workout (or opens the one running); other steps tick. */
+  const finishStep = (step: Step) => {
+    if (step.id === 'workout' && step.real) {
+      if (real?.live) router.push('/workout');
+      else if (real?.workoutId) startWorkout({ workoutId: real.workoutId });
+      return;
+    }
+    day.finish(step);
+  };
 
   // For you picks today's read from the kind of day this is.
   const { setDay } = useForYou();
@@ -112,10 +214,10 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
   // The real day (on the phone's own clock) counts what the food log says was eaten today,
   // against Food's protein target. Days tried from the list keep the mockup's numbers.
   const { settings } = useNutritionSettings();
-  const real = start.at === undefined;
+  const onClock = start.at === undefined;
   // Food's own idea of today, which moves at midnight rather than on Today's next minute tick.
   const foodToday = useToday();
-  const logged = useLoggedProtein(real ? foodToday : date);
+  const logged = useLoggedProtein(onClock ? foodToday : date);
   // Back on Today after a read that failed: try again.
   const retryIfFailed = useEffectEvent(() => {
     if (logged.error) logged.retry();
@@ -123,7 +225,7 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
   useEffect(() => {
     if (focused) retryIfFailed();
   }, [focused]);
-  const protein = real
+  const protein = onClock
     ? logged.error
       ? null
       : !logged.loaded
@@ -157,8 +259,8 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
         <Sky
           phase={phase}
           date={formatDay(now)}
-          greeting={greeting(now, MOCK_NAME)}
-          initial={MOCK_NAME[0]}
+          greeting={greeting(now, name)}
+          initial={initial}
           coach={say?.coach ?? (day.card && CARD_COACH[day.card]) ?? next?.coach ?? 'luna'}
           say={say}
           offset={offset}
@@ -174,6 +276,12 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
               gain={day.gain}
             />
           </Animated.View>
+          {start.firstOffer && real?.workoutId && !real.live ? (
+            <Animated.View entering={riseIn(1)} style={styles.offer}>
+              <Text style={styles.offerText}>{`Your first workout is ${start.firstOffer.nextDay}`}</Text>
+              <Button title="Do it today" onPress={() => startWorkout({ workoutId: real.workoutId! })} />
+            </Animated.View>
+          ) : null}
           {day.card ? (
             <Animated.View entering={riseIn(1)} exiting={FadeOut.duration(250)}>
               <CoachCard card={day.card} pausedUntil={day.week.pausedUntil} onAct={day.act} />
@@ -192,11 +300,12 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
               workoutRef={workoutRef}
               onOpen={day.open}
               onPreview={day.openPreview}
-              onFinish={day.finish}
+              onFinish={finishStep}
               onSkip={day.skip}
               onUndo={day.undo}
               laterDay={laterDay}
-              onLater={(step) => day.putOff(step, laterDay)}
+              // Moving the first workout is the mockup's; the real day has no "Not tonight".
+              onLater={real ? undefined : (step) => day.putOff(step, laterDay)}
               onToggleSection={day.toggleSection}
               // A first day ends with a look at tomorrow.
               tomorrow={start.first ? tomorrowText(now, day.week) : undefined}
@@ -207,8 +316,8 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
               <CoachFace coach="luna" size={40} />
               <Text style={styles.allDoneText}>
                 {minutes >= 20 * 60
-                  ? `That's everything for today. Sleep well, ${MOCK_NAME}.`
-                  : `All done for today. Nice work, ${MOCK_NAME}.`}
+                  ? `That's everything for today. Sleep well${name ? `, ${name}` : ''}.`
+                  : `All done for today. Nice work${name ? `, ${name}` : ''}.`}
               </Text>
             </Animated.View>
           )}
@@ -240,11 +349,21 @@ function TodayDay({ start, focused, onTryDay }: TodayDayProps) {
           topInset={insets.top}
           cardRef={workoutRef}
           showing={starting}
-          onStart={day.finish}
+          onStart={finishStep}
         />
       ) : null}
       <AskPill offset={offset} crowded={starting} />
-      <PreviewSheet step={day.preview} onStart={day.startPreview} onClose={day.closePreview} />
+      <PreviewSheet
+        step={day.preview}
+        onStart={(step) => {
+          if (step.real) {
+            day.closePreview();
+            finishStep(step);
+          } else day.startPreview(step);
+        }}
+        onClose={day.closePreview}
+      />
+      {prompt}
     </>
   );
 }
@@ -271,6 +390,19 @@ function useNow(fixed?: Date) {
 }
 
 const styles = StyleSheet.create({
+  offer: {
+    gap: 12,
+    padding: 16,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  offerText: {
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 17,
+    color: colors.text,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

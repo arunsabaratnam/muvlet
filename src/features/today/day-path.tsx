@@ -213,9 +213,10 @@ function StepRow({
             <Text style={styles.cardTitle}>{done ? ended.title : step.title}</Text>
             <Text style={styles.detail}>{done ? ended.detail : detail}</Text>
             {done ? (
-              // The plan onboarding built can't be undone.
+              // The plan onboarding built can't be undone, nor a real workout (it's saved).
               step.id !== justDone &&
-              step.id !== 'plan' && (
+              step.id !== 'plan' &&
+              !step.real && (
                 <Text
                   accessibilityRole="button"
                   onPress={() => onUndo(step)}

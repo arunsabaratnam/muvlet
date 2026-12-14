@@ -12,6 +12,8 @@ import { ERROR_TEXT } from '@/features/account/errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser, tokenFor } from '@/features/account/fake-auth';
 import { CodeStep } from './code-step';
 import { NutritionSettingsProvider, useNutritionSettings } from '@/features/nutrition/settings-store';
+import { getActivePlan } from '@/features/workouts/data/plan-repo';
+import { WorkoutsProvider } from '@/features/workouts/data/store';
 import type { NativeSignIn } from '@/lib/auth/native-sign-in';
 import { DbContext } from '@/lib/db/context';
 import { migrate } from '@/lib/db/migrate';
@@ -47,6 +49,10 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 5 },
   setNotificationChannelAsync: async () => null,
   requestPermissionsAsync: () => mockRequestPermissions(),
+  getPermissionsAsync: async () => ({ granted: false }),
+  scheduleNotificationAsync: async () => 'note',
+  cancelScheduledNotificationAsync: async () => {},
+  SchedulableTriggerInputTypes: { DATE: 'date' },
 }));
 
 // expo-router's test helpers swap in Reanimated's plain mock, which lacks useReducedMotion.
@@ -69,7 +75,11 @@ async function start(step = 'intro', native: NativeSignIn = fakeNativeSignIn(), 
         <AuthProvider client={fake.client} native={native} lastUser={memoryLastUser()}>
           <DbContext value={db}>
             <OnboardingFinishedProvider>
-              <RootStack />
+              <NutritionSettingsProvider>
+                <WorkoutsProvider>
+                  <RootStack />
+                </WorkoutsProvider>
+              </NutritionSettingsProvider>
             </OnboardingFinishedProvider>
           </DbContext>
         </AuthProvider>
@@ -445,8 +455,15 @@ test('the whole flow ends on Today, with no way back into it', async () => {
   // With reduced motion the coaches build the plan at once.
   expect(await screen.findByText('Your plan is ready!')).toBeOnTheScreen();
   expect(screen.getByText('1,900')).toBeOnTheScreen();
+  // The plan picked from the answers, and why.
+  expect(screen.getByText('Full Body Starter')).toBeOnTheScreen();
+  expect(screen.getByText('Picked from your answers')).toBeOnTheScreen();
+  expect(screen.getByText('Every muscle twice a week on your 3 days')).toBeOnTheScreen();
+  expect(await getActivePlan(app.db)).toBeNull();
 
   await fireEvent.press(screen.getByText('Looks good'));
+  // Accepting it makes it the person's plan.
+  expect((await getActivePlan(app.db))!.programId).toBe('full-body-starter');
   expect(app.pathname()).toBe('/onboarding/save');
   // An account is required here: Apple, with the consent box ticked.
   await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
@@ -580,7 +597,7 @@ test('an email that has an account says so and offers Sign in', async () => {
 test('turning on reminders asks the phone first', async () => {
   // Reminders comes after an account is made on Save your plan.
   const app = await start('reminders', fakeNativeSignIn(), signedIn());
-  expect(screen.getByText('Push day at 6 PM. Ready when you are.')).toBeOnTheScreen();
+  expect(screen.getByText('Full body A at 6 PM. Ready when you are.')).toBeOnTheScreen();
 
   await fireEvent.press(screen.getByText('Turn on reminders'));
   expect(mockRequestPermissions).toHaveBeenCalled();

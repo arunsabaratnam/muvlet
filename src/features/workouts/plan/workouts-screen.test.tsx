@@ -149,3 +149,9 @@ test('the rows open all plans and the exercises', async () => {
   await fireEvent.press(screen.getByText('Exercises'));
   expect(router.push).toHaveBeenCalledWith('/workouts/exercises');
 });
+
+test('before a first workout, the next one shows its capped time, as Today does', async () => {
+  await open(await seeded({ doneA: false }));
+  // Full body A: 3 exercises capped at 2 sets each: 6 × 2.5 + 5 = 20 min.
+  expect(screen.getByText('3 exercises · about 20 min')).toBeOnTheScreen();
+});

@@ -3,17 +3,31 @@ import { StyleSheet, Text, View } from 'react-native';
 import { coachColors, colors, fonts } from '@/constants/theme';
 import type { CoachName } from '@/features/welcome/coach';
 
-import { DAY_LETTERS, DAY_NAMES } from './controls';
-import { withCommas, type DayKind, type Plan } from './plan';
+import { withCommas, type DayKind } from './plan';
 
 const DAY_COLORS: Record<DayKind, { fill: string; text: string }> = {
   workout: { fill: coachColors.rex.ink, text: colors.onPrimary },
-  stretch: { fill: coachColors.luna.wash, text: coachColors.luna.shade },
   rest: { fill: colors.surfaceMuted, text: colors.textFaint },
 };
 
-/** The plan built from the answers: in full on Plan ready, just its week on Save your plan. */
-export function PlanCard({ plan, mini = false }: { plan: Plan; mini?: boolean }) {
+// The plan's week runs Monday first, as Today and the Workouts tab do.
+const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+type PlanCardProps = {
+  title: string;
+  /** Monday first: each workout's short name on its day, other days blank. */
+  week: { kind: DayKind; label: string }[];
+  minutes: number;
+  /** Left out when About you was skipped (and calories for under-18s). */
+  calories?: number;
+  protein?: number;
+  mini?: boolean;
+};
+
+/** The plan picked from the answers: in full on Plan ready, just its week on Save your plan. */
+export function PlanCard({ title, week, minutes, calories, protein, mini = false }: PlanCardProps) {
+  const plan = { title, week, minutes, calories, protein };
   const workouts = plan.week.filter((day) => day.kind === 'workout').length;
 
   return (
@@ -48,16 +62,16 @@ export function PlanCard({ plan, mini = false }: { plan: Plan; mini?: boolean })
       <View style={styles.week}>
         {plan.week.map((day, i) => (
           <View
-            key={DAY_NAMES[i]}
+            key={NAMES[i]}
             accessible
-            accessibilityLabel={`${DAY_NAMES[i]}: ${day.label}`}
+            accessibilityLabel={`${NAMES[i]}: ${day.label || 'rest'}`}
             style={styles.day}>
             <View style={[styles.dayPill, { backgroundColor: DAY_COLORS[day.kind].fill }]}>
               <Text style={[styles.dayKind, { color: DAY_COLORS[day.kind].text }]}>
                 {day.label}
               </Text>
             </View>
-            <Text style={styles.dayLetter}>{DAY_LETTERS[i]}</Text>
+            <Text style={styles.dayLetter}>{LETTERS[i]}</Text>
           </View>
         ))}
       </View>

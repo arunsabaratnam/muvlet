@@ -9,7 +9,7 @@ import { useAnswers, type Reminders, type TimeOfDay } from './answers';
 import { Section, Segmented, TextButton } from './controls';
 import { useOnboardingFinished } from './finished';
 import { usePlayCoach } from './onboarding-layout';
-import { buildPlan } from './plan';
+import { pickedPlan } from './picked-plan';
 import { StepScreen } from './step-screen';
 
 /* Luna's last question (design spec 4.2). Picking how she nudges you shows the phone's own
@@ -52,9 +52,9 @@ export function RemindersStep() {
     await finish();
   }
   const [asking, setAsking] = useState(false);
-  const firstWorkout = buildPlan(answers).week.find((day) => day.kind === 'workout')?.label;
+  const firstWorkout = pickedPlan(answers).built.workouts[0]?.name ?? 'Workout';
   const examples: Record<Reminders, string | null> = {
-    Gentle: `${firstWorkout} day at ${TIMES[answers.time]}. Ready when you are.`,
+    Gentle: `${firstWorkout} at ${TIMES[answers.time]}. Ready when you are.`,
     Regular: "Lunch time. Snap your meal and I'll count it.",
     Off: null,
   };

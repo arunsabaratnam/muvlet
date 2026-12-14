@@ -100,3 +100,10 @@ test('chosen days before the plan started are not missed', () => {
   // Without a start, they are.
   expect(run([], fri).week[0].state).toBe('missed');
 });
+
+test('whether this week is already met, so a streak before it can be shown', () => {
+  const fri = new Date(2026, 11, 18, 19);
+  const met = run([session('wa', 2026, 12, 14), session('wb', 2026, 12, 16), session(null, 2026, 12, 18, 9, null)], fri);
+  expect(met).toMatchObject({ weekMet: true, streak: 1 });
+  expect(run([session('wa', 2026, 12, 14)], fri).weekMet).toBe(false);
+});

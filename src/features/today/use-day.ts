@@ -10,6 +10,7 @@ import {
   stepText,
   type Step,
   type StepId,
+  type Week,
 } from './day';
 import type { Day } from './days';
 
@@ -62,6 +63,8 @@ export function useDay(day: Day, now: number) {
   const [gain, setGain] = useState<{ amount: number; key: number }>();
   const [levelUp, setLevelUp] = useState<string>();
 
+  // The real workouts' points as last heard, so ticks made here add on top of them.
+  const storePoints = useRef(day.points);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cool = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -173,6 +176,45 @@ export function useDay(day: Day, now: number) {
     speak('rex', `No problem. Your first workout is ${day}.`, DONE_SAY_FOR_MS);
   };
 
+  /**
+   * The real workout changed outside Today: finished (or not), started, edited, or points earned.
+   * The step updates in place, so the entrance doesn't replay and other ticks (and their points)
+   * stay; points move by however much the workouts' points moved.
+   */
+  const syncWorkout = (update: { step: Step | undefined; points: number; week?: Week }) => {
+    if (update.week) setWeek(update.week);
+    const fresh = update.step;
+    if (fresh) {
+      setSteps((all) =>
+        all.map((s) =>
+          s.id === 'workout'
+            ? {
+                ...s,
+                title: fresh.title,
+                doneTitle: fresh.doneTitle,
+                detail: fresh.detail,
+                result: fresh.result,
+                doneDetail: fresh.doneDetail,
+                doneAt: fresh.doneAt,
+                action: fresh.action,
+                first: fresh.first,
+                real: fresh.real,
+              }
+            : s,
+        ),
+      );
+    }
+    const gained = update.points - storePoints.current;
+    storePoints.current = update.points;
+    if (gained) {
+      setPoints((was) => was + gained);
+      if (gained > 0) {
+        setGain({ amount: gained, key: Date.now() });
+        glow(HOT_FOR_MS);
+      }
+    }
+  };
+
   const startPreview = (step: Step) => {
     setPreviewId(undefined);
     later(START_AFTER_PREVIEW_MS, () => finish(step));
@@ -208,5 +250,6 @@ export function useDay(day: Day, now: number) {
     act,
     putOff,
     toggleSection,
+    syncWorkout,
   };
 }

@@ -41,9 +41,11 @@ export default function LibraryScreen() {
       ? router.push({ pathname: '/form-check/guide/[move]', params: { move: move.id } })
       : router.push({ pathname: '/form-check/[move]', params: { move: move.id } });
 
-  // The next workout in the plan, if there is one.
+  // Today's workout (one done today, or the next), on a training day or once it's done.
   const workouts = useOptionalWorkouts();
-  const next = workouts?.plan?.workouts.find((w) => w.id === workouts.schedule.next?.id);
+  const today = workouts?.today;
+  const next =
+    today && (today.isTrainingDay || today.done) ? workouts?.plan?.workouts.find((w) => w.id === today.workoutId) : undefined;
   const range = (min: number, max: number) => (min === max ? String(min) : `${min}–${max}`);
   const planned = next
     ? todaysMoves(

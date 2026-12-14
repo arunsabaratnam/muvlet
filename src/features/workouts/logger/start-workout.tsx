@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { colors, fonts, logColors, MAX_TEXT_GROWTH } from '@/constants/theme';
 
-import { useWorkouts, type WorkoutsStore } from '../data/store';
+import { useOptionalWorkouts, type WorkoutsStore } from '../data/store';
 
 type From = Parameters<WorkoutsStore['startSession']>[0];
 
@@ -15,11 +15,13 @@ type From = Parameters<WorkoutsStore['startSession']>[0];
  * asks first: Resume it, or Discard it and start. Render `prompt` where the hook is used.
  */
 export function useStartWorkout(): { start: (from: From) => Promise<void>; prompt: ReactNode } {
-  const store = useWorkouts();
+  // Without a workouts store (screens rendered on their own in tests), starting does nothing.
+  const store = useOptionalWorkouts();
   const [waiting, setWaiting] = useState<From | null>(null);
   const [failed, setFailed] = useState(false);
 
   const begin = async (from: From) => {
+    if (!store) return;
     try {
       await store.startSession(from);
       router.push('/workout');
@@ -30,7 +32,7 @@ export function useStartWorkout(): { start: (from: From) => Promise<void>; promp
 
   const start = async (from: From) => {
     setFailed(false);
-    if (store.live) setWaiting(from);
+    if (store?.live) setWaiting(from);
     else await begin(from);
   };
 
@@ -45,7 +47,7 @@ export function useStartWorkout(): { start: (from: From) => Promise<void>; promp
       }>
       <View style={styles.body}>
         <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.text}>
-          {store.live ? `${store.live.name} is still going. Only one workout can run at a time.` : ''}
+          {store?.live ? `${store.live.name} is still going. Only one workout can run at a time.` : ''}
         </Text>
         <Button
           title="Resume"
@@ -59,7 +61,7 @@ export function useStartWorkout(): { start: (from: From) => Promise<void>; promp
           onPress={async () => {
             const from = waiting;
             setWaiting(null);
-            if (!from) return;
+            if (!from || !store) return;
             await store.discardSession().catch(() => {});
             await begin(from);
           }}
