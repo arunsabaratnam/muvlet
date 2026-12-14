@@ -6,7 +6,7 @@ import type { Area } from '../content/types';
 import { buildPlan, fillSlot } from './build-plan';
 import { profileOf } from './profile';
 import { recommend } from './recommend';
-import { avoids, fits, suits, tagsFor } from './tags';
+import { avoids, fits, tagsFor } from './tags';
 
 const GOALS: Goal[] = ['Get stronger', 'Lose some fat', 'Feel fitter and healthier', 'Feel confident at the gym'];
 const EXPERIENCE: Experience[] = ['Never lifted', 'Tried it a few times', 'Used to train, not lately'];
@@ -59,15 +59,36 @@ test('every onboarding answer gives a sound plan', () => {
                   }
                 }
 
-                // A "go easy" pick only when nothing in the slot's movement fits and avoids the conflict.
-                for (const slot of program.days.flatMap((day) => day.slots)) {
-                  const pick = fillSlot(slot, profile, content);
-                  if (!pick || !tagsFor(pick, profile).includes('go-easy')) continue;
-                  const timed = content.exercise(slot.choices[0])!.loadType === 'duration';
-                  const safe = content
-                    .byPattern(slot.pattern)
-                    .find((e) => fits(e, profile) && suits(e, profile) && avoids(e, profile) && (e.loadType === 'duration') === timed);
-                  if (safe) fail(`${slot.id} took ${pick.id} over safe ${safe.id}`, change);
+                // Replay each workout's fill as buildPlan does, with what's already in it, so every
+                // check is about the exercises the plan really holds.
+                for (const [day, workout] of program.days.map((d, i) => [d, plan.workouts[i]] as const)) {
+                  const used = new Set<string>();
+                  const picks: string[] = [];
+                  for (const slot of day.slots) {
+                    const pick = fillSlot(slot, profile, content, used);
+                    if (!pick) continue;
+                    used.add(pick.id);
+                    picks.push(pick.id);
+                    // A "go easy" pick only when nothing in the slot's movement fits and avoids the conflict.
+                    if (!tagsFor(pick, profile).includes('go-easy')) continue;
+                    const timed = content.exercise(slot.choices[0])!.loadType === 'duration';
+                    const safe = content
+                      .byPattern(slot.pattern)
+                      .find((e) => !used.has(e.id) && fits(e, profile) && avoids(e, profile) && (e.loadType === 'duration') === timed);
+                    if (safe) fail(`${slot.id} took ${pick.id} over safe ${safe.id}`, change);
+                  }
+                  const ids = workout.exercises.map((e) => e.exerciseId);
+                  if (new Set(ids).size !== ids.length) fail(`repeats in ${workout.name}`, change);
+                  if (ids.some((id) => !picks.includes(id))) fail(`${workout.name} holds an exercise its slots didn't pick`, change);
+                  // An exercise is dropped only when one more at 2 sets wouldn't fit the minutes.
+                  const sets = workout.exercises.reduce((sum, e) => sum + e.sets, 0);
+                  if (ids.length < picks.length && (sets + 2) * content.config.setMinutes + content.config.warmupMinutes <= minutes) {
+                    fail(`${workout.name} dropped an exercise that fits the time`, change);
+                  }
+                  if (kit.equipment.includes('Kettlebells') && picks.length < day.slots.length) fail(`unfilled slot in ${workout.name}`, change);
+                  if (kit.equipment.includes('Kettlebells') && ids.some((id) => content.exercise(id)!.equipment.includes('dumbbells'))) {
+                    fail(`${workout.name} needs dumbbells`, change);
+                  }
                 }
               }
 

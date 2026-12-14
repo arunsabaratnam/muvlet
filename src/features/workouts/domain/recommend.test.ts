@@ -72,3 +72,11 @@ test('reasons read as short lines that name the answer', () => {
     'A workout for each of your 5 days',
   );
 });
+
+test('the limit reason is only given when the plan really avoids that area', () => {
+  // Bodyweight Basics squats and lunges load the knees, so "Easy on your knees" would be false.
+  expect(pick('none', 3, { limits: ['Knees'] }).reasons[1].code).not.toBe('limit');
+  expect(pick('dumbbells', 3, { limits: ['Shoulders'] }).reasons[1].code).not.toBe('limit');
+  // With two limits, the reason names the one the plan avoids.
+  expect(pick('gym', 3, { limits: ['Shoulders', 'Knees'] }).reasons[1]).toEqual({ code: 'limit', area: 'Knees' });
+});

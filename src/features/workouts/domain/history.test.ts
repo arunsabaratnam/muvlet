@@ -35,7 +35,7 @@ test('previous sets come from the newest session with the exercise, working sets
     session('other', 9, [set('bicep-curl', 0, 20, 12)]),
   ];
   const previous = previousSets('leg-press', history);
-  expect(previous.map((s) => [s.setIndex, s.reps])).toEqual([[1, 12], [2, 10]]);
+  expect(previous.map((s) => [s.setIndex, s.reps])).toEqual([[0, 12], [1, 10]]);
   expect(previousSets('lat-pulldown', history)).toEqual([]);
 });
 
@@ -87,4 +87,38 @@ test('weights read back as they were entered', () => {
   expect(displayWeight(lb(47.5), 'lb', 'lb')).toBe(47.5);
   expect(displayWeight(20.412, 'kg', 'lb')).toBe(20.4);
   expect(displayWeight(20, 'kg', 'kg')).toBe(20);
+});
+
+test('a best is judged against earlier sessions only', () => {
+  const dec1 = session('dec1', 1, [set('leg-press', 0, 130, 10)]);
+  const dec8 = session('dec8', 8, [set('leg-press', 0, 135, 10)]);
+  const dec15 = session('dec15', 15, [set('leg-press', 0, 140, 10)]);
+  const all = [dec1, dec8, dec15];
+  expect(bests(dec1, all)).toEqual([]);
+  expect(bests(dec8, all)).toEqual([{ exerciseId: 'leg-press', type: 'heaviest', weightKg: lb(135), reps: 10 }]);
+});
+
+test('previous sets are numbered from 0 over working sets, from the exercise’s first place', () => {
+  const last = session('last', 8, [
+    set('leg-press', 0, 40, 12, { kind: 'warmup' }),
+    set('leg-press', 1, 120, 12),
+    set('leg-press', 2, 120, 11),
+    set('leg-press', 3, 120, 10),
+    set('leg-press', 0, 90, 15, { exercisePosition: 3 }),
+  ]);
+  expect(previousSets('leg-press', [last]).map((s) => [s.setIndex, s.reps])).toEqual([
+    [0, 12],
+    [1, 11],
+    [2, 10],
+  ]);
+});
+
+test('a weight typed in the person’s unit reads back exactly, off the half grid too', () => {
+  expect(displayWeight(11.3, 'kg', 'kg')).toBe(11.3);
+  expect(displayWeight(6.8, 'kg', 'kg')).toBe(6.8);
+  expect(displayWeight(21.25, 'kg', 'kg')).toBe(21.25);
+  expect(displayWeight(0.2, 'kg', 'kg')).toBe(0.2);
+  expect(displayWeight(lb(12.25), 'lb', 'lb')).toBe(12.25);
+  expect(displayWeight(lb(1.25), 'lb', 'lb')).toBe(1.25);
+  expect(displayWeight(lb(45), 'lb', 'lb')).toBe(45);
 });

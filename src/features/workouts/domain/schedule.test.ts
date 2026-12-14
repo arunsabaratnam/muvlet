@@ -92,3 +92,11 @@ test('points: 200 a workout and 50 for building the plan', () => {
   expect(workoutPoints(3, true)).toBe(650);
   expect(workoutPoints(0, false)).toBe(0);
 });
+
+test('chosen days before the plan started are not missed', () => {
+  const fri = new Date(2026, 11, 18, 9);
+  const week = schedule({ workouts: [A, B], userProgramId: 'plan', days: MWF, sessions: [], now: fri, startedAt: new Date(2026, 11, 17, 20).toISOString() }).week;
+  expect(week.map((d) => d.state)).toEqual(['rest', 'rest', 'rest', 'rest', 'planned', 'rest', 'rest']);
+  // Without a start, they are.
+  expect(run([], fri).week[0].state).toBe('missed');
+});
