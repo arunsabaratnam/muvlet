@@ -6,6 +6,12 @@ import 'react-native-gesture-handler/jestSetup';
 
 import { colors, workoutChipColors } from '@/constants/theme';
 import { uncappedText } from '@/features/nutrition/test-utils';
+import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
+import { DEFAULT_ANSWERS } from '@/features/onboarding/answers';
+import { FINISHED_KEY, OnboardingFinishedProvider } from '@/features/onboarding/finished';
+import { saveAnswers } from '@/features/onboarding/saved-answers';
+import { startPlan } from '@/features/workouts/data/plan-repo';
+import { WorkoutsProvider } from '@/features/workouts/data/store';
 import { DbContext } from '@/lib/db/context';
 import { getJson, setJson } from '@/lib/db/kv';
 import { migrate } from '@/lib/db/migrate';
@@ -14,7 +20,7 @@ import { createTestDb } from '@/lib/db/test-db';
 import type { Db } from '@/lib/db/types';
 
 import LibraryScreen from './library-screen';
-import { MOVES, todaysMoves } from './moves/profiles';
+import { MOVES } from './moves/profiles';
 import { FormCheckProvider, type SetResult } from './store';
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
@@ -25,6 +31,12 @@ jest.mock('react-native-reanimated', () => ({
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(async () => ({ granted: false })),
+  scheduleNotificationAsync: jest.fn(),
+  cancelScheduledNotificationAsync: jest.fn(),
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
@@ -40,16 +52,46 @@ const done = (id: string, move: SetResult['move'], reps: number, endedAt: number
   endedAt,
 });
 
-async function renderLibrary(results: SetResult[] = [], settings?: object) {
+/** A plan whose next workout, Push A, has two moves Form check knows and one it doesn't. */
+const PLAN = {
+  programId: 'push-pull-legs',
+  name: 'Push, Pull, Legs',
+  contentVersion: 1,
+  reasons: [],
+  workouts: [
+    {
+      name: 'Push A',
+      short: 'Push',
+      exercises: [
+        { exerciseId: 'dumbbell-bench-press', sets: 3, repsMin: 8, repsMax: 12, restSeconds: 90 },
+        { exerciseId: 'leg-press', sets: 3, repsMin: 10, repsMax: 12, restSeconds: 90 },
+        { exerciseId: 'lateral-raise', sets: 3, repsMin: 12, repsMax: 15, restSeconds: 60 },
+      ],
+    },
+  ],
+};
+
+async function renderLibrary(results: SetResult[] = [], settings?: object, { plan = true } = {}) {
   const db: Db = await createTestDb();
   await migrate(db);
   if (results.length || settings) {
     await setJson(db, 'formCheck.results', results);
     if (settings) await setJson(db, 'formCheck.settings', settings);
   }
+  if (plan) {
+    await saveAnswers(db, { ...DEFAULT_ANSWERS, place: 'Gym', aboutDone: true, age: 30 });
+    await setJson(db, FINISHED_KEY, true);
+    await startPlan(db, PLAN);
+  }
   const wrap = ({ children }: { children: ReactNode }) => (
     <DbContext value={serialized(db)}>
-      <FormCheckProvider>{children}</FormCheckProvider>
+      <OnboardingFinishedProvider>
+        <NutritionSettingsProvider>
+          <WorkoutsProvider>
+            <FormCheckProvider>{children}</FormCheckProvider>
+          </WorkoutsProvider>
+        </NutritionSettingsProvider>
+      </OnboardingFinishedProvider>
     </DbContext>
   );
   await render(<LibraryScreen />, { wrapper: wrap });
@@ -59,7 +101,6 @@ async function renderLibrary(results: SetResult[] = [], settings?: object) {
 
 beforeEach(() => jest.clearAllMocks());
 
-const today = todaysMoves();
 const curl = MOVES.find((m) => m.id === 'bicep-curl')!;
 
 test('lists today\'s moves first, then recent, then all', async () => {
@@ -68,8 +109,9 @@ test('lists today\'s moves first, then recent, then all', async () => {
   expect(headings).toEqual(expect.arrayContaining(['Form check', "In today's workout", 'Recent', 'All moves']));
   const order = ["In today's workout", 'Recent', 'All moves'].map((h) => headings.indexOf(h));
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(screen.getByText('Push Day A')).toBeOnTheScreen();
-  expect(screen.getByText(today[0].detail)).toBeOnTheScreen();
+  expect(screen.getByText('Push A')).toBeOnTheScreen();
+  expect(screen.getByText('3 × 8–12')).toBeOnTheScreen();
+  expect(screen.getByText('3 × 12–15')).toBeOnTheScreen();
   expect(screen.getByText('Last: 8 of 10')).toBeOnTheScreen();
   // Every move is in All moves.
   for (const m of MOVES)
@@ -143,4 +185,10 @@ test('the (i) opens How to do it without navigating', async () => {
 test('all text is capped', async () => {
   await renderLibrary([done('a', 'bicep-curl', 8, 2)]);
   expect(uncappedText()).toEqual([]);
+});
+
+test('with no plan, there is no today section', async () => {
+  await renderLibrary([], undefined, { plan: false });
+  expect(screen.queryByText("In today's workout")).toBeNull();
+  expect(screen.getByText('All moves')).toBeOnTheScreen();
 });

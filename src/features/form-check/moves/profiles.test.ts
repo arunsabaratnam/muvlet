@@ -87,16 +87,18 @@ describe('move profiles', () => {
     for (const move of MOVES) if (move.area) expect(AREAS).toContain(move.area);
   });
 
-  it('todaysMoves() returns the five Push Day A moves in plan order with their detail', () => {
-    const today = todaysMoves();
-    expect(today).toHaveLength(5);
-    expect(today[0]).toEqual({ move: moveById('dumbbell-bench-press'), detail: '3 × 8 · 35 lb' });
-    expect(today.map((t) => t.move.id)).toEqual([
-      'dumbbell-bench-press',
-      'seated-shoulder-press',
-      'incline-push-up',
-      'lateral-raise',
-      'triceps-rope-pushdown',
+  it('todaysMoves() keeps the workout’s exercises Form check has, in order, with their detail', () => {
+    const today = todaysMoves(['lateral-raise', 'leg-press', 'dumbbell-bench-press'], {
+      'lateral-raise': '3 × 12–15',
+      'leg-press': '3 × 10–12',
+      'dumbbell-bench-press': '3 × 8–12',
+    });
+    expect(today).toEqual([
+      { move: moveById('lateral-raise'), detail: '3 × 12–15' },
+      { move: moveById('dumbbell-bench-press'), detail: '3 × 8–12' },
+    ]);
+    expect(todaysMoves(['dumbbell-bench-press', 'leg-press'], { 'dumbbell-bench-press': '3 × 8–12' })).toEqual([
+      { move: moveById('dumbbell-bench-press'), detail: '3 × 8–12' },
     ]);
   });
 });

@@ -1,6 +1,9 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { useLocalSearchParams } from 'expo-router';
 
-// The exercise page arrives with the library (Task 24).
+import { ExerciseScreen } from '@/features/workouts/exercises/exercise-screen';
+
+/** An exercise's page over the workout in progress. */
 export default function WorkoutExercise() {
-  return <PlaceholderScreen title="Exercise" />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <ExerciseScreen exerciseId={id} inWorkout />;
 }

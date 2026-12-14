@@ -1,4 +1,3 @@
-import { MOCK_STEPS, previewOf } from '@/features/today/day';
 
 import type { Cue, MoveProfile, Pose } from './types';
 
@@ -495,12 +494,13 @@ export function moveById(id: string): MoveProfile | undefined {
   return MOVES.find((move) => move.id === id);
 }
 
-/** Today's workout moves with their plan detail, from previewOf(the workout step in MOCK_STEPS). */
-export function todaysMoves(): { move: MoveProfile; detail: string }[] {
-  const step = MOCK_STEPS.find((s) => s.id === 'workout');
-  const items = (step && previewOf(step)?.items) ?? [];
-  return items.flatMap(({ name, detail }) => {
-    const move = MOVES.find((m) => m.name === name);
-    return move ? [{ move, detail }] : [];
+/**
+ * The next workout's exercises that Form check has, in the workout's order, each with its detail
+ * from the plan ("3 × 8–12"). Moves share the catalogue's exercise ids.
+ */
+export function todaysMoves(exerciseIds: string[], details: Record<string, string>): { move: MoveProfile; detail: string }[] {
+  return exerciseIds.flatMap((id) => {
+    const move = MOVES.find((m) => m.id === id);
+    return move ? [{ move, detail: details[id] ?? '' }] : [];
   });
 }

@@ -249,7 +249,7 @@ export function EditWorkoutScreen({ workoutId }: { workoutId: string }) {
           accessibilityRole="button"
           onPress={() => {
             store.pick.begin({ kind: 'workout', workoutId: workout.id });
-            router.push('/workouts/exercises');
+            router.push('/workouts/exercises?pick=1');
           }}
           style={({ pressed }) => [styles.add, pressed && styles.addPressed]}>
           <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.addText}>
