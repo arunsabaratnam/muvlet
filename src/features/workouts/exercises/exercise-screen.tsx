@@ -221,7 +221,9 @@ export function ExerciseScreen({ exerciseId, inWorkout = false }: ExerciseScreen
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Axel can talk you through it, open in Form check"
-            onPress={() => router.push(`/form-check/${exercise.id}`)}
+            // Form check's own list goes underneath, so its Back stays in Form check
+            // instead of falling through to Today.
+            onPress={() => router.push(`/form-check/${exercise.id}`, { withAnchor: true })}
             style={({ pressed }) => [styles.formCheck, pressed && styles.pressed]}>
             <View style={styles.formCheckIcon}>
               <CameraIcon />
