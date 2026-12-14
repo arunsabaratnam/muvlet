@@ -2,7 +2,7 @@ import { KG_PER_LB } from '@/features/onboarding/answers';
 import { prepareDb } from '@/lib/db/prepare';
 import { createTestDb } from '@/lib/db/test-db';
 
-import { ActiveSessionError, discardSession, finishSession, getLiveSession, listFinished, saveLiveSession } from './session-repo';
+import { ActiveSessionError, discardSession, finishSession, getLiveSession, listFinished, saveLiveSession, startLiveSession } from './session-repo';
 import type { LiveSession } from './types';
 
 async function db() {
@@ -43,7 +43,7 @@ const live = (id = 'live-1', change: Partial<LiveSession> = {}): LiveSession => 
 
 test('the workout in progress reads back exactly after the app closes', async () => {
   const d = await db();
-  await saveLiveSession(d, live());
+  await startLiveSession(d, live());
   expect(await getLiveSession(d)).toEqual(live());
 });
 
@@ -53,7 +53,7 @@ test('no workout in progress reads as null', async () => {
 
 test('saving again replaces the sets', async () => {
   const d = await db();
-  await saveLiveSession(d, live());
+  await startLiveSession(d, live());
   const changed = live();
   changed.exercises[0].sets = changed.exercises[0].sets.slice(0, 1);
   await saveLiveSession(d, changed);
@@ -62,15 +62,15 @@ test('saving again replaces the sets', async () => {
 
 test('only one workout can be in progress', async () => {
   const d = await db();
-  await saveLiveSession(d, live('one'));
-  await expect(saveLiveSession(d, live('two'))).rejects.toBeInstanceOf(ActiveSessionError);
+  await startLiveSession(d, live('one'));
+  await expect(startLiveSession(d, live('two'))).rejects.toBeInstanceOf(ActiveSessionError);
 });
 
 test('finishing moves it to history, newest first, with its sets and notes', async () => {
   const d = await db();
-  await saveLiveSession(d, live('older', { startedAt: '2026-12-10T18:00:00.000Z' }));
+  await startLiveSession(d, live('older', { startedAt: '2026-12-10T18:00:00.000Z' }));
   await finishSession(d, 'older', '', '2026-12-10T18:45:00.000Z');
-  await saveLiveSession(d, live());
+  await startLiveSession(d, live());
   await finishSession(d, 'live-1', 'Felt good', '2026-12-14T23:50:00.000Z');
   expect(await getLiveSession(d)).toBeNull();
   const history = await listFinished(d);
@@ -82,7 +82,7 @@ test('finishing moves it to history, newest first, with its sets and notes', asy
 
 test('discarding leaves no session and no sets', async () => {
   const d = await db();
-  await saveLiveSession(d, live());
+  await startLiveSession(d, live());
   await discardSession(d, 'live-1');
   expect(await getLiveSession(d)).toBeNull();
   expect(await d.getFirstAsync('SELECT id FROM workout_set')).toBeNull();
@@ -91,7 +91,7 @@ test('discarding leaves no session and no sets', async () => {
 
 test('a weight typed in pounds keeps its unit', async () => {
   const d = await db();
-  await saveLiveSession(d, live());
+  await startLiveSession(d, live());
   const set = (await getLiveSession(d))!.exercises[0].sets[1];
   expect(set.enteredUnit).toBe('lb');
   expect(set.weightKg).toBeCloseTo(45 * KG_PER_LB, 6);
@@ -99,6 +99,24 @@ test('a weight typed in pounds keeps its unit', async () => {
 
 test('an empty workout saves with no exercises', async () => {
   const d = await db();
-  await saveLiveSession(d, live('empty', { exercises: [], userWorkoutId: null, userProgramId: null, programId: null }));
+  await startLiveSession(d, live('empty', { exercises: [], userWorkoutId: null, userProgramId: null, programId: null }));
   expect((await getLiveSession(d))!.exercises).toEqual([]);
+});
+
+test('a late save after finishing changes nothing', async () => {
+  const d = await db();
+  await startLiveSession(d, live());
+  await finishSession(d, 'live-1', 'great', '2026-12-14T23:50:00.000Z');
+  await saveLiveSession(d, { ...live(), notes: '', exercises: [] });
+  const [finished] = await listFinished(d);
+  expect(finished.notes).toBe('great');
+  expect(finished.sets).toHaveLength(3);
+});
+
+test('a late save after discarding doesn’t bring the workout back', async () => {
+  const d = await db();
+  await startLiveSession(d, live());
+  await discardSession(d, 'live-1');
+  await saveLiveSession(d, live());
+  expect(await getLiveSession(d)).toBeNull();
 });

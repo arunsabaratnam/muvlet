@@ -10,6 +10,7 @@ import { loadAnswers, saveAnswers } from '@/features/onboarding/saved-answers';
 import { DbContext } from '@/lib/db/context';
 import { setJson } from '@/lib/db/kv';
 import { prepareDb } from '@/lib/db/prepare';
+import { serialized } from '@/lib/db/serial';
 import { createTestDb } from '@/lib/db/test-db';
 import type { Db } from '@/lib/db/types';
 
@@ -17,8 +18,16 @@ import { content } from '../content';
 import { buildPlan } from '../domain/build-plan';
 import { profileOf } from '../domain/profile';
 import { recommend } from '../domain/recommend';
-import { ActiveSessionError, saveLiveSession } from './session-repo';
+import { loadRest, startRest } from './rest-timer';
+import { ActiveSessionError, getLiveSession, startLiveSession } from './session-repo';
 import { WorkoutsProvider, useWorkouts, type WorkoutsStore } from './store';
+
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(async () => ({ granted: false })),
+  scheduleNotificationAsync: jest.fn(),
+  cancelScheduledNotificationAsync: jest.fn(),
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+}));
 
 const ANSWERS: Answers = {
   ...DEFAULT_ANSWERS,
@@ -40,11 +49,13 @@ function Probe() {
   return <Text>{`plan ${workouts.plan?.name ?? 'none'} · sessions ${workouts.sessions.length} · live ${workouts.live ? workouts.live.name : 'none'}`}</Text>;
 }
 
-async function setup({ answers = ANSWERS, finished = true, plan = true } = {}) {
-  const db = await createTestDb();
-  await prepareDb(db);
-  if (answers) await saveAnswers(db, answers);
-  if (finished) await setJson(db, FINISHED_KEY, true);
+async function setup({ answers = ANSWERS, finished = true, plan = true, wrap = (d: Db) => d } = {}) {
+  const raw = await createTestDb();
+  await prepareDb(raw);
+  // Transactions one at a time, as in the app.
+  const db = wrap(serialized(raw));
+  if (answers) await saveAnswers(raw, answers);
+  if (finished) await setJson(raw, FINISHED_KEY, true);
   if (plan && !finished) throw new Error('a plan needs onboarding finished');
   await render(
     <DbContext value={db}>
@@ -58,7 +69,7 @@ async function setup({ answers = ANSWERS, finished = true, plan = true } = {}) {
     </DbContext>,
   );
   if (plan) await screen.findByText(/^plan Full Body Starter/);
-  return db;
+  return raw;
 }
 
 const count = async (db: Db, table: string) => (await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
@@ -134,7 +145,7 @@ test('finishing with "update the workout" saves the new set count to the plan', 
   const live = store.live!;
   const first = live.exercises[0];
   const extra = [1, 2].map((n) => ({ ...first.sets[0], id: `extra-${n}` }));
-  await act(() => store.updateLive({ ...live, exercises: [{ ...first, sets: [...first.sets, ...extra] }, ...live.exercises.slice(1)] }));
+  await act(() => store.updateLive((was) => ({ ...was, exercises: [{ ...first, sets: [...first.sets, ...extra] }, ...was.exercises.slice(1)] })));
   await act(() => store.finishSession({ notes: 'Good', updateWorkout: true }));
   const row = await db.getFirstAsync<{ sets: number }>(
     'SELECT sets FROM user_workout_exercise WHERE workout_id = ? AND position = 0',
@@ -162,16 +173,16 @@ test('an empty workout saved as a workout joins the plan', async () => {
   expect(arms.exercises.map((e) => e.exerciseId)).toEqual(['lateral-raise', 'bicep-curl']);
 });
 
-test('picking for a workout adds with default targets; a swap there resets a changed family', async () => {
-  await setup();
+test('picking for a plan workout hands the ids to its edit screen, once, without saving', async () => {
+  const db = await setup();
   const a = store.plan!.workouts[0];
+  const before = await count(db, 'user_workout_exercise');
   await act(() => store.pick.begin({ kind: 'workout', workoutId: a.id }));
   await act(() => store.pick.finish(['forearm-plank']));
-  const plank = store.plan!.workouts[0].exercises.at(-1)!;
-  expect(plank).toMatchObject({ exerciseId: 'forearm-plank', repsMin: content.config.added.seconds[0] });
-  await act(() => store.pick.begin({ kind: 'swap-workout', workoutExerciseId: plank.id }));
-  await act(() => store.pick.finish(['dead-bug']));
-  expect(store.plan!.workouts[0].exercises.at(-1)).toMatchObject({ exerciseId: 'dead-bug', repsMin: content.config.added.reps[0] });
+  expect(await count(db, 'user_workout_exercise')).toBe(before);
+  expect(store.pick.target).toBeNull();
+  expect(store.pick.take(a.id)).toEqual({ target: { kind: 'workout', workoutId: a.id }, ids: ['forearm-plank'] });
+  expect(store.pick.take(a.id)).toBeNull();
 });
 
 test('swapping in the live workout replaces that exercise', async () => {
@@ -189,7 +200,7 @@ test('the live workout is back after the app restarts', async () => {
   await prepareDb(db);
   await saveAnswers(db, ANSWERS);
   await setJson(db, FINISHED_KEY, true);
-  await saveLiveSession(db, {
+  await startLiveSession(db, {
     id: 'live',
     name: 'Workout',
     userWorkoutId: null,
@@ -221,4 +232,82 @@ test('switching plans and resetting build from the catalogue', async () => {
   await act(() => store.deleteWorkout(store.plan!.workouts[0].id));
   await act(() => store.resetPlan());
   expect(store.plan!.workouts.map((w) => w.name)).toEqual(ppl.workouts.map((w) => w.name));
+});
+
+test('discarding and starting again from one handler works', async () => {
+  await setup();
+  await act(async () => {
+    await store.startSession('empty');
+  });
+  await act(async () => {
+    const s = store;
+    await s.discardSession();
+    await s.startSession({ workoutId: s.plan!.workouts[0].id });
+  });
+  expect(store.live!.name).toBe(store.plan!.workouts[0].name);
+});
+
+test('two changes made from one render both land', async () => {
+  const db = await setup();
+  await act(async () => {
+    await store.startSession('empty');
+  });
+  await act(async () => {
+    const s = store;
+    await Promise.all([s.updateLive((was) => ({ ...was, notes: 'Felt strong' })), s.updateLive((was) => ({ ...was, name: 'Arms' }))]);
+  });
+  expect(store.live).toMatchObject({ notes: 'Felt strong', name: 'Arms' });
+  expect(await getLiveSession(db)).toMatchObject({ notes: 'Felt strong', name: 'Arms' });
+});
+
+test('a save that lands after the workout was thrown away does nothing', async () => {
+  const db = await setup();
+  await act(async () => {
+    await store.startSession('empty');
+  });
+  const stale = store;
+  await act(() => stale.discardSession());
+  await act(() => stale.updateLive((was) => ({ ...was, name: 'Ghost' })));
+  expect(store.live).toBeNull();
+  expect(await getLiveSession(db)).toBeNull();
+});
+
+test('finishing or discarding ends the rest that was running', async () => {
+  const db = await setup();
+  await act(async () => {
+    await store.startSession('empty');
+  });
+  await startRest(db, 90, 'leg-press', new Date());
+  await act(() => store.finishSession({ notes: '', updateWorkout: false }));
+  expect(await loadRest(db)).toBeNull();
+  await act(async () => {
+    await store.startSession('empty');
+  });
+  await startRest(db, 90, 'leg-press', new Date());
+  await act(() => store.discardSession());
+  expect(await loadRest(db)).toBeNull();
+});
+
+test('a finish that fails partway changes nothing', async () => {
+  let armed = false;
+  const db = await setup({
+    wrap: (d) => ({
+      ...d,
+      runAsync: (sql, ...params) =>
+        armed && sql.includes('INSERT INTO user_workout_exercise') ? Promise.reject(new Error('disk I/O error')) : d.runAsync(sql, ...params),
+      withTransactionAsync: (task) => d.withTransactionAsync(task),
+    }),
+  });
+  const a = store.plan!.workouts[0];
+  await act(async () => {
+    await store.startSession({ workoutId: a.id });
+  });
+  armed = true;
+  await act(async () => {
+    await expect(store.finishSession({ notes: 'x', updateWorkout: true })).rejects.toThrow('disk I/O error');
+  });
+  armed = false;
+  expect(await getLiveSession(db)).not.toBeNull();
+  expect(store.live).not.toBeNull();
+  expect(store.sessions).toHaveLength(0);
 });

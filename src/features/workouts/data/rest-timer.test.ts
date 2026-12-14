@@ -89,3 +89,14 @@ test('a new rest replaces the last one and its notification', async () => {
   expect(mocked.cancelScheduledNotificationAsync).toHaveBeenCalledWith('note-1');
   expect(await loadRest(d)).toEqual({ endsAt: at(160).toISOString(), exerciseId: 'lat-pulldown' });
 });
+
+test('two quick +15s add 30 seconds and leave one notification', async () => {
+  const d = await db();
+  await startRest(d, 90, 'leg-press', now);
+  const [, last] = await Promise.all([adjustRest(d, 15, at(10)), adjustRest(d, 15, at(10))]);
+  expect(last!.endsAt).toBe(at(120).toISOString());
+  const scheduled = mocked.scheduleNotificationAsync.mock.results.length;
+  const cancelled = mocked.cancelScheduledNotificationAsync.mock.calls.map(([id]) => id);
+  expect(scheduled).toBe(3);
+  expect(cancelled.sort()).toEqual(['note-1', 'note-2']);
+});

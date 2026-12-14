@@ -87,22 +87,17 @@ export async function getLiveSession(db: Db): Promise<LiveSession | null> {
   };
 }
 
-/**
- * Saves the workout in progress: the session and all its sets, replaced in one transaction, so a
- * crash keeps everything up to the last change. Refuses a second workout while one is in progress.
- */
-export async function saveLiveSession(db: Db, live: LiveSession): Promise<void> {
+/** Starts a workout. Refuses a second while one is in progress. */
+export async function startLiveSession(db: Db, live: LiveSession): Promise<void> {
   await db.withTransactionAsync(async () => {
     const other = await db.getFirstAsync<{ id: string }>(
-      'SELECT id FROM workout_session WHERE finished_at IS NULL AND deleted_at IS NULL AND id != ?',
-      live.id,
+      'SELECT id FROM workout_session WHERE finished_at IS NULL AND deleted_at IS NULL',
     );
     if (other) throw new ActiveSessionError();
     const at = now();
     await db.runAsync(
       `INSERT INTO workout_session (id, name, user_program_id, user_workout_id, program_id, started_at, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET name = excluded.name, notes = excluded.notes, updated_at = excluded.updated_at`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       live.id,
       live.name,
       live.userProgramId,
@@ -113,34 +108,56 @@ export async function saveLiveSession(db: Db, live: LiveSession): Promise<void> 
       at,
       at,
     );
-    await db.runAsync('DELETE FROM workout_set WHERE session_id = ?', live.id);
-    for (const [position, exercise] of live.exercises.entries()) {
-      for (const [index, set] of exercise.sets.entries()) {
-        await db.runAsync(
-          `INSERT INTO workout_set (id, session_id, exercise_position, exercise_id, set_index, kind, weight_kg, entered_unit, reps,
-             duration_seconds, done_at, reps_min, reps_max, rest_seconds)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          set.id,
-          live.id,
-          position,
-          exercise.exerciseId,
-          index,
-          set.kind,
-          set.weightKg,
-          set.enteredUnit,
-          set.reps,
-          set.durationSeconds,
-          set.doneAt,
-          exercise.repsMin,
-          exercise.repsMax,
-          exercise.restSeconds,
-        );
-      }
-    }
+    await writeSets(db, live);
   });
 }
 
-/** Ends the workout in progress, with its notes. */
+/**
+ * Saves the workout in progress: its name, notes and all its sets, replaced in one transaction, so
+ * a crash keeps everything up to the last change. Only while it's in progress: a save that lands
+ * after the workout was finished or thrown away changes nothing.
+ */
+export async function saveLiveSession(db: Db, live: LiveSession): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    const { changes } = await db.runAsync(
+      'UPDATE workout_session SET name = ?, notes = ?, updated_at = ? WHERE id = ? AND finished_at IS NULL AND deleted_at IS NULL',
+      live.name,
+      live.notes,
+      now(),
+      live.id,
+    );
+    if (changes) await writeSets(db, live);
+  });
+}
+
+async function writeSets(db: Db, live: LiveSession) {
+  await db.runAsync('DELETE FROM workout_set WHERE session_id = ?', live.id);
+  for (const [position, exercise] of live.exercises.entries()) {
+    for (const [index, set] of exercise.sets.entries()) {
+      await db.runAsync(
+        `INSERT INTO workout_set (id, session_id, exercise_position, exercise_id, set_index, kind, weight_kg, entered_unit, reps,
+           duration_seconds, done_at, reps_min, reps_max, rest_seconds)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        set.id,
+        live.id,
+        position,
+        exercise.exerciseId,
+        index,
+        set.kind,
+        set.weightKg,
+        set.enteredUnit,
+        set.reps,
+        set.durationSeconds,
+        set.doneAt,
+        exercise.repsMin,
+        exercise.repsMax,
+        exercise.restSeconds,
+      );
+    }
+  }
+}
+
+/** Ends the workout in progress, with its notes. One statement, so it can join a bigger transaction. */
 export async function finishSession(db: Db, id: string, notes: string, finishedAt: string): Promise<void> {
   await db.runAsync(
     'UPDATE workout_session SET finished_at = ?, notes = ?, updated_at = ? WHERE id = ?',

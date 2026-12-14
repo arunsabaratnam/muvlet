@@ -41,6 +41,14 @@ async function schedule(endsAt: Date): Promise<string | null> {
   }
 }
 
+// One change at a time: two quick taps of +15 each read the rest the other one wrote.
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task);
+  queue = run.catch(() => {});
+  return run;
+}
+
 async function save(db: Db, endsAt: Date, exerciseId: string): Promise<Rest> {
   const saved: Saved = { endsAt: endsAt.toISOString(), exerciseId, notificationId: await schedule(endsAt) };
   await setJson(db, KEY, saved);
@@ -48,28 +56,34 @@ async function save(db: Db, endsAt: Date, exerciseId: string): Promise<Rest> {
 }
 
 /** Starts a rest after a ticked set, replacing any rest still running. */
-export async function startRest(db: Db, seconds: number, exerciseId: string, now: Date): Promise<Rest> {
-  await cancel(await read(db));
-  return save(db, new Date(now.getTime() + seconds * 1000), exerciseId);
+export function startRest(db: Db, seconds: number, exerciseId: string, now: Date): Promise<Rest> {
+  return inTurn(async () => {
+    await cancel(await read(db));
+    return save(db, new Date(now.getTime() + seconds * 1000), exerciseId);
+  });
 }
 
 /** Adds (or takes off) seconds. Taking off more than is left ends the rest. */
-export async function adjustRest(db: Db, deltaSeconds: number, now: Date): Promise<Rest> {
-  const saved = await read(db);
-  if (!saved) return null;
-  const endsAt = new Date(new Date(saved.endsAt).getTime() + deltaSeconds * 1000);
-  if (endsAt.getTime() <= now.getTime()) {
-    await skipRest(db);
-    return null;
-  }
-  await cancel(saved);
-  return save(db, endsAt, saved.exerciseId);
+export function adjustRest(db: Db, deltaSeconds: number, now: Date): Promise<Rest> {
+  return inTurn(async () => {
+    const saved = await read(db);
+    if (!saved) return null;
+    const endsAt = new Date(new Date(saved.endsAt).getTime() + deltaSeconds * 1000);
+    await cancel(saved);
+    if (endsAt.getTime() <= now.getTime()) {
+      await setJson(db, KEY, null);
+      return null;
+    }
+    return save(db, endsAt, saved.exerciseId);
+  });
 }
 
 /** Ends the rest now. */
-export async function skipRest(db: Db): Promise<void> {
-  await cancel(await read(db));
-  await setJson(db, KEY, null);
+export function skipRest(db: Db): Promise<void> {
+  return inTurn(async () => {
+    await cancel(await read(db));
+    await setJson(db, KEY, null);
+  });
 }
 
 /** Seconds left, never below 0. */
