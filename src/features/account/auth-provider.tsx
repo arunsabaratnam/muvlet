@@ -296,3 +296,8 @@ export function useAuth(): Auth {
   if (!auth) throw new Error('useAuth must be used inside AuthProvider');
   return auth;
 }
+
+/** Auth, or null where there's no AuthProvider (screens rendered on their own in tests). */
+export function useOptionalAuth(): Auth | null {
+  return use(Context);
+}

@@ -173,6 +173,23 @@ export function useDay(day: Day, now: number) {
     speak('rex', `No problem. Your first workout is ${day}.`, DONE_SAY_FOR_MS);
   };
 
+  /**
+   * The real workout changed outside Today: finished (or not), started, or points earned. The
+   * step updates in place, so the entrance doesn't replay and other ticks stay.
+   */
+  const syncWorkout = (update: { doneAt: number | undefined; action: string; points: number }) => {
+    setSteps((all) =>
+      all.map((s) => (s.id === 'workout' && (s.doneAt !== update.doneAt || s.action !== update.action) ? { ...s, doneAt: update.doneAt, action: update.action } : s)),
+    );
+    if (update.points !== points) {
+      if (update.points > points) {
+        setGain({ amount: update.points - points, key: Date.now() });
+        glow(HOT_FOR_MS);
+      }
+      setPoints(update.points);
+    }
+  };
+
   const startPreview = (step: Step) => {
     setPreviewId(undefined);
     later(START_AFTER_PREVIEW_MS, () => finish(step));
@@ -208,5 +225,6 @@ export function useDay(day: Day, now: number) {
     act,
     putOff,
     toggleSection,
+    syncWorkout,
   };
 }

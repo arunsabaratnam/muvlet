@@ -9,6 +9,14 @@ import { READS, readingMinutes } from '@/features/for-you/reads';
 import { ForYouProvider } from '@/features/for-you/store';
 import { useFoodLog } from '@/features/nutrition/log/store';
 import { failing, foodDb, mealOn, quickItem, readsFailUntilRecovered, renderFood, slowReads } from '@/features/nutrition/test-utils';
+import { DEFAULT_ANSWERS } from '@/features/onboarding/answers';
+import { FINISHED_KEY, OnboardingFinishedProvider } from '@/features/onboarding/finished';
+import { saveAnswers } from '@/features/onboarding/saved-answers';
+import { getActivePlan, startPlan } from '@/features/workouts/data/plan-repo';
+import { finishSession, getLiveSession, startLiveSession } from '@/features/workouts/data/session-repo';
+import { WorkoutsProvider } from '@/features/workouts/data/store';
+import { emptySession } from '@/features/workouts/logger/model';
+import { setJson } from '@/lib/db/kv';
 
 import TodayScreen from './today-screen';
 
@@ -22,6 +30,12 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(async () => ({ granted: false })),
+  scheduleNotificationAsync: jest.fn(),
+  cancelScheduledNotificationAsync: jest.fn(),
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+}));
 // Rive is native code that doesn't run in Jest.
 jest.mock('@/features/welcome/coach', () => ({ Coach: () => null }));
 
@@ -432,4 +446,71 @@ test('tapping the avatar opens Account', async () => {
   await renderToday();
   await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
   expect(router.push).toHaveBeenCalledWith('/today/account');
+});
+
+describe('the real day, from the plan', () => {
+  const ex = (exerciseId: string) => ({ exerciseId, sets: 3, repsMin: 8, repsMax: 12, restSeconds: 90 });
+  const PLAN = {
+    programId: 'full-body-starter',
+    name: 'Full Body Starter',
+    contentVersion: 1,
+    reasons: [],
+    workouts: [
+      { name: 'Full body A', short: 'A', exercises: [ex('dumbbell-box-squat'), ex('dumbbell-bench-press')] },
+      { name: 'Full body B', short: 'B', exercises: [ex('leg-press'), ex('close-grip-pulldown'), ex('incline-dumbbell-press')] },
+    ],
+  };
+
+  /** A member on Mon/Wed/Fri who did Full body A last Friday; `today` adds a session today. */
+  async function renderReal({ doneToday = false, live = false } = {}) {
+    const db = await foodDb();
+    await saveAnswers(db, { ...DEFAULT_ANSWERS, place: 'Gym', aboutDone: true, age: 30, days: [1, 3, 5] });
+    await setJson(db, FINISHED_KEY, true);
+    await startPlan(db, PLAN);
+    await db.runAsync("UPDATE user_program SET started_at = '2026-09-01T00:00:00.000Z'");
+    const plan = (await getActivePlan(db))!;
+    const finish = async (workout: number, start: Date) => {
+      const session = { ...emptySession(start), name: plan.workouts[workout].name, userWorkoutId: plan.workouts[workout].id, userProgramId: plan.id };
+      await startLiveSession(db, session);
+      await finishSession(db, session.id, '', new Date(start.getTime() + 45 * 60_000).toISOString());
+    };
+    await finish(0, new Date(2026, 8, 25, 18));
+    if (doneToday) await finish(1, new Date(2026, 8, 28, 16, 30));
+    if (live) await startLiveSession(db, { ...emptySession(new Date(2026, 8, 28, 17, 30)), name: 'Full body B', userWorkoutId: plan.workouts[1].id, userProgramId: plan.id });
+    await renderFood(
+      <OnboardingFinishedProvider>
+        <WorkoutsProvider>
+          <ForYouProvider>
+            <TodayScreen />
+          </ForYouProvider>
+        </WorkoutsProvider>
+      </OnboardingFinishedProvider>,
+      { db },
+    );
+    return db;
+  }
+
+  test('Today shows the next workout, and Start workout opens it', async () => {
+    const db = await renderReal();
+    expect(await screen.findByText('Full body B')).toBeOnTheScreen();
+    expect(screen.getByText('3 exercises · Full Body Starter')).toBeOnTheScreen();
+    expect(screen.queryByText(/Push Day A/)).toBeNull();
+    await fireEvent.press(screen.getAllByText('Start workout')[0]);
+    expect(router.push).toHaveBeenCalledWith('/workout');
+    expect((await getLiveSession(db))!.name).toBe('Full body B');
+  });
+
+  test('a workout finished today shows as done', async () => {
+    await renderReal({ doneToday: true });
+    // Done, it folds into its section's summary line, and the week counts it.
+    expect(await screen.findByText('Workout · 30 min')).toBeOnTheScreen();
+    expect(screen.getByText('1 of 3 workouts this week')).toBeOnTheScreen();
+    expect(screen.queryByText('Start workout')).toBeNull();
+  });
+
+  test('with a workout running, the card resumes it', async () => {
+    await renderReal({ live: true });
+    await fireEvent.press((await screen.findAllByText('Resume'))[0]);
+    expect(router.push).toHaveBeenCalledWith('/workout');
+  });
 });

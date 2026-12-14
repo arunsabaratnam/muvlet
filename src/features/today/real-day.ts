@@ -39,8 +39,10 @@ export function nextWorkoutOf(
   schedule: Schedule,
   content: Content,
   first: boolean,
+  /** Today's workout when it isn't the next one: the one already finished today. */
+  workoutId: string | undefined = schedule.next?.id,
 ): NextWorkout | null {
-  const workout = plan?.workouts.find((w) => w.id === schedule.next?.id);
+  const workout = plan?.workouts.find((w) => w.id === workoutId);
   if (!plan || !workout) return null;
   const { setMinutes, warmupMinutes, firstSessionMaxSets } = content.config;
   const setsOf = (sets: number) => (first ? Math.min(sets, firstSessionMaxSets) : sets);

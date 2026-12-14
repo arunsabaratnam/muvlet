@@ -43,7 +43,8 @@ export function WorkoutCard({
           <Text style={styles.title}>{step.title}</Text>
           <Text style={styles.focus}>{workout.focus}</Text>
           <View style={styles.chip}>
-            {step.first ? null : <UpArrow size={14} color={colors.onPrimary} />}
+            {/* The mockup's "up since last time"; real workouts have no weights to compare yet. */}
+            {step.first || step.real ? null : <UpArrow size={14} color={colors.onPrimary} />}
             <Text style={styles.chipText}>{workout.progress}</Text>
           </View>
           <View style={styles.buttons}>
