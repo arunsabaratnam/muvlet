@@ -1,5 +1,5 @@
 import { content } from '@/features/workouts/content';
-import { schedule } from '@/features/workouts/domain/schedule';
+import { schedule, type SessionSummary } from '@/features/workouts/domain/schedule';
 
 import { greeting, previewOf, thisWeek, workoutOf } from './day';
 import { nextWorkoutOf, realDay, type NextWorkout } from './real-day';
@@ -32,10 +32,22 @@ const finishedA = {
   finishedAt: new Date(2026, 11, 11, 18, 45).toISOString(),
 };
 
-function day(now: Date, sessions = [finishedA], first = false) {
+function day(now: Date, sessions: SessionSummary[] = [finishedA], first = false, joinedToday = first) {
   const sched = schedule({ workouts: plan.workouts, userProgramId: 'plan', days: MWF, sessions, now, startedAt: plan.startedAt });
   const next: NextWorkout | null = nextWorkoutOf(plan, sched, content, first);
-  return realDay({ now, schedule: sched, next, doneAt: undefined, time: 'Evening', points: 250, first, daysChosen: MWF, workoutTime: content.config.workoutTime });
+  return realDay({
+    now,
+    schedule: sched,
+    next,
+    doneAt: undefined,
+    time: 'Evening',
+    points: 250,
+    first,
+    joinedToday,
+    joinedThisWeek: joinedToday,
+    daysChosen: MWF,
+    workoutTime: content.config.workoutTime,
+  });
 }
 
 test('a training day: the next workout, with its exercises and minutes', () => {
@@ -85,4 +97,32 @@ test('the week comes from the workouts done', () => {
 test('a greeting without a name', () => {
   expect(greeting(new Date(2026, 11, 14, 19), null)).toBe('Good evening');
   expect(greeting(new Date(2026, 11, 14, 9), 'Sam')).toBe('Good morning, Sam');
+});
+
+test('a member who joined days ago and hasn’t trained gets a normal day, with the first-workout cap', () => {
+  const tuesday = day(new Date(2026, 11, 15, 19), [], true, false);
+  expect(tuesday.steps.map((s) => s.id)).not.toContain('plan');
+  expect(tuesday.first).toBeUndefined();
+  expect(tuesday.firstOffer).toBeUndefined();
+  expect(tuesday.card).toBe('rest');
+  expect(tuesday.week.first).toBeUndefined();
+  const monday = day(new Date(2026, 11, 14, 19), [], true, false);
+  const workout = monday.steps.find((s) => s.id === 'workout')!;
+  expect(workoutOf(workout).kind).toBe('Your first workout');
+  expect(previewOf(workout)!.items[0].detail).toBe('2 × 10–12');
+});
+
+test('a tried workout today counts on the week and the streak', () => {
+  const friday = new Date(2026, 11, 18, 19);
+  const at = (d: number, h = 18) => new Date(2026, 11, d, h).toISOString();
+  const sessions: SessionSummary[] = [
+    { ...finishedA, id: 'm', startedAt: at(14), finishedAt: at(14, 19) },
+    { ...finishedA, id: 'w', userWorkoutId: 'wb', startedAt: at(16), finishedAt: at(16, 19) },
+    { ...finishedA, id: 'f', userWorkoutId: null, userProgramId: null, startedAt: at(18, 9), finishedAt: at(18, 10) },
+  ];
+  const today = day(friday, sessions);
+  const week = thisWeek(friday, today.week, today.steps.find((s) => s.id === 'workout'));
+  expect(week.days.map((d) => d.state)).toEqual(['done', 'rest', 'done', 'rest', 'done', 'rest', 'rest']);
+  expect(week.title).toBe('1-week streak');
+  expect(week.detail).toBe('3 of 3 workouts. Week done!');
 });

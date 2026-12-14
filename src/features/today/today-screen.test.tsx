@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text } from 'react-native';
 import 'react-native-gesture-handler/jestSetup';
 
@@ -14,7 +14,7 @@ import { FINISHED_KEY, OnboardingFinishedProvider } from '@/features/onboarding/
 import { saveAnswers } from '@/features/onboarding/saved-answers';
 import { getActivePlan, startPlan } from '@/features/workouts/data/plan-repo';
 import { finishSession, getLiveSession, startLiveSession } from '@/features/workouts/data/session-repo';
-import { WorkoutsProvider } from '@/features/workouts/data/store';
+import { useWorkouts, WorkoutsProvider, type WorkoutsStore } from '@/features/workouts/data/store';
 import { emptySession } from '@/features/workouts/logger/model';
 import { setJson } from '@/lib/db/kv';
 
@@ -461,10 +461,32 @@ describe('the real day, from the plan', () => {
     ],
   };
 
-  /** A member on Mon/Wed/Fri who did Full body A last Friday; `today` adds a session today. */
-  async function renderReal({ doneToday = false, live = false } = {}) {
+  let store: WorkoutsStore;
+  function Probe() {
+    const workouts = useWorkouts();
+    useEffect(() => {
+      store = workouts;
+    });
+    return null;
+  }
+
+  /** A member on Mon/Wed/Fri (or `days`) who did Full body A last Friday; `doneToday` adds B today. */
+  async function renderReal({ doneToday = false, live = false, days = [1, 3, 5], plan: withPlan = true } = {}) {
     const db = await foodDb();
-    await saveAnswers(db, { ...DEFAULT_ANSWERS, place: 'Gym', aboutDone: true, age: 30, days: [1, 3, 5] });
+    if (!withPlan) {
+      await renderFood(
+        <OnboardingFinishedProvider>
+          <WorkoutsProvider>
+            <ForYouProvider>
+              <TodayScreen />
+            </ForYouProvider>
+          </WorkoutsProvider>
+        </OnboardingFinishedProvider>,
+        { db },
+      );
+      return db;
+    }
+    await saveAnswers(db, { ...DEFAULT_ANSWERS, place: 'Gym', aboutDone: true, age: 30, days });
     await setJson(db, FINISHED_KEY, true);
     await startPlan(db, PLAN);
     await db.runAsync("UPDATE user_program SET started_at = '2026-09-01T00:00:00.000Z'");
@@ -482,6 +504,7 @@ describe('the real day, from the plan', () => {
         <WorkoutsProvider>
           <ForYouProvider>
             <TodayScreen />
+            <Probe />
           </ForYouProvider>
         </WorkoutsProvider>
       </OnboardingFinishedProvider>,
@@ -489,6 +512,45 @@ describe('the real day, from the plan', () => {
     );
     return db;
   }
+
+  test('a workout finished on a rest day shows on Today', async () => {
+    await renderReal({ days: [2, 4, 6] });
+    expect((await screen.findAllByText(/Rest day/)).length).toBeGreaterThan(0);
+    await act(async () => {
+      await store.startSession({ workoutId: store.plan!.workouts[1].id });
+    });
+    await act(() => store.finishSession({ notes: '', updateWorkout: false }));
+    expect(await screen.findByText('Workout · 30 min')).toBeOnTheScreen();
+    expect(screen.getByText('1 of 3 workouts this week')).toBeOnTheScreen();
+  });
+
+  test('today’s workout deleted elsewhere: Today moves to the next and starts it', async () => {
+    const db = await renderReal();
+    expect(await screen.findByText('Full body B')).toBeOnTheScreen();
+    await act(() => store.deleteWorkout(store.plan!.workouts[1].id));
+    expect(await screen.findByText('Full body A')).toBeOnTheScreen();
+    await fireEvent.press(screen.getAllByText('Start workout')[0]);
+    expect((await getLiveSession(db))!.name).toBe('Full body A');
+  });
+
+  test('points from ticked steps stay when a workout starts', async () => {
+    await renderReal();
+    await screen.findByText('Full body B');
+    expect(screen.getByText(/^250 \//)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText('Log breakfast'));
+    expect(await screen.findByText(/^260 \//)).toBeOnTheScreen();
+    await fireEvent.press(screen.getAllByText('Start workout')[0]);
+    await act(async () => {});
+    expect(screen.getByText(/^260 \//)).toBeOnTheScreen();
+  });
+
+  test('with no plan yet, Today shows nothing from the sample day', async () => {
+    await renderReal({ plan: false });
+    expect(await screen.findByText('Good evening')).toBeOnTheScreen();
+    expect(screen.queryByText(/Arun/)).toBeNull();
+    expect(screen.queryByText(/Push Day A/)).toBeNull();
+    expect(screen.queryByText('2,080')).toBeNull();
+  });
 
   test('Today shows the next workout, and Start workout opens it', async () => {
     const db = await renderReal();

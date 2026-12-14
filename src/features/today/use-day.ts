@@ -62,6 +62,8 @@ export function useDay(day: Day, now: number) {
   const [gain, setGain] = useState<{ amount: number; key: number }>();
   const [levelUp, setLevelUp] = useState<string>();
 
+  // The real workouts' points as last heard, so ticks made here add on top of them.
+  const storePoints = useRef(day.points);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cool = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -174,19 +176,40 @@ export function useDay(day: Day, now: number) {
   };
 
   /**
-   * The real workout changed outside Today: finished (or not), started, or points earned. The
-   * step updates in place, so the entrance doesn't replay and other ticks stay.
+   * The real workout changed outside Today: finished (or not), started, edited, or points earned.
+   * The step updates in place, so the entrance doesn't replay and other ticks (and their points)
+   * stay; points move by however much the workouts' points moved.
    */
-  const syncWorkout = (update: { doneAt: number | undefined; action: string; points: number }) => {
-    setSteps((all) =>
-      all.map((s) => (s.id === 'workout' && (s.doneAt !== update.doneAt || s.action !== update.action) ? { ...s, doneAt: update.doneAt, action: update.action } : s)),
-    );
-    if (update.points !== points) {
-      if (update.points > points) {
-        setGain({ amount: update.points - points, key: Date.now() });
+  const syncWorkout = (update: { step: Step | undefined; points: number }) => {
+    const fresh = update.step;
+    if (fresh) {
+      setSteps((all) =>
+        all.map((s) =>
+          s.id === 'workout'
+            ? {
+                ...s,
+                title: fresh.title,
+                doneTitle: fresh.doneTitle,
+                detail: fresh.detail,
+                result: fresh.result,
+                doneDetail: fresh.doneDetail,
+                doneAt: fresh.doneAt,
+                action: fresh.action,
+                first: fresh.first,
+                real: fresh.real,
+              }
+            : s,
+        ),
+      );
+    }
+    const gained = update.points - storePoints.current;
+    storePoints.current = update.points;
+    if (gained) {
+      setPoints((was) => was + gained);
+      if (gained > 0) {
+        setGain({ amount: gained, key: Date.now() });
         glow(HOT_FOR_MS);
       }
-      setPoints(update.points);
     }
   };
 
