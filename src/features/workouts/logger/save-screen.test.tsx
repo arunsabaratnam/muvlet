@@ -221,3 +221,13 @@ test('a workout edited during the session starts with Update off', async () => {
   const rows = await db.getAllAsync<{ exercise_id: string }>('SELECT exercise_id FROM user_workout_exercise WHERE workout_id = ? ORDER BY position', workoutId);
   expect(rows.map((r) => r.exercise_id)).toEqual(['leg-press', 'lateral-raise']);
 });
+
+test('a workout with nothing ticked can’t be saved, only discarded', async () => {
+  const { db } = await seeded();
+  await open(db);
+  expect(screen.getByText('Tick a set to save this workout, or discard it.')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Save workout' })).toBeDisabled();
+  await fireEvent.press(screen.getByText('Save workout'));
+  expect(await getLiveSession(db)).not.toBeNull();
+  expect(await listFinished(db)).toHaveLength(1);
+});
