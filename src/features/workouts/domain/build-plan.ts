@@ -28,7 +28,7 @@ export type BuiltPlan = {
  * movement; at each step the safest fit wins: kit and limits and level, then kit and limits,
  * then kit alone (shown with a "go easy" tag). Undefined when nothing fits the kit.
  */
-function fill(slot: Slot, profile: Profile, content: Content, used: Set<string>): Exercise | undefined {
+export function fillSlot(slot: Slot, profile: Profile, content: Content, used: Set<string> = new Set()): Exercise | undefined {
   // An exercise already in this workout isn't offered twice.
   const fresh = (e: Exercise | undefined): e is Exercise => !!e && !used.has(e.id);
   const choices = slot.choices.map((id) => content.exercise(id)).filter(fresh);
@@ -72,7 +72,7 @@ export function buildPlan(program: Program, profile: Profile, content: Content, 
     const entries: Entry[] = [];
     const used = new Set<string>();
     for (const slot of day.slots) {
-      const exercise = fill(slot, profile, content, used);
+      const exercise = fillSlot(slot, profile, content, used);
       if (!exercise) continue;
       used.add(exercise.id);
       const timed = exercise.loadType === 'duration';
