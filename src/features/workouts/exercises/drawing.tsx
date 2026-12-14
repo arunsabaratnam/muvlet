@@ -128,12 +128,17 @@ function CrossFade({ size, name, start, finish }: { size: number; name: string; 
     const fade = (to: number) => withDelay(HOLD_MS, withTiming(to, { duration: FADE_MS, easing: Easing.inOut(Easing.quad) }));
     shown.value = withRepeat(withSequence(fade(1), fade(0)), -1);
   }, [shown]);
+  // The drawings are line art with see-through bodies, so the start fades out as the finish fades
+  // in: one never shows through the other.
+  const startStyle = useAnimatedStyle(() => ({ opacity: 1 - shown.value }));
   const finishStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`${name}, start and finish`} style={square(size)}>
-      <Image source={start} contentFit="contain" style={StyleSheet.absoluteFill} />
-      <Animated.View style={[StyleSheet.absoluteFill, finishStyle]}>
+      <Animated.View testID="drawing-start-layer" style={[StyleSheet.absoluteFill, startStyle]}>
+        <Image source={start} contentFit="contain" style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View testID="drawing-finish-layer" style={[StyleSheet.absoluteFill, finishStyle]}>
         <Image source={finish} contentFit="contain" style={StyleSheet.absoluteFill} />
       </Animated.View>
     </View>

@@ -19,7 +19,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips"
     ],
     "steps": [
       "Stand with your feet a little wider than your hips.",
@@ -80,7 +81,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips"
     ],
     "steps": [
       "Hold a dumbbell at each side, feet hip-width apart.",
@@ -144,7 +146,8 @@
     "unilateral": false,
     "avoidFor": [
       "Knees",
-      "Lower back"
+      "Lower back",
+      "Hips"
     ],
     "steps": [
       "Set the bar on your upper back and step out of the rack.",
@@ -176,7 +179,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips"
     ],
     "steps": [
       "Hold a kettlebell by the horns at your chest.",
@@ -234,7 +238,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Lower back"
+      "Lower back",
+      "Hips"
     ],
     "steps": [
       "Stand with a dumbbell at each side.",
@@ -243,7 +248,8 @@
     ],
     "feel": "The backs of your legs, your glutes and your back.",
     "drawing": "0107",
-    "formCheck": false
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "dumbbell-romanian-deadlift",
@@ -266,7 +272,8 @@
     "level": 2,
     "unilateral": false,
     "avoidFor": [
-      "Lower back"
+      "Lower back",
+      "Hips"
     ],
     "steps": [
       "Hold the dumbbells in front of your thighs, knees soft.",
@@ -298,7 +305,8 @@
     "level": 2,
     "unilateral": false,
     "avoidFor": [
-      "Lower back"
+      "Lower back",
+      "Hips"
     ],
     "steps": [
       "Hold the bar at your hips, knees soft.",
@@ -330,7 +338,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Lower back"
+      "Lower back",
+      "Hips"
     ],
     "steps": [
       "Stand over a kettlebell, feet hip-width.",
@@ -357,7 +366,7 @@
     "equipment": [
       "machine"
     ],
-    "loadType": "weight-reps",
+    "loadType": "bodyweight-reps",
     "level": 1,
     "unilateral": false,
     "avoidFor": [
@@ -370,7 +379,8 @@
     ],
     "feel": "Your lower back and glutes.",
     "drawing": "0103",
-    "formCheck": false
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "superman",
@@ -498,7 +508,9 @@
     "loadType": "weight-reps",
     "level": 2,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Hips"
+    ],
     "steps": [
       "Sit with your upper back against a bench and a dumbbell on your hips.",
       "Drive your hips up until your body is flat.",
@@ -528,7 +540,9 @@
     "level": 1,
     "unilateral": true,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips",
+      "Ankles"
     ],
     "steps": [
       "Hold a dumbbell at each side and step forward.",
@@ -557,7 +571,9 @@
     "level": 1,
     "unilateral": true,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips",
+      "Ankles"
     ],
     "steps": [
       "Hold a dumbbell at each side and step one foot back.",
@@ -587,7 +603,9 @@
     "level": 1,
     "unilateral": true,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips",
+      "Ankles"
     ],
     "steps": [
       "Stand facing a bench with a dumbbell at each side.",
@@ -614,7 +632,9 @@
     "level": 1,
     "unilateral": true,
     "avoidFor": [
-      "Knees"
+      "Knees",
+      "Hips",
+      "Ankles"
     ],
     "steps": [
       "Stand tall and step one foot back.",
@@ -642,7 +662,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Ankles"
+    ],
     "steps": [
       "Stand with the balls of your feet on the step and the pads on your shoulders.",
       "Rise onto your toes as high as you can.",
@@ -667,7 +689,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Ankles"
+    ],
     "steps": [
       "Hold a dumbbell at each side.",
       "Rise onto your toes.",
@@ -692,7 +716,9 @@
     "loadType": "bodyweight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Ankles"
+    ],
     "steps": [
       "Stand tall, a hand on a wall for balance.",
       "Rise onto your toes.",
@@ -827,7 +853,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Sit with the handles at mid-chest height.",
       "Press the handles forward until your arms are straight.",
@@ -859,7 +887,8 @@
     "level": 2,
     "unilateral": false,
     "avoidFor": [
-      "Wrists"
+      "Wrists",
+      "Shoulders"
     ],
     "steps": [
       "Hands under your shoulders, body in a straight line.",
@@ -892,7 +921,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Wrists"
+      "Wrists",
+      "Shoulders"
     ],
     "steps": [
       "Put your hands on a sturdy counter or bench, body straight.",
@@ -922,7 +952,8 @@
     "level": 1,
     "unilateral": false,
     "avoidFor": [
-      "Wrists"
+      "Wrists",
+      "Shoulders"
     ],
     "steps": [
       "Kneel with your hands under your shoulders, body straight from knees to head.",
@@ -1043,7 +1074,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Stand with light dumbbells at your sides.",
       "Raise them out to the sides to shoulder height, elbows soft.",
@@ -1072,7 +1105,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Hinge forward with light dumbbells hanging below your chest.",
       "Raise them out to the sides, squeezing your shoulder blades.",
@@ -1219,7 +1254,9 @@
     "loadType": "bodyweight-reps",
     "level": 2,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Hang under a bar set at waist height, body straight.",
       "Pull your chest to the bar.",
@@ -1303,7 +1340,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Sit with your thighs under the pads and hold the V-handle.",
       "Pull it to your upper chest, elbows down.",
@@ -1332,7 +1371,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Hold the bar a little wider than your shoulders.",
       "Pull it to your upper chest.",
@@ -1356,10 +1397,12 @@
     "equipment": [
       "machine"
     ],
-    "loadType": "weight-reps",
+    "loadType": "bodyweight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Kneel on the pad and hold the handles overhead.",
       "Pull your chin over the handles.",
@@ -1389,7 +1432,10 @@
     "loadType": "bodyweight-reps",
     "level": 3,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders",
+      "Elbows"
+    ],
     "steps": [
       "Hang from the bar, hands a little wider than your shoulders.",
       "Pull your chin over the bar.",
@@ -1418,7 +1464,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Elbows"
+    ],
     "steps": [
       "Stand with a dumbbell in each hand, arms long.",
       "Curl them up, elbows by your sides.",
@@ -1443,7 +1491,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Elbows"
+    ],
     "steps": [
       "Hold the dumbbells with your palms facing in.",
       "Curl them up, elbows still.",
@@ -1468,7 +1518,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Elbows"
+    ],
     "steps": [
       "Hold the bar on a low pulley, arms long.",
       "Curl it up, elbows by your sides.",
@@ -1493,7 +1545,9 @@
     "loadType": "bodyweight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Elbows"
+    ],
     "steps": [
       "Stand on the band and hold the ends.",
       "Curl your hands to your shoulders.",
@@ -1521,7 +1575,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": false,
-    "avoidFor": [],
+    "avoidFor": [
+      "Elbows"
+    ],
     "steps": [
       "Hold the rope on a high pulley, elbows at your sides.",
       "Push down until your arms are straight.",
@@ -1575,7 +1631,9 @@
     "loadType": "weight-reps",
     "level": 1,
     "unilateral": true,
-    "avoidFor": [],
+    "avoidFor": [
+      "Elbows"
+    ],
     "steps": [
       "Put a knee and hand on a bench, upper arm by your side.",
       "Straighten your arm behind you.",
@@ -1602,7 +1660,8 @@
     "unilateral": false,
     "avoidFor": [
       "Shoulders",
-      "Wrists"
+      "Wrists",
+      "Elbows"
     ],
     "steps": [
       "Sit on the edge of a bench, hands beside your hips.",
@@ -1656,7 +1715,9 @@
     "loadType": "duration",
     "level": 1,
     "unilateral": true,
-    "avoidFor": [],
+    "avoidFor": [
+      "Shoulders"
+    ],
     "steps": [
       "Lie on your side on one forearm, feet stacked.",
       "Lift your hips into a straight line.",

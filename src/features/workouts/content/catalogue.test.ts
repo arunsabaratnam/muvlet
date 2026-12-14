@@ -1,3 +1,5 @@
+import { BODY_AREAS } from '@/features/onboarding/body-areas';
+
 import { content } from './index';
 import type { Equipment, Place } from './types';
 
@@ -120,4 +122,50 @@ test('writes two to four steps and a feel line for every exercise', () => {
     expect(exercise.steps.length).toBeLessThanOrEqual(4);
     expect(exercise.feel.length).toBeGreaterThan(0);
   }
+});
+
+test('every limit names one of onboarding’s body areas, and every area is used', () => {
+  const used = new Set(content.exercises.flatMap((e) => e.avoidFor));
+  for (const area of used) expect(BODY_AREAS).toContain(area);
+  for (const area of BODY_AREAS) expect({ area, used: used.has(area) }).toEqual({ area, used: true });
+});
+
+test('obvious limits are marked', () => {
+  const avoid = (id: string) => content.exercise(id)!.avoidFor;
+  expect(avoid('lateral-raise')).toContain('Shoulders');
+  expect(avoid('push-up')).toContain('Shoulders');
+  expect(avoid('bicep-curl')).toContain('Elbows');
+  expect(avoid('triceps-rope-pushdown')).toContain('Elbows');
+  expect(avoid('dumbbell-squat')).toContain('Hips');
+  expect(avoid('dumbbell-lunge')).toContain('Ankles');
+});
+
+test('a slot never mixes timed and counted exercises', () => {
+  for (const program of content.programs) {
+    for (const day of program.days) {
+      for (const slot of day.slots) {
+        const timed = new Set(slot.choices.map((id) => content.exercise(id)!.loadType === 'duration'));
+        expect({ slot: `${program.id}.${day.id}.${slot.id}`, mixed: timed.size > 1 }).toEqual({
+          slot: `${program.id}.${day.id}.${slot.id}`,
+          mixed: false,
+        });
+      }
+    }
+  }
+});
+
+test('the start frame matches where each move starts', () => {
+  const tensionFirst = content.exercises.filter((e) => e.startsAtTension).map((e) => e.id).sort();
+  expect(tensionFirst).toEqual(
+    [
+      'back-extension', 'barbell-back-squat', 'barbell-bench-press', 'barbell-romanian-deadlift', 'bench-dip',
+      'dumbbell-bench-press', 'dumbbell-box-squat', 'dumbbell-deadlift', 'dumbbell-squat', 'incline-dumbbell-press',
+      'leg-press', 'push-up',
+    ].sort(),
+  );
+});
+
+test('unloaded and assisted moves log reps, not weight', () => {
+  expect(content.exercise('back-extension')!.loadType).toBe('bodyweight-reps');
+  expect(content.exercise('assisted-pull-up')!.loadType).toBe('bodyweight-reps');
 });
