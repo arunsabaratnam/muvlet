@@ -149,6 +149,15 @@ export const workoutColors = {
 } as const;
 
 /** The key chip behind each workout's name: `wash` behind, `ink` for the text. */
+/** The workout logger: a ticked set's row, and the set kinds' letters. */
+export const logColors = {
+  doneRow: '#E3F6EC',
+  doneEdge: '#1F8A52',
+  warmup: '#A9460A',
+  drop: '#5E42C7',
+  failure: '#C4373C',
+} as const;
+
 export const workoutChipColors = {
   push: { wash: '#E3EAFF', ink: '#2C54C9' },
   pull: { wash: '#FFE8D8', ink: '#A9460A' },
