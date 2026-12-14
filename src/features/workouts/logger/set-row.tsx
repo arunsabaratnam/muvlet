@@ -232,7 +232,7 @@ export const SetRow = memo(function SetRow(props: SetRowProps) {
 /** The set table's column titles, which follow the exercise's kind of load. */
 export function SetHeader({ loadType, unit }: { loadType: LoadType; unit: 'lb' | 'kg' }) {
   const titles: [string, object?][] = [
-    ['SET', styles.marker],
+    ['SET', styles.markerColumn],
     ['PREVIOUS', styles.previous],
     ...(loadType === 'weight-reps' ? ([[unit.toUpperCase(), styles.weight]] as [string, object][]) : []),
     loadType === 'duration' ? ['TIME', styles.time] : ['REPS', styles.reps],
@@ -271,6 +271,11 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   centered: {
+    textAlign: 'center',
+  },
+  // The set column's title: the same width as the numbers, without the button's height.
+  markerColumn: {
+    width: 34,
     textAlign: 'center',
   },
   marker: {
