@@ -1,36 +1,39 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fonts, workoutChipColors, workoutColors } from '@/constants/theme';
 import { MOCK_POINTS } from '@/features/today/day';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
 import { BADGES } from './badges';
 import { BadgesCard } from './badges-card';
 import { card, page } from './card-style';
 import { weeksGrid } from './heatmap';
-import { KINDS, mockHistory } from './history';
+import { historyFrom, KINDS, mockHistory } from './history';
 import { LevelPanel } from './level-panel';
 import { PRsCard } from './prs-card';
 import { WeeksGrid } from './weeks-grid';
-import { mockWorkouts, prsFrom } from './workouts';
+import { mockWorkouts, prsFrom, workoutsFrom } from './workouts';
 
-const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', stretch: 'Stretch' } as const;
+const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper', full: 'Full', stretch: 'Stretch' } as const;
 
 /** Sample data: nothing counts kept weeks until weeks are saved on the phone. */
 const KEPT_WEEKS = 0;
 
 /**
  * Your level and barbell, the last 16 weeks coloured by what you trained, your PRs and your
- * badges. Reads sample data until history is saved on the phone.
+ * badges (still samples). Reads the workouts saved on the phone; rendered on its own, with no
+ * workouts store, it draws the sample.
  */
 export default function ProgressScreen() {
-  const points = MOCK_POINTS;
-  const { now, grid, prs } = useMemo(() => {
-    const now = new Date();
-    return { now, grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) };
-  }, []);
+  const store = useOptionalWorkouts();
+  const [now] = useState(() => new Date());
+  const sample = useMemo(() => ({ grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) }), [now]);
+  const points = store ? store.points : MOCK_POINTS;
+  const grid = store ? weeksGrid(historyFrom(store.sessions, store.content), now) : sample.grid;
+  const prs = store ? prsFrom(workoutsFrom(store.sessions, store.content, store.profile.units)) : sample.prs;
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>

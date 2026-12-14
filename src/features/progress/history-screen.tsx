@@ -3,17 +3,21 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, fonts, prColors, workoutColors } from '@/constants/theme';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
 import { BackLink } from './back-link';
 import { card, page } from './card-style';
 import { shortDay } from './history';
 import { NO_PRS, PRRow } from './pr-row';
-import { mockWorkouts, prsFrom, weeksOf, type Workout } from './workouts';
+import { mockWorkouts, prsFrom, weeksOf, workoutsFrom, type Workout } from './workouts';
 
 /** Every PR and every workout, week by week. Opened from the PRs card on Progress. */
 export default function HistoryScreen() {
+  const store = useOptionalWorkouts();
   const now = useMemo(() => new Date(), []);
-  const workouts = useMemo(() => mockWorkouts(now), [now]);
+  const sample = useMemo(() => mockWorkouts(now), [now]);
+  // The workouts saved on the phone; the sample only where there's no workouts store (tests).
+  const workouts = store ? workoutsFrom(store.sessions, store.content, store.profile.units) : sample;
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>

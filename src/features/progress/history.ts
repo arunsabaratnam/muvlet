@@ -1,15 +1,24 @@
+import type { Content } from '@/features/workouts/content/types';
+import { sessionKind, type LoggedSession } from '@/features/workouts/domain/history';
+
 /*
- * What you trained, day by day. Nothing is saved on the phone yet, so the Progress tab reads
- * sample history built back from today, the same way Today reads a mock day. Once history is
- * saved, it replaces mockHistory and nothing else changes.
+ * What you trained, day by day, from the workouts saved on the phone (historyFrom). mockHistory
+ * is the sample the screen's own tests draw.
  */
 
-export type Kind = 'push' | 'pull' | 'legs' | 'stretch';
+export type Kind = 'push' | 'pull' | 'legs' | 'upper' | 'full' | 'stretch';
 
 /** One day's training. `day` is the local date as YYYY-MM-DD. */
 export type Session = { day: string; kind: Kind };
 
-export const KINDS: Kind[] = ['push', 'pull', 'legs', 'stretch'];
+export const KINDS: Kind[] = ['push', 'pull', 'legs', 'upper', 'full', 'stretch'];
+
+/** Each finished workout as a day coloured by what it trained, oldest first. */
+export function historyFrom(sessions: LoggedSession[], content: Content): Session[] {
+  return [...sessions]
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .map((session) => ({ day: dayKey(new Date(session.startedAt)), kind: sessionKind(session, content) }));
+}
 
 export function dayKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');

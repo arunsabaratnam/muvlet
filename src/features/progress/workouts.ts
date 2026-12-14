@@ -1,9 +1,11 @@
-import { dateOf, dayKey, mockHistory, mondayOf, shortDate, type Session } from './history';
+import type { Content } from '@/features/workouts/content/types';
+import { bests, displayWeight, sessionKind, type LoggedSession } from '@/features/workouts/domain/history';
+
+import { dateOf, dayKey, mockHistory, mondayOf, shortDate, type Kind, type Session } from './history';
 
 /*
- * The workouts you did and the PRs they set. Sets aren't logged yet, so these are sample
- * workouts built from the sample history, which keeps their days in step with the 16-week grid.
- * Once workouts are logged, mockWorkouts is replaced and nothing else changes.
+ * The workouts you did and the PRs they set, from the sessions saved on the phone
+ * (workoutsFrom). mockWorkouts is the sample the screens' own tests draw.
  */
 
 /** A best on one exercise. `short` is the name that fits on a chip. */
@@ -12,7 +14,7 @@ export type Lift = { exercise: string; short: string; value: string };
 export type Workout = {
   /** The local date as YYYY-MM-DD. */
   day: string;
-  kind: 'push' | 'pull' | 'legs';
+  kind: Exclude<Kind, 'stretch'>;
   title: string;
   minutes: number;
   exercises: number;
@@ -29,7 +31,7 @@ const PLANS = {
 };
 
 // The newest workout of each kind set the first PR, the one before it the second.
-const SAMPLE_PRS: Record<Workout['kind'], Lift[]> = {
+const SAMPLE_PRS: Record<'push' | 'pull' | 'legs', Lift[]> = {
   push: [
     { exercise: 'Dumbbell bench press', short: 'Bench', value: '35 lb × 8' },
     { exercise: 'Seated shoulder press', short: 'Shoulder press', value: '20 lb × 10' },
@@ -44,6 +46,28 @@ const SAMPLE_PRS: Record<Workout['kind'], Lift[]> = {
   ],
 };
 
+/**
+ * Finished workouts, newest first, each with what it trained, how long it took, how many
+ * exercises, and its first new best (judged against the workouts before it).
+ */
+export function workoutsFrom(sessions: LoggedSession[], content: Content, unit: 'lb' | 'kg' = 'lb'): Workout[] {
+  return [...sessions]
+    .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
+    .map((session) => {
+      const kind = sessionKind(session, content);
+      const best = bests(session, sessions)[0];
+      const name = best ? (content.exercise(best.exerciseId)?.name ?? best.exerciseId) : '';
+      return {
+        day: dayKey(new Date(session.startedAt)),
+        kind: kind === 'stretch' ? 'full' : kind,
+        title: session.name,
+        minutes: Math.max(1, Math.round((Date.parse(session.finishedAt) - Date.parse(session.startedAt)) / 60_000)),
+        exercises: new Set(session.sets.map((s) => s.exercisePosition)).size,
+        ...(best ? { pr: { exercise: name, short: name, value: `${displayWeight(best.weightKg, unit, unit)} ${unit} × ${best.reps}` } } : {}),
+      };
+    });
+}
+
 /** How many weeks of workouts the sample keeps: this week and the two before. */
 const WEEKS_SHOWN = 3;
 
@@ -52,12 +76,12 @@ export function mockWorkouts(now: Date): Workout[] {
   const from = mondayOf(now);
   from.setDate(from.getDate() - (WEEKS_SHOWN - 1) * 7);
   const first = dayKey(from);
-  const seen = { push: 0, pull: 0, legs: 0 };
+  const seen: Record<string, number> = { push: 0, pull: 0, legs: 0 };
 
   return mockHistory(now)
     .filter(
-      (session): session is Session & { kind: Workout['kind'] } =>
-        session.kind !== 'stretch' && session.day >= first,
+      (session): session is Session & { kind: 'push' | 'pull' | 'legs' } =>
+        (session.kind === 'push' || session.kind === 'pull' || session.kind === 'legs') && session.day >= first,
     )
     .reverse()
     .map(({ day, kind }) => {
