@@ -72,6 +72,11 @@ export type Exercise = {
   feel: string;
   /** An Everkinetic drawing id, e.g. "0055", or null when no drawing matches exactly. */
   drawing: string | null;
+  /**
+   * Everkinetic draws the relaxed position first. True when the move starts in the working
+   * position instead (presses and squats start with arms straight or standing tall).
+   */
+  startsAtTension: boolean;
   /** Form check covers it (its id is one of Form check's moves). */
   formCheck: boolean;
 };

@@ -59,6 +59,7 @@
     "feel": "Your thighs and glutes, without the knees taking a pounding.",
     "drawing": "0136",
     "formCheck": false,
+    "startsAtTension": true,
     "harder": "dumbbell-squat"
   },
   {
@@ -89,6 +90,7 @@
     "feel": "The fronts of your thighs and your glutes.",
     "drawing": "0130",
     "formCheck": false,
+    "startsAtTension": true,
     "easier": "dumbbell-box-squat"
   },
   {
@@ -116,7 +118,8 @@
     ],
     "feel": "Your thighs and glutes.",
     "drawing": "0127",
-    "formCheck": false
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "barbell-back-squat",
@@ -149,8 +152,9 @@
       "Stand up, keeping your chest proud."
     ],
     "feel": "Your thighs, glutes and lower back working together.",
-    "drawing": null,
-    "formCheck": false
+    "drawing": "0122",
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "kettlebell-goblet-squat",
@@ -207,7 +211,7 @@
       "Lower slowly."
     ],
     "feel": "The fronts of your thighs.",
-    "drawing": null,
+    "drawing": "0142",
     "formCheck": false
   },
   {
@@ -302,8 +306,9 @@
       "Stand up by squeezing your glutes."
     ],
     "feel": "The backs of your legs and your glutes.",
-    "drawing": null,
-    "formCheck": false
+    "drawing": "0118",
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "kettlebell-deadlift",
@@ -364,7 +369,7 @@
       "Rise until you are in a straight line."
     ],
     "feel": "Your lower back and glutes.",
-    "drawing": null,
+    "drawing": "0103",
     "formCheck": false
   },
   {
@@ -391,7 +396,7 @@
       "Hold for a moment, then lower."
     ],
     "feel": "Along your lower back and glutes.",
-    "drawing": null,
+    "drawing": "0105",
     "formCheck": false
   },
   {
@@ -418,7 +423,7 @@
       "Let them return slowly."
     ],
     "feel": "The backs of your thighs.",
-    "drawing": null,
+    "drawing": "0119",
     "formCheck": false
   },
   {
@@ -445,7 +450,7 @@
       "Lower slowly."
     ],
     "feel": "The backs of your thighs.",
-    "drawing": null,
+    "drawing": "0117",
     "formCheck": false
   },
   {
@@ -560,7 +565,7 @@
       "Push through your front foot to stand."
     ],
     "feel": "The front leg’s thigh and glute.",
-    "drawing": null,
+    "drawing": "0129",
     "formCheck": false
   },
   {
@@ -590,7 +595,7 @@
       "Step down slowly and switch legs."
     ],
     "feel": "The thigh and glute of the stepping leg.",
-    "drawing": null,
+    "drawing": "0137",
     "formCheck": false
   },
   {
@@ -644,7 +649,7 @@
       "Lower until your heels drop below the step."
     ],
     "feel": "Your calves.",
-    "drawing": null,
+    "drawing": "0282",
     "formCheck": false
   },
   {
@@ -729,7 +734,8 @@
     ],
     "feel": "Your chest, with some help from your shoulders and the backs of your arms.",
     "drawing": "0055",
-    "formCheck": true
+    "formCheck": true,
+    "startsAtTension": true
   },
   {
     "id": "incline-dumbbell-press",
@@ -762,7 +768,8 @@
     ],
     "feel": "Your upper chest and the fronts of your shoulders.",
     "drawing": "0061",
-    "formCheck": false
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "barbell-bench-press",
@@ -796,8 +803,9 @@
       "Press it back up over your shoulders."
     ],
     "feel": "Your chest and the backs of your arms.",
-    "drawing": null,
-    "formCheck": false
+    "drawing": "0042",
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "machine-chest-press",
@@ -826,7 +834,7 @@
       "Let them come back slowly."
     ],
     "feel": "Your chest.",
-    "drawing": null,
+    "drawing": "0066",
     "formCheck": false
   },
   {
@@ -859,8 +867,9 @@
       "Push back up."
     ],
     "feel": "Your chest, shoulders and the backs of your arms.",
-    "drawing": null,
+    "drawing": "0077",
     "formCheck": false,
+    "startsAtTension": true,
     "easier": "incline-push-up"
   },
   {
@@ -1217,7 +1226,7 @@
       "Lower slowly."
     ],
     "feel": "Your upper back and arms.",
-    "drawing": null,
+    "drawing": "0086",
     "formCheck": false
   },
   {
@@ -1387,7 +1396,7 @@
       "Lower all the way."
     ],
     "feel": "The sides of your back and your arms.",
-    "drawing": null,
+    "drawing": "0087",
     "formCheck": false,
     "easier": "assisted-pull-up"
   },
@@ -1441,7 +1450,7 @@
       "Lower slowly."
     ],
     "feel": "The fronts of your upper arms and forearms.",
-    "drawing": null,
+    "drawing": "0227",
     "formCheck": false
   },
   {
@@ -1466,7 +1475,7 @@
       "Lower slowly."
     ],
     "feel": "The fronts of your upper arms.",
-    "drawing": null,
+    "drawing": "0212",
     "formCheck": false
   },
   {
@@ -1573,7 +1582,7 @@
       "Bend it back slowly."
     ],
     "feel": "The back of your upper arm.",
-    "drawing": null,
+    "drawing": "0204",
     "formCheck": false
   },
   {
@@ -1601,8 +1610,9 @@
       "Push back up."
     ],
     "feel": "The backs of your upper arms.",
-    "drawing": null,
-    "formCheck": false
+    "drawing": "0162",
+    "formCheck": false,
+    "startsAtTension": true
   },
   {
     "id": "forearm-plank",
@@ -1653,7 +1663,7 @@
       "Hold, then switch sides."
     ],
     "feel": "The side of your waist.",
-    "drawing": null,
+    "drawing": "0113",
     "formCheck": false
   },
   {

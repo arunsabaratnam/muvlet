@@ -86,3 +86,11 @@ test('rejects duplicate exercise ids', () => {
 test('rejects a document that is not an object', () => {
   expect(() => parseContent(null)).toThrow(ContentError);
 });
+
+test('reads which drawing frame is the start, defaulting to the relaxed one', () => {
+  const content = parseContent(
+    doc({ exercises: [exercise('a'), exercise('b', { drawing: '0055', startsAtTension: true })] }),
+  );
+  expect(content.exercise('a')?.startsAtTension).toBe(false);
+  expect(content.exercise('b')?.startsAtTension).toBe(true);
+});

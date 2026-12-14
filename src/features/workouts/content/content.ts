@@ -94,6 +94,7 @@ function parseExercise(value: unknown, path: string): Exercise {
     steps: texts(e.steps, `${path}.steps`),
     feel: text(e.feel, `${path}.feel`),
     drawing: e.drawing === null || e.drawing === undefined ? null : text(e.drawing, `${path}.drawing`),
+    startsAtTension: e.startsAtTension === true,
     formCheck: e.formCheck === true,
   };
 }

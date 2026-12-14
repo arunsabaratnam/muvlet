@@ -14,6 +14,7 @@ import { AccountScreen } from './account-screen';
 import { AuthProvider } from './auth-provider';
 import { ERROR_TEXT } from './errors';
 import { fakeAuth, fakeNativeSignIn, memoryLastUser } from './fake-auth';
+import { CreditsScreen } from './credits-screen';
 import { PrivacyScreen } from './privacy-screen';
 import { RootStack } from './root-stack';
 
@@ -49,6 +50,7 @@ async function start(fake: ReturnType<typeof fakeAuth>) {
       'log/index': () => <Text>Log</Text>,
       'badge/[id]': () => <Text>Badge</Text>,
       privacy: PrivacyScreen,
+      credits: CreditsScreen,
     },
     { initialUrl: '/today/account' },
   );
@@ -102,4 +104,12 @@ test('the privacy policy opens and is marked draft', async () => {
   expect(app.pathname()).toBe('/privacy');
   expect(screen.getByText(/^Draft/)).toBeOnTheScreen();
   expect(screen.getByText('Where it’s kept')).toBeOnTheScreen();
+});
+
+test('the credits name where the exercise drawings come from', async () => {
+  const app = await start(adaSignedIn());
+  await fireEvent.press(await screen.findByRole('link', { name: 'Credits' }));
+  expect(app.pathname()).toBe('/credits');
+  expect(screen.getByText(/Everkinetic \(Greg Priday\), CC BY-SA 4\.0/)).toBeOnTheScreen();
+  expect(screen.getByRole('link', { name: 'The licence' })).toBeOnTheScreen();
 });
