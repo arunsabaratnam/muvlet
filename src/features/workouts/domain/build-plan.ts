@@ -52,6 +52,27 @@ export function fillSlot(slot: Slot, profile: Profile, content: Content, used: S
   );
 }
 
+/** Targets for an exercise the person adds: the config's, teen-sized when young, seconds when timed. */
+export function targetFor(exercise: Exercise, profile: Profile, content: Content): Omit<PlanExercise, 'exerciseId'> {
+  const { added, teen, defaultRestSeconds } = content.config;
+  const young = profile.age !== 'adult';
+  const timed = exercise.loadType === 'duration';
+  const [repsMin, repsMax] = timed ? added.seconds : young ? teen.reps : added.reps;
+  return { sets: young ? teen.sets : added.sets, repsMin, repsMax, restSeconds: defaultRestSeconds };
+}
+
+/**
+ * Targets after swapping `from` for `to`: kept, unless the swap goes between timed and counted,
+ * when the reps (or seconds) start again from `targetFor`. Sets and rest stay.
+ */
+export function swapTarget(from: PlanExercise, to: Exercise, profile: Profile, content: Content): Omit<PlanExercise, 'exerciseId'> {
+  const wasTimed = content.exercise(from.exerciseId)?.loadType === 'duration';
+  const { exerciseId: _id, ...kept } = from;
+  if (wasTimed === (to.loadType === 'duration')) return kept;
+  const { repsMin, repsMax } = targetFor(to, profile, content);
+  return { ...kept, repsMin, repsMax };
+}
+
 type Entry = PlanExercise & { priority: number };
 
 /** Trims sets, then drops the least important exercises, until the workout fits the minutes. */

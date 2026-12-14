@@ -2,7 +2,7 @@ import { DEFAULT_ANSWERS, type Answers } from '@/features/onboarding/answers';
 
 import { content } from '../content';
 import { parseContent } from '../content/content';
-import { buildPlan } from './build-plan';
+import { buildPlan, swapTarget, targetFor } from './build-plan';
 import { fitFacts } from './fit';
 import { profileOf } from './profile';
 import { swapOptions } from './swaps';
@@ -151,4 +151,31 @@ test('a listed level-2 choice beats a level-1 move from outside the slot, tagged
   const plan = buildPlan(content.program('upper-lower-home')!, home, content);
   const rows = plan.workouts.flatMap((w) => w.exercises.map((e) => e.exerciseId)).filter((id) => content.exercise(id)!.pattern === 'pull-horizontal');
   expect(rows).toEqual(['bent-over-dumbbell-row', 'bent-over-dumbbell-row']);
+});
+
+test('an exercise the person adds gets the config’s targets, teen-sized when young', () => {
+  const adult = gym({ aboutDone: true, age: 30 });
+  const teen = gym({ aboutDone: true, age: 16 });
+  const { added, teen: young, defaultRestSeconds } = content.config;
+  expect(targetFor(content.exercise('lateral-raise')!, adult, content)).toEqual({
+    sets: added.sets,
+    repsMin: added.reps[0],
+    repsMax: added.reps[1],
+    restSeconds: defaultRestSeconds,
+  });
+  expect(targetFor(content.exercise('lateral-raise')!, teen, content)).toMatchObject({ sets: young.sets, repsMin: young.reps[0], repsMax: young.reps[1] });
+  expect(targetFor(content.exercise('forearm-plank')!, teen, content)).toMatchObject({ repsMin: added.seconds[0], repsMax: added.seconds[1] });
+});
+
+test('a swap keeps the targets unless it changes between timed and counted', () => {
+  const adult = gym({ aboutDone: true, age: 30 });
+  const row = { exerciseId: 'leg-press', sets: 4, repsMin: 10, repsMax: 12, restSeconds: 120 };
+  expect(swapTarget(row, content.exercise('dumbbell-squat')!, adult, content)).toEqual({ sets: 4, repsMin: 10, repsMax: 12, restSeconds: 120 });
+  const plank = { exerciseId: 'forearm-plank', sets: 3, repsMin: 20, repsMax: 45, restSeconds: 60 };
+  expect(swapTarget(plank, content.exercise('dead-bug')!, adult, content)).toEqual({
+    sets: 3,
+    repsMin: content.config.added.reps[0],
+    repsMax: content.config.added.reps[1],
+    restSeconds: 60,
+  });
 });

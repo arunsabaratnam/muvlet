@@ -144,11 +144,17 @@ function parseConfig(value: unknown): Config {
   const time = obj(c.workoutTime, 'config.workoutTime');
   const step = obj(c.weightStep, 'config.weightStep');
   const kit = obj(c.kit, 'config.kit');
+  const added = obj(c.added, 'config.added');
   return {
     setMinutes: num(c.setMinutes, 'config.setMinutes'),
     warmupMinutes: num(c.warmupMinutes, 'config.warmupMinutes'),
     defaultRestSeconds: num(c.defaultRestSeconds, 'config.defaultRestSeconds'),
     firstSessionMaxSets: num(c.firstSessionMaxSets, 'config.firstSessionMaxSets'),
+    added: {
+      sets: num(added.sets, 'config.added.sets'),
+      reps: range(added.reps, 'config.added.reps'),
+      seconds: range(added.seconds, 'config.added.seconds'),
+    },
     teen: { sets: num(teen.sets, 'config.teen.sets'), reps: range(teen.reps, 'config.teen.reps') },
     workoutTime: {
       Morning: text(time.Morning, 'config.workoutTime.Morning'),

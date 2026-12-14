@@ -18,6 +18,7 @@ import { FoodsProvider } from '@/features/nutrition/foods/provider';
 import { FoodLogProvider } from '@/features/nutrition/log/store';
 import { NutritionSettingsProvider } from '@/features/nutrition/settings-store';
 import { OnboardingFinishedProvider } from '@/features/onboarding/finished';
+import { WorkoutsProvider } from '@/features/workouts/data/store';
 import { CoachFiles, useLoadCoachFiles } from '@/features/welcome/coach';
 import { DbProvider } from '@/lib/db/provider';
 
@@ -50,12 +51,15 @@ export default function RootLayout() {
           <OnboardingFinishedProvider>
             {/* Renders once saved settings have loaded, so Food never flashes the wrong mode. */}
             <NutritionSettingsProvider>
-              <FoodLogProvider>
-                <FoodsProvider>
-                  {/* Every screen, behind the sign-in gate. */}
-                  <RootStack />
-                </FoodsProvider>
-              </FoodLogProvider>
+              {/* The plan, workouts done and the one in progress. */}
+              <WorkoutsProvider>
+                <FoodLogProvider>
+                  <FoodsProvider>
+                    {/* Every screen, behind the sign-in gate. */}
+                    <RootStack />
+                  </FoodsProvider>
+                </FoodLogProvider>
+              </WorkoutsProvider>
             </NutritionSettingsProvider>
           </OnboardingFinishedProvider>
         </DbProvider>

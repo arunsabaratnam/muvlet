@@ -5,6 +5,7 @@ const config = {
   warmupMinutes: 5,
   defaultRestSeconds: 90,
   firstSessionMaxSets: 2,
+  added: { sets: 3, reps: [8, 12], seconds: [20, 45] },
   teen: { sets: 2, reps: [10, 15] },
   workoutTime: { Morning: '07:00', Lunch: '12:30', Evening: '18:00' },
   weightStep: { kg: 2.5, lb: 5 },
