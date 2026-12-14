@@ -40,6 +40,8 @@ export function RootStack() {
           <Stack.Screen name="(tabs)" />
           {/* Logging food covers the tabs, and closes back to where it was opened. */}
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+          {/* The workout in progress covers everything; Minimise closes it, a swipe doesn't. */}
+          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           {/* A badge's moment covers everything, tab bar included. */}
           <Stack.Screen name="badge/[id]" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         </Stack.Protected>

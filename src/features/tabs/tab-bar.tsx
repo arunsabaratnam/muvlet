@@ -12,6 +12,7 @@ import Animated, {
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { colors, fonts, tabColors } from '@/constants/theme';
+import { LiveBar } from '@/features/workouts/logger/live-bar';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -185,45 +186,49 @@ export function TabBar({ state, descriptors, navigation, insets }: TabBarProps) 
   if (hidesTabBar(state)) return null;
 
   return (
-    <View
-      style={[
-        styles.bar,
-        { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom + 6 },
-      ]}>
+    <View>
+      {/* A workout in progress, minimised: one tap back to it. */}
+      <LiveBar />
       <View
-        accessibilityRole="tablist"
-        style={styles.row}
-        onLayout={(event) => setSlotWidth(event.nativeEvent.layout.width / state.routes.length)}>
-        <Pill
-          index={state.index}
-          slotWidth={slotWidth}
-          hidden={state.routes[state.index].name === FORM_CHECK}
-        />
-        {state.routes.map((route, index) => {
-          const focused = index === state.index;
-          const props = {
-            label: descriptors[route.key].options.title ?? route.name,
-            focused,
-            onPress: () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented) {
-                navigation.navigate(route.name, route.params);
-              }
-            },
-            onLongPress: () => {
-              navigation.emit({ type: 'tabLongPress', target: route.key });
-            },
-          };
-          return route.name === FORM_CHECK ? (
-            <FormCheckTab key={route.key} {...props} />
-          ) : (
-            <Tab key={route.key} path={ICONS[route.name]} {...props} />
-          );
-        })}
+        style={[
+          styles.bar,
+          { height: BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom + 6 },
+        ]}>
+        <View
+          accessibilityRole="tablist"
+          style={styles.row}
+          onLayout={(event) => setSlotWidth(event.nativeEvent.layout.width / state.routes.length)}>
+          <Pill
+            index={state.index}
+            slotWidth={slotWidth}
+            hidden={state.routes[state.index].name === FORM_CHECK}
+          />
+          {state.routes.map((route, index) => {
+            const focused = index === state.index;
+            const props = {
+              label: descriptors[route.key].options.title ?? route.name,
+              focused,
+              onPress: () => {
+                const event = navigation.emit({
+                  type: 'tabPress',
+                  target: route.key,
+                  canPreventDefault: true,
+                });
+                if (!focused && !event.defaultPrevented) {
+                  navigation.navigate(route.name, route.params);
+                }
+              },
+              onLongPress: () => {
+                navigation.emit({ type: 'tabLongPress', target: route.key });
+              },
+            };
+            return route.name === FORM_CHECK ? (
+              <FormCheckTab key={route.key} {...props} />
+            ) : (
+              <Tab key={route.key} path={ICONS[route.name]} {...props} />
+            );
+          })}
+        </View>
       </View>
     </View>
   );

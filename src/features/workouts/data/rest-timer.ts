@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 
+import { notifyChanged } from '@/lib/db/changes';
 import { getJson, setJson } from '@/lib/db/kv';
 import type { Db } from '@/lib/db/types';
 
@@ -7,6 +8,8 @@ import type { Db } from '@/lib/db/types';
 export type Rest = { endsAt: string; exerciseId: string } | null;
 
 const KEY = 'workouts.rest';
+/** The change signal's name for the rest: readers re-read when it moves. */
+export const REST_CHANGED = 'kv:workouts.rest';
 
 type Saved = { endsAt: string; exerciseId: string; notificationId: string | null };
 
@@ -44,7 +47,7 @@ async function schedule(endsAt: Date): Promise<string | null> {
 // One change at a time: two quick taps of +15 each read the rest the other one wrote.
 let queue: Promise<unknown> = Promise.resolve();
 function inTurn<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task);
+  const run = queue.then(task).finally(() => notifyChanged([REST_CHANGED]));
   queue = run.catch(() => {});
   return run;
 }
