@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -177,7 +178,8 @@ export function LoggerScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    // Its own gesture root, so a set's row can swipe to Delete (as Food's logged meal does).
+    <GestureHandlerRootView style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.titleRow}>
           <Pressable
@@ -361,7 +363,7 @@ export function LoggerScreen() {
           <Button title="Keep going" variant="secondary" onPress={() => setConfirmCancel(false)} />
         </View>
       </Sheet>
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
