@@ -3,17 +3,28 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, fonts, prColors, workoutColors } from '@/constants/theme';
+import { noonOf, useToday } from '@/features/nutrition/log/dates';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
 import { BackLink } from './back-link';
 import { card, page } from './card-style';
 import { shortDay } from './history';
 import { NO_PRS, PRRow } from './pr-row';
-import { mockWorkouts, prsFrom, weeksOf, type Workout } from './workouts';
+import { mockWorkouts, prsFrom, weeksOf, workoutsFrom, type Workout } from './workouts';
 
 /** Every PR and every workout, week by week. Opened from the PRs card on Progress. */
 export default function HistoryScreen() {
-  const now = useMemo(() => new Date(), []);
-  const workouts = useMemo(() => mockWorkouts(now), [now]);
+  const store = useOptionalWorkouts();
+  const day = useToday();
+  const now = useMemo(() => noonOf(day), [day]);
+  // The workouts saved on the phone; the sample only where there's no workouts store (tests).
+  const sessions = store?.sessions;
+  const content = store?.content;
+  const unit = store?.profile.units ?? 'lb';
+  const workouts = useMemo(
+    () => (sessions && content ? workoutsFrom(sessions, content, unit) : mockWorkouts(now)),
+    [sessions, content, unit, now],
+  );
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>
@@ -47,7 +58,7 @@ export function WorkoutHistory({ workouts, now }: WorkoutHistoryProps) {
         </Text>
         {prs.length ? (
           prs.map((pr, index) => (
-            <PRRow key={`${pr.exercise}-${pr.day}`} pr={pr} first={index === 0} withDay />
+            <PRRow key={pr.id} pr={pr} first={index === 0} withDay />
           ))
         ) : (
           <Text style={[page.empty, styles.prEmpty]}>{NO_PRS}</Text>
@@ -65,7 +76,7 @@ export function WorkoutHistory({ workouts, now }: WorkoutHistoryProps) {
             </Text>
             <View style={[card.panel, styles.weekPanel]}>
               {week.workouts.map((workout, index) => (
-                <WorkoutRow key={workout.day} workout={workout} first={index === 0} />
+                <WorkoutRow key={workout.id ?? workout.day} workout={workout} first={index === 0} />
               ))}
             </View>
           </View>

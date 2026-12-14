@@ -39,7 +39,7 @@ export function weeksGrid(history: Session[], now: Date, weeks = 16) {
   }
 
   const label =
-    `Last ${weeks} weeks: ${counts.push} push, ${counts.pull} pull, ${counts.legs} legs ` +
-    `and ${counts.stretch} stretch or walk days`;
+    `Last ${weeks} weeks: ${counts.push} push, ${counts.pull} pull, ${counts.legs} legs, ` +
+    `${counts.upper} upper body, ${counts.full} full body and ${counts.stretch} stretch or walk days`;
   return { columns, months, counts, label };
 }

@@ -4,33 +4,44 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fonts, workoutChipColors, workoutColors } from '@/constants/theme';
+import { noonOf, useToday } from '@/features/nutrition/log/dates';
 import { MOCK_POINTS } from '@/features/today/day';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
 import { BADGES } from './badges';
 import { BadgesCard } from './badges-card';
 import { card, page } from './card-style';
 import { weeksGrid } from './heatmap';
-import { KINDS, mockHistory } from './history';
+import { historyFrom, KINDS, mockHistory } from './history';
 import { LevelPanel } from './level-panel';
 import { PRsCard } from './prs-card';
 import { WeeksGrid } from './weeks-grid';
-import { mockWorkouts, prsFrom } from './workouts';
+import { mockWorkouts, prsFrom, workoutsFrom } from './workouts';
 
-const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', stretch: 'Stretch' } as const;
+const KIND_NAMES = { push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper', full: 'Full', stretch: 'Stretch' } as const;
 
 /** Sample data: nothing counts kept weeks until weeks are saved on the phone. */
 const KEPT_WEEKS = 0;
 
 /**
  * Your level and barbell, the last 16 weeks coloured by what you trained, your PRs and your
- * badges. Reads sample data until history is saved on the phone.
+ * badges (still samples). Reads the workouts saved on the phone; rendered on its own, with no
+ * workouts store, it draws the sample.
  */
 export default function ProgressScreen() {
-  const points = MOCK_POINTS;
-  const { now, grid, prs } = useMemo(() => {
-    const now = new Date();
-    return { now, grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) };
-  }, []);
+  const store = useOptionalWorkouts();
+  // Today's date, which moves at midnight and on coming back to the app.
+  const day = useToday();
+  const now = useMemo(() => noonOf(day), [day]);
+  // Worked out again only when the workouts, the day or the unit change.
+  const sessions = store?.sessions;
+  const content = store?.content;
+  const unit = store?.profile.units ?? 'lb';
+  const { grid, prs } = useMemo(() => {
+    if (!sessions || !content) return { grid: weeksGrid(mockHistory(now), now), prs: prsFrom(mockWorkouts(now)) };
+    return { grid: weeksGrid(historyFrom(sessions, content), now), prs: prsFrom(workoutsFrom(sessions, content, unit)) };
+  }, [sessions, content, unit, now]);
+  const points = store ? store.points : MOCK_POINTS;
 
   return (
     <SafeAreaView edges={['top']} style={page.screen}>

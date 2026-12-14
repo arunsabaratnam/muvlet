@@ -46,3 +46,21 @@ test('says where workouts will show up before there are any', async () => {
   expect(screen.getByText('Your workouts will show up here.')).toBeOnTheScreen();
   expect(screen.getByText('PRs show up from your second time doing a lift.')).toBeOnTheScreen();
 });
+
+test('two workouts on one day each keep their own row', async () => {
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const lift = { exercise: 'Leg press', short: 'Leg press', value: '140 lb × 12' };
+  await render(
+    <WorkoutHistory
+      now={new Date(2026, 11, 11, 20)}
+      workouts={[
+        { id: 'pm', day: '2026-12-11', kind: 'pull', title: 'Pull', minutes: 40, exercises: 4, pr: lift, prs: [lift] },
+        { id: 'am', day: '2026-12-11', kind: 'legs', title: 'Legs', minutes: 45, exercises: 5, pr: lift, prs: [lift] },
+      ]}
+    />,
+  );
+  expect(screen.getByText('Pull')).toBeOnTheScreen();
+  expect(screen.getByText('Legs')).toBeOnTheScreen();
+  expect(errors.mock.calls.some(([message]) => String(message).includes('same key'))).toBe(false);
+  errors.mockRestore();
+});

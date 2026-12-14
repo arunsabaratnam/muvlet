@@ -143,12 +143,13 @@ export const workoutColors = {
   push: '#3F6DF3',
   pull: '#F2711F',
   legs: '#14A07F',
+  upper: '#993322',
+  full: '#335588',
   stretch: '#CDBDFB',
   empty: '#EEF1F6',
   ahead: '#F7F9FC',
 } as const;
 
-/** The key chip behind each workout's name: `wash` behind, `ink` for the text. */
 /** The workout logger: a ticked set's row, and the set kinds' letters. */
 export const logColors = {
   doneRow: '#E3F6EC',
@@ -158,10 +159,13 @@ export const logColors = {
   failure: '#C4373C',
 } as const;
 
+/** The key chip behind each workout's name: `wash` behind, `ink` for the text. */
 export const workoutChipColors = {
   push: { wash: '#E3EAFF', ink: '#2C54C9' },
   pull: { wash: '#FFE8D8', ink: '#A9460A' },
   legs: { wash: '#DDF5EC', ink: '#0B6B56' },
+  upper: { wash: '#F7E4DF', ink: '#86301F' },
+  full: { wash: '#E2E8F2', ink: '#2C4A78' },
   stretch: { wash: '#F1ECFF', ink: '#5E42C7' },
 } as const;
 
