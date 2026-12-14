@@ -199,9 +199,14 @@ async function planOf(db: Db, workoutId: string) {
 export async function addWorkout(db: Db, planId: string, name: string): Promise<string> {
   let id = '';
   await db.withTransactionAsync(async () => {
-    id = await insertWorkout(db, planId, (await workoutIds(db, planId)).length, name, []);
+    id = await appendWorkout(db, planId, name, []);
   });
   return id;
+}
+
+/** `addWorkout` with exercises, for use inside a caller's transaction. */
+export async function appendWorkout(db: Db, planId: string, name: string, exercises: PlanExercise[]): Promise<string> {
+  return insertWorkout(db, planId, (await workoutIds(db, planId)).length, name, exercises);
 }
 
 export async function renameWorkout(db: Db, id: string, name: string): Promise<void> {
@@ -256,9 +261,12 @@ export async function moveWorkout(db: Db, id: string, toIndex: number): Promise<
 
 /** Replaces a workout's exercises with these, in this order. */
 export async function saveWorkoutExercises(db: Db, workoutId: string, exercises: PlanExercise[]): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM user_workout_exercise WHERE workout_id = ?', workoutId);
-    await insertExercises(db, workoutId, exercises);
-    await db.runAsync('UPDATE user_workout SET updated_at = ? WHERE id = ?', now(), workoutId);
-  });
+  await db.withTransactionAsync(() => replaceWorkoutExercises(db, workoutId, exercises));
+}
+
+/** `saveWorkoutExercises` for use inside a caller's transaction. */
+export async function replaceWorkoutExercises(db: Db, workoutId: string, exercises: PlanExercise[]): Promise<void> {
+  await db.runAsync('DELETE FROM user_workout_exercise WHERE workout_id = ?', workoutId);
+  await insertExercises(db, workoutId, exercises);
+  await db.runAsync('UPDATE user_workout SET updated_at = ? WHERE id = ?', now(), workoutId);
 }

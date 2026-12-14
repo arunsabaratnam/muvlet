@@ -281,3 +281,33 @@ test('an area added after a failed startup read keeps the onboarding answers', a
   expect(await screen.findByText('limits Knees,Wrists')).toBeOnTheScreen();
   expect(await loadAnswers(db)).toMatchObject({ sex: 'Male', aboutDone: true, goal: 'Get stronger', age: 40, limits: ['Knees', 'Wrists'] });
 });
+
+function DaysProbe() {
+  const store = useNutritionSettings();
+  return (
+    <>
+      <Text>{`days ${store.answers?.days.join(',') ?? 'none'}`}</Text>
+      <Pressable onPress={() => store.saveDays([2, 4])}>
+        <Text>train tue thu</Text>
+      </Pressable>
+    </>
+  );
+}
+
+test('days saved after a failed startup read keep the onboarding answers', async () => {
+  const db = await freshDb();
+  await saveAnswers(db, { ...DEFAULT_ANSWERS, sex: 'Male', aboutDone: true, goal: 'Get stronger', place: 'Gym', limits: ['Knees'] });
+  const { db: flaky, recover } = readsFailUntilRecovered(db);
+  await render(
+    <DbContext value={flaky}>
+      <NutritionSettingsProvider>
+        <DaysProbe />
+      </NutritionSettingsProvider>
+    </DbContext>,
+  );
+  expect(await screen.findByText('days none')).toBeOnTheScreen();
+  recover();
+  await fireEvent.press(screen.getByText('train tue thu'));
+  expect(await screen.findByText('days 2,4')).toBeOnTheScreen();
+  expect(await loadAnswers(db)).toMatchObject({ goal: 'Get stronger', place: 'Gym', limits: ['Knees'], days: [2, 4] });
+});

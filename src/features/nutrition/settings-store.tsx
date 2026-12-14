@@ -37,6 +37,8 @@ type SettingsStore = {
   saveDetails: (details: Details) => Promise<void>;
   /** An area to go easy on from now on (Form check's Something hurts), in place of "Nothing". */
   addLimit: (area: string) => Promise<void>;
+  /** Training days (Sunday-first), changed from the workout plan; everything else stays as saved. */
+  saveDays: (days: number[]) => Promise<void>;
 };
 
 const Context = createContext<SettingsStore | null>(null);
@@ -126,6 +128,13 @@ export function NutritionSettingsProvider({ children }: { children: ReactNode })
     setSaved({ ...base, answers });
   };
 
+  const saveDays = async (days: number[]) => {
+    const base = await current();
+    const answers: Answers = { ...(base.answers ?? DEFAULT_ANSWERS), days };
+    await storeAnswers(db, answers);
+    setSaved({ ...base, answers });
+  };
+
   return (
     <Context
       value={{
@@ -138,6 +147,7 @@ export function NutritionSettingsProvider({ children }: { children: ReactNode })
         saveGoalAndDiet,
         saveDetails,
         addLimit,
+        saveDays,
       }}>
       {children}
     </Context>

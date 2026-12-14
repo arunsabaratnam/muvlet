@@ -2,7 +2,6 @@ import { createContext, use, useCallback, useEffect, useRef, useState, type Reac
 
 import { noonOf, useToday } from '@/features/nutrition/log/dates';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
-import { DEFAULT_ANSWERS } from '@/features/onboarding/answers';
 import { useOnboardingFinished } from '@/features/onboarding/finished';
 import { notifyChanged, useDbVersion } from '@/lib/db/changes';
 import { useDb } from '@/lib/db/context';
@@ -18,18 +17,15 @@ import { recommend } from '../domain/recommend';
 import { schedule as scheduleOf, type Schedule } from '../domain/schedule';
 import { toSundayFirst } from '../domain/weekdays';
 import { addExercise, emptySession, fromWorkout, replaceExercise } from '../logger/model';
+import type { PickResult, PickTarget } from './pick';
 import * as plans from './plan-repo';
 import type { ActivePlan } from './plan-repo';
+import { skipRest } from './rest-timer';
 import * as sessionsRepo from './session-repo';
 import { ActiveSessionError } from './session-repo';
 import type { LiveSession } from './types';
 
-/** What the exercise library is picking for: the live workout, a plan workout, or a swap in either. */
-export type PickTarget =
-  | { kind: 'live' }
-  | { kind: 'workout'; workoutId: string }
-  | { kind: 'swap-live'; exIndex: number }
-  | { kind: 'swap-workout'; workoutExerciseId: string };
+export type { PickResult, PickTarget } from './pick';
 
 export type WorkoutsStore = {
   content: Content;
@@ -57,13 +53,26 @@ export type WorkoutsStore = {
   moveWorkout(id: string, toIndex: number): Promise<void>;
   saveWorkoutExercises(workoutId: string, exercises: PlanExercise[]): Promise<void>;
 
-  /** The library's pick mode: `begin`, then `finish` with the ids chosen (then go back). */
-  pick: { target: PickTarget | null; begin(target: PickTarget): void; finish(ids: string[]): Promise<void> };
+  /**
+   * The library's pick mode: `begin`, then `finish` with the ids chosen (then go back). Picks for
+   * the live workout apply at once; picks for a plan workout wait for its edit screen to `take`
+   * them into its unsaved changes (with `applyPick`).
+   */
+  pick: {
+    target: PickTarget | null;
+    begin(target: PickTarget): void;
+    finish(ids: string[]): Promise<void>;
+    take(workoutId: string): PickResult | null;
+  };
 
   /** Starts a workout from the plan, a plan's day tried once, or an empty one. */
   startSession(from: { workoutId: string } | { programId: string; dayId: string } | 'empty'): Promise<LiveSession>;
-  /** Saves the live workout after every change, so closing the app loses nothing. */
-  updateLive(live: LiveSession): Promise<void>;
+  /**
+   * Changes the live workout and saves it, so closing the app loses nothing. The change is applied
+   * to the latest live workout, so changes made in quick succession all land; after the workout
+   * is finished or thrown away it does nothing.
+   */
+  updateLive(change: (was: LiveSession) => LiveSession): Promise<void>;
   finishSession(options: { notes: string; updateWorkout: boolean; saveAsWorkout?: string }): Promise<void>;
   discardSession(): Promise<void>;
 };
@@ -94,7 +103,7 @@ const Context = createContext<WorkoutsStore | null>(null);
 /** The plan, the workouts done and the one in progress, read from the database and kept fresh. */
 export function WorkoutsProvider({ children }: { children: ReactNode }) {
   const db = useDb();
-  const { answers, saveAnswers } = useNutritionSettings();
+  const { answers, saveDays } = useNutritionSettings();
   const { finished } = useOnboardingFinished();
   const version = useDbVersion(TABLES);
   const day = useToday();
@@ -102,9 +111,17 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [live, setLive] = useState<LiveSession | null | undefined>(undefined);
   const [target, setTarget] = useState<PickTarget | null>(null);
+  // Picks for a plan workout's edit screen, taken once.
+  const picked = useRef<PickResult | null>(null);
   // Reads can overlap (an action's own and the change signal's): only the latest one lands.
   const latest = useRef(0);
   const autoBuilt = useRef(false);
+  // The live workout as of the last change, for actions made from an older render.
+  const liveNow = useRef<LiveSession | null>(null);
+  const putLive = useCallback((next: LiveSession | null) => {
+    liveNow.current = next;
+    setLive(next);
+  }, []);
 
   const refresh = useCallback(async () => {
     const mine = ++latest.current;
@@ -123,12 +140,12 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
       .getLiveSession(db)
       .catch(() => null)
       .then((found) => {
-        if (current) setLive(found);
+        if (current) putLive(found);
       });
     return () => {
       current = false;
     };
-  }, [db]);
+  }, [db, putLive]);
 
   const profile = profileOf(answers, content);
 
@@ -168,45 +185,51 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
     return buildPlan(program, profile, content, picked.program.id === programId ? picked.reasons : []);
   };
 
-  const updateLive = async (next: LiveSession) => {
-    setLive(next);
-    await sessionsRepo.saveLiveSession(db, next);
+  const updateLive: WorkoutsStore['updateLive'] = async (change) => {
+    const was = liveNow.current;
+    if (!was) return;
+    const next = change(was);
+    putLive(next);
+    try {
+      await sessionsRepo.saveLiveSession(db, next);
+    } catch (error) {
+      // Show what's really saved, not a change that wasn't.
+      const stored = await sessionsRepo.getLiveSession(db).catch(() => was);
+      if (liveNow.current === next) putLive(stored);
+      throw error;
+    }
   };
-
-  const workoutRows = (workoutId: string) =>
-    (plan?.workouts.find((w) => w.id === workoutId)?.exercises ?? []).map(({ id: _id, ...e }) => e);
 
   const finishPick = async (ids: string[]) => {
     const exercises = ids.map((id) => content.exercise(id)).filter((e) => e !== undefined);
-    if (target?.kind === 'live' && live) {
-      let next = live;
-      for (const e of exercises) next = addExercise(next, e.id, targetFor(e, profile, content));
-      await updateLive(next);
-    } else if (target?.kind === 'swap-live' && live && exercises[0]) {
-      const was = live.exercises[target.exIndex];
-      if (was) {
-        const from = { exerciseId: was.exerciseId, sets: was.sets.length, repsMin: was.repsMin, repsMax: was.repsMax, restSeconds: was.restSeconds };
-        await updateLive(replaceExercise(live, target.exIndex, exercises[0].id, swapTarget(from, exercises[0], profile, content)));
-      }
-    } else if (target?.kind === 'workout') {
-      const added = exercises.map((e) => ({ exerciseId: e.id, ...targetFor(e, profile, content) }));
-      const workoutId = target.workoutId;
-      await write(() => plans.saveWorkoutExercises(db, workoutId, [...workoutRows(workoutId), ...added]));
-    } else if (target?.kind === 'swap-workout' && exercises[0]) {
-      const rowId = target.workoutExerciseId;
-      const workout = plan?.workouts.find((w) => w.exercises.some((e) => e.id === rowId));
-      if (workout) {
-        const rows = workout.exercises.map(({ id, ...row }) =>
-          id === rowId ? { exerciseId: exercises[0].id, ...swapTarget(row, exercises[0], profile, content) } : row,
-        );
-        await write(() => plans.saveWorkoutExercises(db, workout.id, rows));
-      }
-    }
+    const picking = target;
     setTarget(null);
+    if (picking?.kind === 'live') {
+      await updateLive((was) =>
+        exercises.reduce((next, e) => addExercise(next, e.id, targetFor(e, profile, content)), was),
+      );
+    } else if (picking?.kind === 'swap-live' && exercises[0]) {
+      const to = exercises[0];
+      await updateLive((was) => {
+        const row = was.exercises[picking.exIndex];
+        if (!row) return was;
+        const from = { exerciseId: row.exerciseId, sets: row.sets.length, repsMin: row.repsMin, repsMax: row.repsMax, restSeconds: row.restSeconds };
+        return replaceExercise(was, picking.exIndex, to.id, swapTarget(from, to, profile, content));
+      });
+    } else if (picking?.kind === 'workout' || picking?.kind === 'swap-workout') {
+      picked.current = { target: picking, ids: exercises.map((e) => e.id) };
+    }
+  };
+
+  const takePick = (workoutId: string) => {
+    const result = picked.current;
+    if (result?.target.workoutId !== workoutId) return null;
+    picked.current = null;
+    return result;
   };
 
   const startSession: WorkoutsStore['startSession'] = async (from) => {
-    if (live) throw new ActiveSessionError();
+    if (liveNow.current) throw new ActiveSessionError();
     const now = new Date();
     const options = { now, firstSession: sessions.length === 0, maxSets: content.config.firstSessionMaxSets };
     let session: LiveSession;
@@ -224,8 +247,8 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
       const workout = buildPlan(program, profile, content).workouts[index];
       session = fromWorkout(workout, { userWorkoutId: null, userProgramId: null, programId: program.id }, options);
     }
-    await sessionsRepo.saveLiveSession(db, session);
-    setLive(session);
+    await sessionsRepo.startLiveSession(db, session);
+    putLive(session);
     return session;
   };
 
@@ -257,8 +280,7 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
       const { id } = plan;
       await write(() => plans.renamePlan(db, id, name));
     },
-    setDays: (mondayFirst) =>
-      saveAnswers({ ...(answers ?? DEFAULT_ANSWERS), days: mondayFirst.map(toSundayFirst).sort((a, b) => a - b) }),
+    setDays: (mondayFirst) => saveDays([...new Set(mondayFirst.map(toSundayFirst))].sort((a, b) => a - b)),
     addWorkout: async (name) => {
       if (!plan) throw new Error('No plan to add a workout to');
       const { id } = plan;
@@ -270,30 +292,33 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
     moveWorkout: (id, toIndex) => write(() => plans.moveWorkout(db, id, toIndex)),
     saveWorkoutExercises: (workoutId, exercises) => write(() => plans.saveWorkoutExercises(db, workoutId, exercises)),
 
-    pick: { target, begin: setTarget, finish: finishPick },
+    pick: { target, begin: setTarget, finish: finishPick, take: takePick },
 
     startSession,
     updateLive,
     finishSession: async ({ notes, updateWorkout, saveAsWorkout }) => {
-      if (!live) return;
-      const done = live;
+      const done = liveNow.current;
+      if (!done) return;
       const rows = asPlanExercises(done);
-      await write(async () => {
+      // All or nothing: the session ends and the plan changes together.
+      await db.withTransactionAsync(async () => {
         await sessionsRepo.finishSession(db, done.id, notes, new Date().toISOString());
         const inPlan = plan?.workouts.some((w) => w.id === done.userWorkoutId);
-        if (updateWorkout && inPlan && done.userWorkoutId) await plans.saveWorkoutExercises(db, done.userWorkoutId, rows);
-        if (saveAsWorkout && plan) {
-          const id = await plans.addWorkout(db, plan.id, saveAsWorkout);
-          await plans.saveWorkoutExercises(db, id, rows);
-        }
-      }, TABLES);
-      setLive(null);
+        if (updateWorkout && inPlan && done.userWorkoutId) await plans.replaceWorkoutExercises(db, done.userWorkoutId, rows);
+        if (saveAsWorkout && plan) await plans.appendWorkout(db, plan.id, saveAsWorkout, rows);
+      });
+      putLive(null);
+      // Its rest ends with it, so no "Rest done" arrives after the workout is saved.
+      await skipRest(db).catch(() => {});
+      await write(async () => {}, TABLES);
     },
     discardSession: async () => {
-      if (!live) return;
-      const { id } = live;
-      await write(() => sessionsRepo.discardSession(db, id), SESSION_TABLES);
-      setLive(null);
+      const done = liveNow.current;
+      if (!done) return;
+      await sessionsRepo.discardSession(db, done.id);
+      putLive(null);
+      await skipRest(db).catch(() => {});
+      await write(async () => {}, SESSION_TABLES);
     },
   };
 
