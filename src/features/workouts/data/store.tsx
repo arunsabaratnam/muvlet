@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import { noonOf, useToday } from '@/features/nutrition/log/dates';
+import { noonOf, today, useToday } from '@/features/nutrition/log/dates';
 import { useNutritionSettings } from '@/features/nutrition/settings-store';
 import { useOnboardingFinished } from '@/features/onboarding/finished';
 import { notifyChanged, useDbVersion } from '@/lib/db/changes';
@@ -36,6 +36,11 @@ export type WorkoutsStore = {
   /** The workout in progress, or null. */
   live: LiveSession | null;
   schedule: Schedule;
+  /**
+   * Today's workout, the one every screen shows as today's: one finished today on this plan,
+   * or else the next. `finishedAt` when it's done.
+   */
+  today: { workoutId: string | null; done: boolean; finishedAt?: string; isTrainingDay: boolean };
   points: number;
 
   startPlan(built: BuiltPlan): Promise<void>;
@@ -257,20 +262,34 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
     return session;
   };
 
+  const schedule = scheduleOf({
+    workouts: plan?.workouts ?? [],
+    userProgramId: plan?.id ?? null,
+    days: profile.days,
+    sessions,
+    now: noonOf(day),
+    startedAt: plan?.startedAt ?? null,
+  });
+  // A plan workout finished today stays today's, though the schedule has moved on to the next.
+  const doneToday = plan
+    ? sessions.find(
+        (s) => today(new Date(s.startedAt)) === day && s.userProgramId === plan.id && plan.workouts.some((w) => w.id === s.userWorkoutId),
+      )
+    : undefined;
+
   const store: WorkoutsStore = {
     content,
     profile,
     plan,
     sessions,
     live,
-    schedule: scheduleOf({
-      workouts: plan?.workouts ?? [],
-      userProgramId: plan?.id ?? null,
-      days: profile.days,
-      sessions,
-      now: noonOf(day),
-      startedAt: plan?.startedAt ?? null,
-    }),
+    schedule,
+    today: {
+      workoutId: doneToday?.userWorkoutId ?? schedule.next?.id ?? null,
+      done: doneToday !== undefined,
+      ...(doneToday ? { finishedAt: doneToday.finishedAt } : {}),
+      isTrainingDay: schedule.isTrainingDay,
+    },
     points: workoutPoints(sessions.length, plan !== null),
 
     startPlan: (next) => write(async () => void (await plans.startPlan(db, next))),

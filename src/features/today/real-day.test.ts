@@ -126,3 +126,10 @@ test('a tried workout today counts on the week and the streak', () => {
   expect(week.title).toBe('1-week streak');
   expect(week.detail).toBe('3 of 3 workouts. Week done!');
 });
+
+test('once the first workout is done, the first-day offer goes', () => {
+  const tuesday = new Date(2026, 11, 15, 19);
+  const doneToday = { ...finishedA, id: 't', startedAt: new Date(2026, 11, 15, 10).toISOString(), finishedAt: new Date(2026, 11, 15, 10, 30).toISOString() };
+  const today = day(tuesday, [doneToday], false, true);
+  expect(today.firstOffer).toBeUndefined();
+});

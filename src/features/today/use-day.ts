@@ -10,6 +10,7 @@ import {
   stepText,
   type Step,
   type StepId,
+  type Week,
 } from './day';
 import type { Day } from './days';
 
@@ -180,7 +181,8 @@ export function useDay(day: Day, now: number) {
    * The step updates in place, so the entrance doesn't replay and other ticks (and their points)
    * stay; points move by however much the workouts' points moved.
    */
-  const syncWorkout = (update: { step: Step | undefined; points: number }) => {
+  const syncWorkout = (update: { step: Step | undefined; points: number; week?: Week }) => {
+    if (update.week) setWeek(update.week);
     const fresh = update.step;
     if (fresh) {
       setSteps((all) =>

@@ -12,6 +12,7 @@ import { addDays, today, weekdayOf } from '@/features/nutrition/log/dates';
 import type { ActiveWorkout } from '../data/plan-repo';
 import { useWorkouts } from '../data/store';
 import { Drawing } from '../exercises/drawing';
+import { workoutMinutes } from '../domain/minutes';
 import { useStartWorkout } from '../logger/start-workout';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -72,11 +73,6 @@ function Chevron() {
   );
 }
 
-/** About how long a workout takes: its sets at `setMinutes` each, plus the warm-up, to the 5. */
-function minutesFor(workout: ActiveWorkout, setMinutes: number, warmupMinutes: number) {
-  const sets = workout.exercises.reduce((sum, e) => sum + e.sets, 0);
-  return Math.max(5, Math.round((sets * setMinutes + warmupMinutes) / 5) * 5);
-}
 
 /** Six pictures across the card, sized to fit it. */
 function Thumbnails({ ids }: { ids: string[] }) {
@@ -100,12 +96,11 @@ type Menu = { workout: ActiveWorkout; view: 'actions' | 'rename' | 'delete' };
 /** The Workouts tab (board 1): what's next, the plan's workouts, and ways into everything else. */
 export function WorkoutsScreen() {
   const store = useWorkouts();
-  const { plan, schedule, profile, content } = store;
+  const { plan, schedule, profile, content, sessions } = store;
   const { start, prompt } = useStartWorkout();
   const [menu, setMenu] = useState<Menu | null>(null);
   const [name, setName] = useState('');
   const [now] = useState(() => new Date());
-  const { setMinutes, warmupMinutes } = content.config;
   const next = plan?.workouts.find((w) => w.id === schedule.next?.id) ?? plan?.workouts[0];
 
   const closeMenu = () => setMenu(null);
@@ -136,7 +131,11 @@ export function WorkoutsScreen() {
                 {next.name}
               </Text>
               <Text maxFontSizeMultiplier={MAX_TEXT_GROWTH} style={styles.muted}>
-                {`${next.exercises.length} exercise${next.exercises.length === 1 ? '' : 's'} · about ${minutesFor(next, setMinutes, warmupMinutes)} min`}
+                {`${next.exercises.length} exercise${next.exercises.length === 1 ? '' : 's'} · about ${workoutMinutes(
+                  next.exercises.map((e) => e.sets),
+                  content.config,
+                  sessions.length === 0,
+                )} min`}
               </Text>
             </View>
             {next.exercises.length ? <Thumbnails ids={next.exercises.map((e) => e.exerciseId)} /> : null}
