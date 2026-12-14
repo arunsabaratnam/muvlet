@@ -47,6 +47,8 @@ export type Day = {
   say?: { coach: CoachName; text: string };
   /** A new member's first day, straight after onboarding. */
   first?: boolean;
+  /** A first day that isn't a workout day: the first workout can still be done today. */
+  firstOffer?: { nextDay: string };
 };
 
 const STREAK = 4;
