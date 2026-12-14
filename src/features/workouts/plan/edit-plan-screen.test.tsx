@@ -149,3 +149,24 @@ test('Switch to another plan opens all plans', async () => {
   await fireEvent.press(screen.getByText('Switch to another plan'));
   expect(router.push).toHaveBeenCalledWith('/workouts/plans');
 });
+
+test('a typed name saves even when leaving by a swipe', async () => {
+  const db = await seeded();
+  await open(db);
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'Swiped plan');
+  screen.unmount();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect((await getActivePlan(db))!.name).toBe('Swiped plan');
+});
+
+test('after Reset, Done keeps the rebuilt plan’s name', async () => {
+  const db = await seeded();
+  await open(db);
+  await fireEvent.changeText(screen.getByLabelText('Name'), 'My plan');
+  await fireEvent.press(screen.getByText('Done'));
+  await fireEvent.press(screen.getByText('Reset to the original plan'));
+  await fireEvent.press(await screen.findByText('Reset plan'));
+  expect(screen.getByLabelText('Name')).toHaveDisplayValue('Full Body Starter');
+  await fireEvent.press(screen.getByText('Done'));
+  expect((await getActivePlan(db))!.name).toBe('Full Body Starter');
+});

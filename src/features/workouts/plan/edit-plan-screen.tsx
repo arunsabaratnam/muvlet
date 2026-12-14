@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
@@ -103,6 +103,26 @@ export function EditPlanScreen() {
   const store = useWorkouts();
   const { plan, profile } = store;
   const [name, setName] = useState(plan?.name ?? '');
+  // The name as last loaded: a typed name differs from it. A rename or reset elsewhere is
+  // followed unless something else was typed.
+  const [loadedName, setLoadedName] = useState(plan?.name ?? '');
+  if (plan && plan.name !== loadedName) {
+    if (name.trim() === loadedName || name.trim() === plan.name) setName(plan.name);
+    setLoadedName(plan.name);
+  }
+  // Leaving by a swipe or the system back keeps a typed name, as Done does.
+  const latest = useRef({ name, loadedName, renamePlan: store.renamePlan });
+  const left = useRef(false);
+  useEffect(() => {
+    latest.current = { name, loadedName, renamePlan: store.renamePlan };
+  });
+  useEffect(
+    () => () => {
+      const { name: typed, loadedName: was, renamePlan } = latest.current;
+      if (!left.current && typed.trim() && typed.trim() !== was) renamePlan(typed.trim()).catch(() => {});
+    },
+    [],
+  );
   const [days, setDays] = useState(profile.days);
   const [limit, setLimit] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -112,6 +132,7 @@ export function EditPlanScreen() {
   const finish = async () => {
     const trimmed = name.trim();
     if (trimmed && trimmed !== plan.name) await store.renamePlan(trimmed).catch(() => {});
+    left.current = true;
     router.back();
   };
 
