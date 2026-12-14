@@ -686,7 +686,7 @@
             "pattern": "core",
             "choices": [
               "forearm-plank",
-              "dead-bug"
+              "side-plank"
             ],
             "sets": 3,
             "reps": [
@@ -1767,7 +1767,7 @@
             "pattern": "core",
             "choices": [
               "dead-bug",
-              "forearm-plank"
+              "bird-dog"
             ],
             "sets": 3,
             "reps": [
