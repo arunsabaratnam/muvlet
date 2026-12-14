@@ -1,6 +1,6 @@
-import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { LibraryScreen } from '@/features/workouts/exercises/library-screen';
 
-// The library in pick mode arrives with Task 23.
+/** The library over the workout in progress, to add or swap exercises. */
 export default function WorkoutPick() {
-  return <PlaceholderScreen title="Add exercises" />;
+  return <LibraryScreen pick />;
 }

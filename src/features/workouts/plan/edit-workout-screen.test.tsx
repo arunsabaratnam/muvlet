@@ -126,7 +126,7 @@ test('removing an exercise drops it on Save', async () => {
 test('exercises picked in the library join with default targets', async () => {
   const { saved, workoutId } = await open();
   await fireEvent.press(screen.getByText('+ Add exercises'));
-  expect(router.push).toHaveBeenCalledWith('/workouts/exercises');
+  expect(router.push).toHaveBeenCalledWith('/workouts/exercises?pick=1');
   expect(store.pick.target).toEqual({ kind: 'workout', workoutId });
   await act(() => store.pick.finish(['lateral-raise']));
   expect(await screen.findByText('Lateral raise')).toBeOnTheScreen();
