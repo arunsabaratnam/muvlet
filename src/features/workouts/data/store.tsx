@@ -63,6 +63,11 @@ export type WorkoutsStore = {
     begin(target: PickTarget): void;
     finish(ids: string[]): Promise<void>;
     take(workoutId: string): PickResult | null;
+    /**
+     * An open edit screen hears picks for its workout as they're made, instead of taking them
+     * later. Returns the way to stop listening.
+     */
+    listen(workoutId: string, heard: (result: PickResult) => void): () => void;
   };
 
   /** Starts a workout from the plan, a plan's day tried once, or an empty one. */
@@ -103,6 +108,13 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<PickTarget | null>(null);
   // Picks for a plan workout's edit screen, taken once.
   const picked = useRef<PickResult | null>(null);
+  const pickListeners = useRef(new Map<string, (result: PickResult) => void>());
+  const listenForPicks = useCallback((workoutId: string, heard: (result: PickResult) => void) => {
+    pickListeners.current.set(workoutId, heard);
+    return () => {
+      if (pickListeners.current.get(workoutId) === heard) pickListeners.current.delete(workoutId);
+    };
+  }, []);
   // Reads can overlap (an action's own and the change signal's): only the latest one lands.
   const latest = useRef(0);
   const autoBuilt = useRef(false);
@@ -207,7 +219,10 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
         return replaceExercise(was, picking.exIndex, to.id, swapTarget(from, to, profile, content));
       });
     } else if (picking?.kind === 'workout' || picking?.kind === 'swap-workout') {
-      picked.current = { target: picking, ids: exercises.map((e) => e.id) };
+      const result = { target: picking, ids: exercises.map((e) => e.id) };
+      const heard = pickListeners.current.get(picking.workoutId);
+      if (heard) heard(result);
+      else picked.current = result;
     }
   };
 
@@ -282,7 +297,7 @@ export function WorkoutsProvider({ children }: { children: ReactNode }) {
     moveWorkout: (id, toIndex) => write(() => plans.moveWorkout(db, id, toIndex)),
     saveWorkoutExercises: (workoutId, exercises) => write(() => plans.saveWorkoutExercises(db, workoutId, exercises)),
 
-    pick: { target, begin: setTarget, finish: finishPick, take: takePick },
+    pick: { target, begin: setTarget, finish: finishPick, take: takePick, listen: listenForPicks },
 
     startSession,
     updateLive,
