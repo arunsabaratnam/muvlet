@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Card } from '@/components/ui';
 import { colors, fonts, MAX_TEXT_GROWTH } from '@/constants/theme';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
 import { formatTime } from './format';
 import { HowToSheet } from './how-to-sheet';
@@ -40,7 +41,16 @@ export default function LibraryScreen() {
       ? router.push({ pathname: '/form-check/guide/[move]', params: { move: move.id } })
       : router.push({ pathname: '/form-check/[move]', params: { move: move.id } });
 
-  const planned = todaysMoves().filter(({ move }) => shows(move));
+  // The next workout in the plan, if there is one.
+  const workouts = useOptionalWorkouts();
+  const next = workouts?.plan?.workouts.find((w) => w.id === workouts.schedule.next?.id);
+  const range = (min: number, max: number) => (min === max ? String(min) : `${min}–${max}`);
+  const planned = next
+    ? todaysMoves(
+        next.exercises.map((e) => e.exerciseId),
+        Object.fromEntries(next.exercises.map((e) => [e.exerciseId, `${e.sets} × ${range(e.repsMin, e.repsMax)}`])),
+      ).filter(({ move }) => shows(move))
+    : [];
   const lately = recent(3).flatMap((result) => {
     const move = MOVES.find((m) => m.id === result.move);
     return move && shows(move) ? [{ move, detail: lastDetail(result) }] : [];
@@ -154,7 +164,7 @@ export default function LibraryScreen() {
           </Card>
         )}
 
-        {section("In today's workout", planned, 'Push Day A')}
+        {section("In today's workout", planned, next?.name)}
         {section('Recent', lately)}
         {section('All moves', all.map((move) => ({ move, detail: move.equipment })))}
       </ScrollView>

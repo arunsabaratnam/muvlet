@@ -11,7 +11,7 @@ import { BackButton } from '@/features/nutrition/add/back-button';
 import { HowToSheet } from './how-to-sheet';
 import { KIND_COLORS, KIND_LABELS } from './kinds';
 import { SupportBadge } from './library-row';
-import { moveById, todaysMoves } from './moves/profiles';
+import { moveById } from './moves/profiles';
 import type { Goal, MoveProfile } from './moves/types';
 import { goalOf, sideOf } from './route-move';
 import { useFormCheck } from './store';
@@ -32,12 +32,6 @@ export default function GuideScreen() {
   return <Guide move={move} cameraOff={camera === 'off'} goal={goalOf(move, goal)} side={sideOf(side)} />;
 }
 
-/** The weight in today's plan for this move, e.g. '3 × 12 · 30 lb' gives '30 lb'. */
-const plannedWeight = (move: MoveProfile) =>
-  todaysMoves()
-    .find((item) => item.move.id === move.id)
-    ?.detail.match(/·\s*(\d+(?:\.\d+)?\s*lb)\s*$/)?.[1];
-
 function Guide({ move, cameraOff, goal: planned, side }: { move: MoveProfile; cameraOff: boolean; goal: Goal; side?: Side }) {
   const insets = useSafeAreaInsets();
   const { saveResult } = useFormCheck();
@@ -54,8 +48,8 @@ function Guide({ move, cameraOff, goal: planned, side }: { move: MoveProfile; ca
   const tracked = move.support !== 'guide';
   const setUp = guide?.setUp ?? [];
   const check = guide ? guide.check : move.cues.filter((cue) => !cue.safety).map((cue) => cue.text);
-  const weight = plannedWeight(move);
-  const label = hold ? 'Seconds you held' : weight ? `${weight} · reps you did` : 'Reps you did';
+  // Plans carry no weights yet; they come with progression.
+  const label = hold ? 'Seconds you held' : 'Reps you did';
   const done = set > SETS;
   const kind = KIND_COLORS[move.kind];
 

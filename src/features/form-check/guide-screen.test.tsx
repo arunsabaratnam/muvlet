@@ -95,9 +95,9 @@ test('How to do it opens the sheet', async () => {
   expect(await screen.findByText('Got it')).toBeOnTheScreen();
 });
 
-test('the logger is labelled with the planned weight, else just reps', async () => {
+test('the logger asks for the reps done (weights come with progression)', async () => {
   await renderGuide({ move: 'triceps-rope-pushdown' });
-  expect(screen.getByText('30 lb · reps you did')).toBeOnTheScreen();
+  expect(screen.getByText('Reps you did')).toBeOnTheScreen();
 });
 
 test('logging a set saves it and moves to the next set', async () => {
