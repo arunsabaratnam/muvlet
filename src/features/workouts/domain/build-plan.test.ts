@@ -1,6 +1,7 @@
 import { DEFAULT_ANSWERS, type Answers } from '@/features/onboarding/answers';
 
 import { content } from '../content';
+import { parseContent } from '../content/content';
 import { buildPlan } from './build-plan';
 import { fitFacts } from './fit';
 import { profileOf } from './profile';
@@ -120,4 +121,24 @@ test('never puts the same exercise twice in one workout', () => {
       }
     }
   }
+});
+
+test('a fallback keeps the slot timed or counted, as its choices are', () => {
+  const base = { aliases: [], primary: ['core'], secondary: [], unilateral: false, avoidFor: [], steps: ['One.', 'Two.'], feel: 'Core.', drawing: null, formCheck: false, level: 1, pattern: 'core' };
+  const small = parseContent({
+    version: 1,
+    config: { ...content.config },
+    redirects: {},
+    exercises: [
+      { ...base, id: 'cable-crunch', name: 'Cable crunch', equipment: ['cable'], loadType: 'weight-reps' },
+      { ...base, id: 'plank', name: 'Plank', equipment: ['bodyweight'], loadType: 'duration' },
+      { ...base, id: 'crunch', name: 'Crunch', equipment: ['bodyweight'], loadType: 'bodyweight-reps' },
+    ],
+    programs: [{
+      id: 'p', name: 'P', summary: 'S.', fit: { days: [3], place: 'gym', level: 1 },
+      days: [{ id: 'a', name: 'A', short: 'A', slots: [{ id: 'core', pattern: 'core', choices: ['cable-crunch'], sets: 3, reps: [10, 15], restSeconds: 60, priority: 1 }] }],
+    }],
+  });
+  const home = profileOf({ ...DEFAULT_ANSWERS, place: 'Home', equipment: ['Just my body'], aboutDone: true, age: 30 }, small);
+  expect(buildPlan(small.program('p')!, home, small).workouts[0].exercises[0].exerciseId).toBe('crunch');
 });

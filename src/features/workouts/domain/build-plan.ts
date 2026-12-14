@@ -32,7 +32,11 @@ function fill(slot: Slot, profile: Profile, content: Content, used: Set<string>)
   // An exercise already in this workout isn't offered twice.
   const fresh = (e: Exercise | undefined): e is Exercise => !!e && !used.has(e.id);
   const choices = slot.choices.map((id) => content.exercise(id)).filter(fresh);
-  const movement = content.byPattern(slot.pattern).filter(fresh);
+  // A slot's targets are seconds or reps, as its choices are; a fallback stays the same kind.
+  const timed = content.exercise(slot.choices[0])?.loadType === 'duration';
+  const movement = content
+    .byPattern(slot.pattern)
+    .filter((e) => fresh(e) && (e.loadType === 'duration') === timed);
   const tests: ((e: Exercise) => boolean)[] = [
     (e) => fits(e, profile) && avoids(e, profile) && suits(e, profile),
     (e) => fits(e, profile) && avoids(e, profile),
