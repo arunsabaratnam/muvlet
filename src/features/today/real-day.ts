@@ -90,13 +90,19 @@ export function realDay(input: {
   doneAt?: number;
   time: TimeOfDay;
   points: number;
-  /** No workouts done yet. */
+  /** No workouts done yet: the first workout is capped and labelled as the first. */
   first: boolean;
+  /** The plan started today: Today shows "Plan built" and a first day. */
+  joinedToday: boolean;
+  /** The plan started this week: there's no streak yet. */
+  joinedThisWeek: boolean;
   /** Chosen training days, Monday-first. */
   daysChosen: number[];
   workoutTime: Record<TimeOfDay, string>;
 }): Day {
   const { schedule, next, doneAt, first, daysChosen } = input;
+  // A first day is the day the plan began.
+  const firstDay = input.joinedToday;
   const chosen = schedule.isTrainingDay;
 
   const steps: Step[] = [template('breakfast'), template('dinner'), template('stretch')];
@@ -116,22 +122,22 @@ export function realDay(input: {
       real: next,
     });
   }
-  if (first) steps.push(PLAN);
+  if (firstDay) steps.push(PLAN);
   steps.sort((a, b) => a.plannedAt - b.plannedAt);
 
   const doneDays = schedule.week.flatMap((day, index) => (day.state === 'done' ? [index] : []));
   const missed = schedule.week.flatMap((day, index) => (day.state === 'missed' ? [index] : []));
-  // The streak before this week: the schedule counts this week once it's met.
-  const thisWeekMet = doneDays.length >= Math.max(1, daysChosen.length);
   const week: Week = {
     plan: daysChosen,
-    streak: Math.max(0, schedule.streak - (thisWeekMet ? 1 : 0)),
+    // The streak before this week: the schedule counts this week once it's met.
+    streak: Math.max(0, schedule.streak - (schedule.weekMet ? 1 : 0)),
     done: doneDays,
     missed,
-    ...(first ? { first: true } : {}),
+    met: schedule.weekMet,
+    ...(first && input.joinedThisWeek ? { first: true } : {}),
   };
 
-  const offer = first && !chosen && next && schedule.nextDate;
+  const offer = firstDay && !chosen && next && schedule.nextDate;
   return {
     key: 'normal',
     name: 'Today',
@@ -140,8 +146,8 @@ export function realDay(input: {
     points: input.points,
     protein: 0,
     week,
-    card: chosen || doneAt !== undefined || first ? undefined : 'rest',
-    ...(first ? { first: true } : {}),
+    card: chosen || doneAt !== undefined || firstDay ? undefined : 'rest',
+    ...(firstDay ? { first: true } : {}),
     ...(offer ? { firstOffer: { nextDay: WEEKDAYS[(schedule.nextDate!.getDay() + 6) % 7] } } : {}),
   };
 }

@@ -69,6 +69,7 @@ export default function TodayScreen({ focused = true, first = false }: TodayScre
   const [trying, setTrying] = useState(false);
   const real = useRealDay();
   const fixture = tried ?? (first ? 'first' : 'normal');
+  // The sample days only for Try a day, or where there's no workouts store (Today's own tests).
   const showReal = !tried && real !== null;
   const dayKey = showReal ? real.key : fixture;
 
@@ -101,12 +102,15 @@ export default function TodayScreen({ focused = true, first = false }: TodayScre
 /** Today from the person's plan, with what it needs to stay in step with their workouts. */
 type RealToday = {
   day: Day;
-  /** Changes with the date or the plan, not when a workout is finished. */
+  /**
+   * Changes when today's shape does (the date, the plan, which workout, whether there is one,
+   * the chosen days), not when its workout is started or finished.
+   */
   key: string;
   /** The workout Today shows, to start. */
   workoutId: string | null;
-  doneAt: number | undefined;
-  action: string;
+  /** Its step as it is now, for the mounted day to follow. */
+  step: Step | undefined;
   points: number;
   live: boolean;
   /** The person's first name, if they gave one. */
@@ -116,31 +120,49 @@ type RealToday = {
 
 const minutesOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
 
-/** The real day from the workouts store, or null without one or without a plan. */
+/** The real day from the workouts store (with or without a plan), or null without a store. */
 function useRealDay(): RealToday | null {
   const store = useOptionalWorkouts();
   const auth = useOptionalAuth();
   const current = useToday();
   const now = useNow();
-  if (!store?.plan) return null;
+  if (!store) return null;
   const { plan, schedule, sessions, content, profile, live, points } = store;
   // A plan workout finished today stays Today's workout, though the schedule has moved on.
-  const doneToday = sessions.find(
-    (s) => dayOf(new Date(s.startedAt)) === current && s.userProgramId === plan.id && plan.workouts.some((w) => w.id === s.userWorkoutId),
-  );
+  const doneToday = plan
+    ? sessions.find(
+        (s) => dayOf(new Date(s.startedAt)) === current && s.userProgramId === plan.id && plan.workouts.some((w) => w.id === s.userWorkoutId),
+      )
+    : undefined;
   const first = sessions.length === 0;
   const next = nextWorkoutOf(plan, schedule, content, first, doneToday?.userWorkoutId ?? schedule.next?.id);
   const doneAt = doneToday ? minutesOf(new Date(doneToday.finishedAt)) : undefined;
   const action = live ? 'Resume' : 'Start workout';
-  const day = realDay({ now, schedule, next, doneAt, time: profile.time, points, first, daysChosen: profile.days, workoutTime: content.config.workoutTime });
+  const started = plan ? new Date(plan.startedAt) : null;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const joinedToday = started !== null && dayOf(started) === current;
+  const day = realDay({
+    now,
+    schedule,
+    next,
+    doneAt,
+    time: profile.time,
+    points,
+    first,
+    joinedToday,
+    joinedThisWeek: started !== null && started.getTime() >= monday.getTime(),
+    daysChosen: profile.days,
+    workoutTime: content.config.workoutTime,
+  });
+  const steps = day.steps.map((s) => (s.id === 'workout' ? { ...s, action } : s));
+  const step = steps.find((s) => s.id === 'workout');
   const user = auth?.status === 'signedIn' ? auth.user : null;
   const name = user?.name?.trim().split(/\s+/)[0] || null;
   return {
-    day: { ...day, steps: day.steps.map((s) => (s.id === 'workout' ? { ...s, action } : s)) },
-    key: `real:${current}:${plan.id}`,
+    day: { ...day, steps },
+    key: ['real', current, plan?.id ?? 'none', next?.workoutId ?? '-', step ? 'workout' : 'rest', profile.days.join(''), joinedToday].join(':'),
     workoutId: next?.workoutId ?? null,
-    doneAt,
-    action,
+    step,
     points,
     live: live !== null,
     name,
@@ -165,20 +187,20 @@ function TodayDay({ start, real, focused, onTryDay }: TodayDayProps) {
   const name = real ? real.name : MOCK_NAME;
   const initial = real ? real.initial : MOCK_NAME[0];
 
-  // The real workout finished, started or earned points elsewhere: the step follows in place.
-  const syncWorkout = useEffectEvent(day.syncWorkout);
-  const realDoneAt = real?.doneAt;
-  const realAction = real?.action;
-  const realPoints = real?.points;
+  // The real workout finished, started, edited or earned points elsewhere: the step follows.
+  const syncWorkout = useEffectEvent(() => {
+    if (real) day.syncWorkout({ step: real.step, points: real.points });
+  });
+  const latest = real ? JSON.stringify([real.step, real.points]) : '';
   useEffect(() => {
-    if (realAction !== undefined && realPoints !== undefined) syncWorkout({ doneAt: realDoneAt, action: realAction, points: realPoints });
-  }, [realDoneAt, realAction, realPoints]);
+    syncWorkout();
+  }, [latest]);
 
   /** The workout's button starts the real workout (or opens the one running); other steps tick. */
   const finishStep = (step: Step) => {
     if (step.id === 'workout' && step.real) {
       if (real?.live) router.push('/workout');
-      else startWorkout({ workoutId: step.real.workoutId });
+      else if (real?.workoutId) startWorkout({ workoutId: real.workoutId });
       return;
     }
     day.finish(step);

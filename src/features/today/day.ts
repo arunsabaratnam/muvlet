@@ -299,6 +299,8 @@ export type Week = {
   first?: boolean;
   /** Days with a workout done this week, 0 for Monday, from the real workouts. */
   done?: number[];
+  /** This week has hit its workouts, as the real schedule counts them. */
+  met?: boolean;
 };
 
 export type WeekDay = {
@@ -316,8 +318,8 @@ export function thisWeek(now: Date, week: Week, workout?: Step) {
   const plan = week.plan ?? [0, 2, 4].map((day) => (today + day) % 7);
   const days: WeekDay[] = DAY_LETTERS.map((letter, index) => {
     let state: WeekDay['state'] = 'rest';
-    if (index === today && workout) state = workout.doneAt === undefined ? 'planned' : 'done';
-    else if (week.done?.includes(index)) state = 'done';
+    if (week.done?.includes(index)) state = 'done';
+    else if (index === today && workout) state = workout.doneAt === undefined ? 'planned' : 'done';
     else if (week.done && index < today) state = week.missed?.includes(index) ? 'missed' : 'rest';
     else if (!plan.includes(index)) state = 'rest';
     else if (index > today || (index === today && week.pausedUntil)) state = 'planned';
@@ -332,7 +334,7 @@ export function thisWeek(now: Date, week: Week, workout?: Step) {
     const short = `${WEEKDAYS[until.getDay()].slice(0, 3)}, ${MONTHS[until.getMonth()]} ${until.getDate()}`;
     return { days, held: true, title: 'Streak on hold', detail: `Paused until ${short}` };
   }
-  const finished = done >= goal;
+  const finished = week.met ?? done >= goal;
   // Before a new member's first workout, the tile says when it is.
   const first = days.findIndex((day) => day.state === 'planned');
   const firstWhen =

@@ -24,6 +24,8 @@ export type Schedule = {
   week: WeekDayState[];
   /** Weeks in a row that hit the chosen number of days. */
   streak: number;
+  /** This week already hit it (and so counts in `streak`). */
+  weekMet: boolean;
   /** Each workout's last finish time. */
   lastDone: Record<string, string>;
 };
@@ -101,7 +103,8 @@ export function schedule(input: {
       return t >= start.getTime() && t < end;
     }).length;
   };
-  let streak = countIn(monday) >= target ? 1 : 0;
+  const weekMet = countIn(monday) >= target;
+  let streak = weekMet ? 1 : 0;
   for (let back = 1; ; back++) {
     const start = new Date(monday.getTime() - back * 7 * DAY_MS);
     const weekStart = mondayOf(new Date(start.getTime() + DAY_MS / 2));
@@ -114,5 +117,5 @@ export function schedule(input: {
     if (s.userWorkoutId && !(s.userWorkoutId in lastDone)) lastDone[s.userWorkoutId] = s.finishedAt;
   }
 
-  return { next, nextDate, isTrainingDay, doneToday, week, streak, lastDone };
+  return { next, nextDate, isTrainingDay, doneToday, week, streak, weekMet, lastDone };
 }
