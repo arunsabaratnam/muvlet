@@ -1,5 +1,5 @@
 import type { Answers, Goal } from '@/features/onboarding/answers';
-import { buildPlan } from '@/features/onboarding/plan';
+import { foodTargets } from '@/features/onboarding/plan';
 
 /** What the top of Food leads with: calories left, protein left, or just the meals (no calories). */
 export type Mode = 'calories' | 'protein' | 'meals';
@@ -77,7 +77,7 @@ const GOAL_MODE: Record<Goal, Mode> = {
 const toFive = (n: number) => Math.round(n / 5) * 5;
 
 function targetsFor(answers: Answers, edited: Overrides['targets'], isMinor: boolean): Targets {
-  const plan = buildPlan(answers);
+  const plan = foodTargets(answers);
   const protein = edited?.protein ?? plan.protein ?? null;
   if (isMinor) return { calories: null, protein, carbs: null, fat: null };
 

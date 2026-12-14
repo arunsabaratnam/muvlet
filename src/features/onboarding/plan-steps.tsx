@@ -17,13 +17,14 @@ import { AgreeFinePrint } from '@/features/account/fine-print';
 import { useAuth } from '@/features/account/auth-provider';
 import { SignInOptions } from '@/features/account/sign-in-options';
 import type { CoachName } from '@/features/welcome/coach';
+import { useOptionalWorkouts } from '@/features/workouts/data/store';
 
 import { useAnswers } from './answers';
 import { useOnboardingFinished } from './finished';
 import { TextButton } from './controls';
 import { TickIcon } from './icons';
 import { usePlayCoach } from './onboarding-layout';
-import { buildPlan } from './plan';
+import { pickedPlan } from './picked-plan';
 import { PlanCard } from './plan-card';
 import { StepScreen } from './step-screen';
 import { goOn } from './steps';
@@ -167,10 +168,14 @@ export function PlanStep() {
   const play = usePlayCoach();
   const { reachPlan } = useOnboardingFinished();
   const signedIn = useAuth().status === 'signedIn';
+  const workouts = useOptionalWorkouts();
+  const picked = pickedPlan(answers);
 
-  // Accepting the plan finishes the quiz. Someone already signed in (a returning person on a new
-  // phone) has their account, so the onboarding guard moves them straight on to Reminders.
+  // Accepting the plan makes it the person's own and finishes the quiz. Someone already signed in
+  // (a returning person on a new phone) has their account, so the onboarding guard moves them
+  // straight on to Reminders.
   async function accept() {
+    await workouts?.startPlan(picked.built).catch(() => {});
     await reachPlan();
     if (!signedIn) goOn('plan');
   }
@@ -194,7 +199,16 @@ export function PlanStep() {
           />
         </>
       }>
-      <PlanCard plan={buildPlan(answers)} />
+      <PlanCard {...picked.card} />
+      <View accessibilityLabel="Why this plan" style={styles.why}>
+        <Text style={styles.whyTitle}>Picked from your answers</Text>
+        {picked.why.map((line) => (
+          <View key={line} style={styles.whyLine}>
+            <TickIcon color={coachColors.rex.text} size={16} />
+            <Text style={styles.whyText}>{line}</Text>
+          </View>
+        ))}
+      </View>
     </StepScreen>
   );
 }
@@ -222,7 +236,7 @@ export function SaveStep() {
           <AgreeFinePrint />
         </>
       }>
-      <PlanCard plan={buildPlan(answers)} mini />
+      <PlanCard {...pickedPlan(answers).card} mini />
     </StepScreen>
   );
 }
@@ -230,6 +244,31 @@ export function SaveStep() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  why: {
+    gap: 8,
+    marginTop: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    backgroundColor: coachColors.rex.wash,
+  },
+  whyTitle: {
+    fontFamily: fonts.bodyExtraBold,
+    fontSize: 13,
+    color: coachColors.rex.text,
+  },
+  whyLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  whyText: {
+    flex: 1,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.text,
   },
   buildTitle: {
     position: 'absolute',
