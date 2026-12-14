@@ -14,12 +14,14 @@ export type ActivePlan = {
   /** The plan it came from; null for one built from scratch. */
   programId: string | null;
   name: string;
+  /** When the person started it: the week strip doesn't count days before this as missed. */
+  startedAt: string;
   /** Why it was picked, as worked out once when it was made. */
   reasons: Reason[];
   workouts: ActiveWorkout[];
 };
 
-type ProgramRow = { id: string; program_id: string | null; name: string; reason_codes: string };
+type ProgramRow = { id: string; program_id: string | null; name: string; reason_codes: string; started_at: string };
 type WorkoutRow = { id: string; position: number; name: string };
 type ExerciseRow = {
   id: string;
@@ -45,7 +47,7 @@ function readReasons(json: string): Reason[] {
 /** The active plan (the one not ended), or null before a plan is chosen. */
 export async function getActivePlan(db: Db): Promise<ActivePlan | null> {
   const program = await db.getFirstAsync<ProgramRow>(
-    'SELECT id, program_id, name, reason_codes FROM user_program WHERE ended_at IS NULL AND deleted_at IS NULL ORDER BY started_at DESC LIMIT 1',
+    'SELECT id, program_id, name, reason_codes, started_at FROM user_program WHERE ended_at IS NULL AND deleted_at IS NULL ORDER BY started_at DESC LIMIT 1',
   );
   if (!program) return null;
   const workouts = await db.getAllAsync<WorkoutRow>(
@@ -62,6 +64,7 @@ export async function getActivePlan(db: Db): Promise<ActivePlan | null> {
     id: program.id,
     programId: program.program_id,
     name: program.name,
+    startedAt: program.started_at,
     reasons: readReasons(program.reason_codes),
     workouts: workouts.map((w) => ({
       id: w.id,

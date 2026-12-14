@@ -14,7 +14,7 @@ export function today(date = new Date()) {
 }
 
 /** Noon on a day, so adding days never trips over a clock change. */
-function noonOf(day: string) {
+export function noonOf(day: string) {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d, 12);
 }

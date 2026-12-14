@@ -38,6 +38,7 @@ test('starting a plan saves it as the person’s own rows, in order', async () =
   const id = await startPlan(d, built);
   const plan = await getActivePlan(d);
   expect(plan).toMatchObject({ id, programId: 'full-body-starter', name: 'Full Body Starter', reasons: built.reasons });
+  expect(Number.isNaN(Date.parse(plan!.startedAt))).toBe(false);
   expect(plan!.workouts.map((w) => [w.name, w.position])).toEqual([['Full body A', 0], ['Full body B', 1]]);
   expect(plan!.workouts[1].exercises.map(({ id: _id, ...e }) => e)).toEqual(built.workouts[1].exercises);
 });

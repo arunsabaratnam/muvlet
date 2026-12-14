@@ -116,6 +116,8 @@ export type Config = {
   defaultRestSeconds: number;
   /** Sets per exercise in a member's first workout ever. */
   firstSessionMaxSets: number;
+  /** Targets for an exercise the person adds themselves: reps, or seconds for a timed one. */
+  added: { sets: number; reps: [number, number]; seconds: [number, number] };
   /** The prescription for under-18s and unknown ages. */
   teen: { sets: number; reps: [number, number] };
   /** The workout's time of day for each onboarding answer, "HH:MM". */
