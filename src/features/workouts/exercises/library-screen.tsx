@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -91,6 +91,8 @@ export function LibraryScreen({ pick = false }: { pick?: boolean }) {
   const [area, setArea] = useState<Area | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // Taps faster than a redraw still finish only once.
+  const finishing = useRef(false);
 
   const inPlan = new Set(plan?.workouts.flatMap((w) => w.exercises.map((e) => e.exerciseId)) ?? []);
   const shown = content.exercises.filter((e) => (!area || e.primary[0] === area) && matches(e, query));
@@ -102,12 +104,14 @@ export function LibraryScreen({ pick = false }: { pick?: boolean }) {
     setChosen((was) => (was.includes(id) ? was.filter((x) => x !== id) : single ? [id] : [...was, id]));
 
   const finish = async () => {
-    if (busy || !chosen.length) return;
+    if (finishing.current || !chosen.length) return;
+    finishing.current = true;
     setBusy(true);
     try {
       await store.pick.finish(chosen);
       router.back();
     } catch {
+      finishing.current = false;
       setBusy(false);
     }
   };

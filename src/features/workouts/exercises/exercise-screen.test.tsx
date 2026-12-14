@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import 'react-native-gesture-handler/jestSetup';
@@ -129,9 +129,19 @@ test('"Pick any exercise" swaps in what the library picks', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Swap Dumbbell box squat' }));
   await fireEvent.press(await screen.findByText('Pick any exercise'));
   expect(router.push).toHaveBeenCalledWith('/workouts/exercises?pick=1');
-  await act(() => store.pick.finish(['goblet-squat', 'dumbbell-squat'].filter((id) => content.exercise(id))));
+  await act(() => store.pick.finish(['dumbbell-squat']));
   await act(async () => {});
   expect((await getActivePlan(db))!.workouts[0].exercises[0].exerciseId).toBe('dumbbell-squat');
+  // Then the page is the new exercise's, as a swap from the sheet leaves it.
+  expect(router.replace).toHaveBeenCalledWith('/workouts/exercise/dumbbell-squat');
+});
+
+test('the swap sheet scrolls, so every option and "Pick any exercise" can be reached', async () => {
+  await open(<ExerciseScreen exerciseId="dumbbell-box-squat" />, 'Dumbbell box squat');
+  await fireEvent.press(screen.getByRole('button', { name: 'Swap Dumbbell box squat' }));
+  const list = await screen.findByTestId('swap-options');
+  expect(list.type).toBe('RCTScrollView');
+  expect(within(list).getByText('Pick any exercise')).toBeOnTheScreen();
 });
 
 test('from the workout in progress, the page has no plan swap', async () => {
