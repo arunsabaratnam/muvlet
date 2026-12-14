@@ -1,0 +1,1763 @@
+[
+  {
+    "id": "bodyweight-squat",
+    "name": "Bodyweight squat",
+    "aliases": [
+      "Air squat"
+    ],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "core"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Stand with your feet a little wider than your hips.",
+      "Sit your hips back and down until your thighs are about level.",
+      "Push through your whole foot to stand."
+    ],
+    "feel": "The fronts of your thighs and your glutes.",
+    "drawing": null,
+    "formCheck": true,
+    "harder": "dumbbell-squat"
+  },
+  {
+    "id": "dumbbell-box-squat",
+    "name": "Dumbbell box squat",
+    "aliases": [
+      "Squat to bench",
+      "DB box squat"
+    ],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Stand in front of a bench, a dumbbell in each hand.",
+      "Sit back slowly until you just touch the bench.",
+      "Stand back up without rocking."
+    ],
+    "feel": "Your thighs and glutes, without the knees taking a pounding.",
+    "drawing": "0136",
+    "formCheck": false,
+    "harder": "dumbbell-squat"
+  },
+  {
+    "id": "dumbbell-squat",
+    "name": "Dumbbell squat",
+    "aliases": [
+      "DB squat"
+    ],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Hold a dumbbell at each side, feet hip-width apart.",
+      "Sit your hips back and down, chest up.",
+      "Drive up through your heels."
+    ],
+    "feel": "The fronts of your thighs and your glutes.",
+    "drawing": "0130",
+    "formCheck": false,
+    "easier": "dumbbell-box-squat"
+  },
+  {
+    "id": "leg-press",
+    "name": "Leg press",
+    "aliases": [
+      "Leg press machine"
+    ],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Sit with your back flat and feet hip-width on the platform.",
+      "Lower the platform until your knees are bent to about a right angle.",
+      "Press back up without locking your knees."
+    ],
+    "feel": "Your thighs and glutes.",
+    "drawing": "0127",
+    "formCheck": false
+  },
+  {
+    "id": "barbell-back-squat",
+    "name": "Barbell back squat",
+    "aliases": [
+      "Back squat",
+      "BB squat"
+    ],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "core"
+    ],
+    "equipment": [
+      "barbell",
+      "rack"
+    ],
+    "loadType": "weight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Knees",
+      "Lower back"
+    ],
+    "steps": [
+      "Set the bar on your upper back and step out of the rack.",
+      "Sit down and back until your thighs are about level.",
+      "Stand up, keeping your chest proud."
+    ],
+    "feel": "Your thighs, glutes and lower back working together.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "kettlebell-goblet-squat",
+    "name": "Kettlebell goblet squat",
+    "aliases": [
+      "KB goblet squat"
+    ],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "core"
+    ],
+    "equipment": [
+      "kettlebell"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Hold a kettlebell by the horns at your chest.",
+      "Squat down between your knees, elbows inside them.",
+      "Stand tall again."
+    ],
+    "feel": "Your thighs and glutes, with your upper back holding you tall.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "leg-extension",
+    "name": "Leg extension",
+    "aliases": [],
+    "pattern": "squat",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Sit with the pad just above your ankles.",
+      "Straighten your legs until your knees are almost locked.",
+      "Lower slowly."
+    ],
+    "feel": "The fronts of your thighs.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-deadlift",
+    "name": "Dumbbell deadlift",
+    "aliases": [
+      "DB deadlift"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Stand with a dumbbell at each side.",
+      "Push your hips back and bend your knees to lower them to your shins, back flat.",
+      "Stand up by driving your hips forward."
+    ],
+    "feel": "The backs of your legs, your glutes and your back.",
+    "drawing": "0107",
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-romanian-deadlift",
+    "name": "Dumbbell Romanian deadlift",
+    "aliases": [
+      "DB RDL",
+      "RDL"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Hold the dumbbells in front of your thighs, knees soft.",
+      "Push your hips back until you feel a stretch behind your legs.",
+      "Squeeze your glutes to stand."
+    ],
+    "feel": "A stretch up the backs of your legs.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "barbell-romanian-deadlift",
+    "name": "Barbell Romanian deadlift",
+    "aliases": [
+      "RDL",
+      "BB RDL"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "loadType": "weight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Hold the bar at your hips, knees soft.",
+      "Slide it down your thighs as your hips go back.",
+      "Stand up by squeezing your glutes."
+    ],
+    "feel": "The backs of your legs and your glutes.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "kettlebell-deadlift",
+    "name": "Kettlebell deadlift",
+    "aliases": [
+      "KB deadlift"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "kettlebell"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Stand over a kettlebell, feet hip-width.",
+      "Push your hips back and grip the handle with a flat back.",
+      "Stand up tall, then lower it the same way."
+    ],
+    "feel": "Your glutes and the backs of your legs.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "back-extension",
+    "name": "Back extension",
+    "aliases": [
+      "Hyperextension"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "legs"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Set the pad just below your hips and cross your arms.",
+      "Lower your chest until your body bends at the hips.",
+      "Rise until you are in a straight line."
+    ],
+    "feel": "Your lower back and glutes.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "superman",
+    "name": "Superman",
+    "aliases": [],
+    "pattern": "hinge",
+    "primary": [
+      "back"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Lie face down with your arms overhead.",
+      "Lift your arms, chest and legs a little off the floor.",
+      "Hold for a moment, then lower."
+    ],
+    "feel": "Along your lower back and glutes.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "seated-leg-curl",
+    "name": "Seated leg curl",
+    "aliases": [
+      "Hamstring curl"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Sit with the pad on the backs of your ankles.",
+      "Curl your heels down and back.",
+      "Let them return slowly."
+    ],
+    "feel": "The backs of your thighs.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "lying-leg-curl",
+    "name": "Lying leg curl",
+    "aliases": [
+      "Hamstring curl"
+    ],
+    "pattern": "hinge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Lie face down with the pad on the backs of your ankles.",
+      "Curl your heels toward your glutes.",
+      "Lower slowly."
+    ],
+    "feel": "The backs of your thighs.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "glute-bridge",
+    "name": "Glute bridge",
+    "aliases": [
+      "Hip bridge"
+    ],
+    "pattern": "glutes",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Lie on your back, knees bent, feet flat.",
+      "Squeeze your glutes to lift your hips into a straight line.",
+      "Lower slowly."
+    ],
+    "feel": "Your glutes, not your lower back.",
+    "drawing": "0109",
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-hip-thrust",
+    "name": "Dumbbell hip thrust",
+    "aliases": [
+      "Hip thrust"
+    ],
+    "pattern": "glutes",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Sit with your upper back against a bench and a dumbbell on your hips.",
+      "Drive your hips up until your body is flat.",
+      "Lower with control."
+    ],
+    "feel": "Your glutes.",
+    "drawing": null,
+    "formCheck": false,
+    "easier": "glute-bridge"
+  },
+  {
+    "id": "dumbbell-lunge",
+    "name": "Dumbbell lunge",
+    "aliases": [
+      "DB lunge",
+      "Forward lunge"
+    ],
+    "pattern": "lunge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Hold a dumbbell at each side and step forward.",
+      "Lower until both knees are bent about a right angle.",
+      "Push back to standing and switch legs."
+    ],
+    "feel": "The front leg’s thigh and glute.",
+    "drawing": "0115",
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-reverse-lunge",
+    "name": "Dumbbell reverse lunge",
+    "aliases": [
+      "DB reverse lunge"
+    ],
+    "pattern": "lunge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Hold a dumbbell at each side and step one foot back.",
+      "Lower your back knee toward the floor.",
+      "Push through your front foot to stand."
+    ],
+    "feel": "The front leg’s thigh and glute.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-step-up",
+    "name": "Dumbbell step-up",
+    "aliases": [
+      "Step up"
+    ],
+    "pattern": "lunge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Stand facing a bench with a dumbbell at each side.",
+      "Step up with one foot and stand tall on top.",
+      "Step down slowly and switch legs."
+    ],
+    "feel": "The thigh and glute of the stepping leg.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "bodyweight-reverse-lunge",
+    "name": "Reverse lunge",
+    "aliases": [],
+    "pattern": "lunge",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [
+      "Knees"
+    ],
+    "steps": [
+      "Stand tall and step one foot back.",
+      "Lower your back knee toward the floor.",
+      "Push through your front foot to stand."
+    ],
+    "feel": "The front leg’s thigh and glute.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "standing-calf-raise-machine",
+    "name": "Standing calf raise",
+    "aliases": [
+      "Calf raise machine"
+    ],
+    "pattern": "calves",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Stand with the balls of your feet on the step and the pads on your shoulders.",
+      "Rise onto your toes as high as you can.",
+      "Lower until your heels drop below the step."
+    ],
+    "feel": "Your calves.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-calf-raise",
+    "name": "Dumbbell calf raise",
+    "aliases": [],
+    "pattern": "calves",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hold a dumbbell at each side.",
+      "Rise onto your toes.",
+      "Lower slowly."
+    ],
+    "feel": "Your calves.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "bodyweight-calf-raise",
+    "name": "Calf raise",
+    "aliases": [],
+    "pattern": "calves",
+    "primary": [
+      "legs"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Stand tall, a hand on a wall for balance.",
+      "Rise onto your toes.",
+      "Lower slowly."
+    ],
+    "feel": "Your calves.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "dumbbell-bench-press",
+    "name": "Dumbbell bench press",
+    "aliases": [
+      "DB bench",
+      "DB press"
+    ],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders"
+    ],
+    "steps": [
+      "Sit on the end of the bench with a dumbbell on each knee, then lie back and bring them over your chest.",
+      "Lower them slowly to the sides of your chest, elbows angled a little out.",
+      "Press back up until your arms are straight."
+    ],
+    "feel": "Your chest, with some help from your shoulders and the backs of your arms.",
+    "drawing": "0055",
+    "formCheck": true
+  },
+  {
+    "id": "incline-dumbbell-press",
+    "name": "Incline dumbbell press",
+    "aliases": [
+      "Incline DB press"
+    ],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "dumbbells",
+      "incline-bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders"
+    ],
+    "steps": [
+      "Set the bench to a low incline and lie back with the dumbbells over your chest.",
+      "Lower them to the sides of your upper chest.",
+      "Press back up."
+    ],
+    "feel": "Your upper chest and the fronts of your shoulders.",
+    "drawing": "0061",
+    "formCheck": false
+  },
+  {
+    "id": "barbell-bench-press",
+    "name": "Barbell bench press",
+    "aliases": [
+      "Bench press",
+      "BB bench"
+    ],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "barbell",
+      "bench",
+      "rack"
+    ],
+    "loadType": "weight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders"
+    ],
+    "steps": [
+      "Lie on the bench with your eyes under the bar.",
+      "Lower the bar to the middle of your chest.",
+      "Press it back up over your shoulders."
+    ],
+    "feel": "Your chest and the backs of your arms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "machine-chest-press",
+    "name": "Machine chest press",
+    "aliases": [
+      "Chest press"
+    ],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Sit with the handles at mid-chest height.",
+      "Press the handles forward until your arms are straight.",
+      "Let them come back slowly."
+    ],
+    "feel": "Your chest.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "push-up",
+    "name": "Push-up",
+    "aliases": [
+      "Press-up"
+    ],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "shoulders",
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Wrists"
+    ],
+    "steps": [
+      "Hands under your shoulders, body in a straight line.",
+      "Lower your chest toward the floor.",
+      "Push back up."
+    ],
+    "feel": "Your chest, shoulders and the backs of your arms.",
+    "drawing": null,
+    "formCheck": false,
+    "easier": "incline-push-up"
+  },
+  {
+    "id": "incline-push-up",
+    "name": "Incline push-up",
+    "aliases": [
+      "Incline press-up"
+    ],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Wrists"
+    ],
+    "steps": [
+      "Put your hands on a sturdy counter or bench, body straight.",
+      "Lower your chest to the edge.",
+      "Push back up."
+    ],
+    "feel": "Your chest and the backs of your arms.",
+    "drawing": null,
+    "formCheck": true,
+    "harder": "push-up"
+  },
+  {
+    "id": "knee-push-up",
+    "name": "Knee push-up",
+    "aliases": [],
+    "pattern": "push-horizontal",
+    "primary": [
+      "chest"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Wrists"
+    ],
+    "steps": [
+      "Kneel with your hands under your shoulders, body straight from knees to head.",
+      "Lower your chest toward the floor.",
+      "Push back up."
+    ],
+    "feel": "Your chest and the backs of your arms.",
+    "drawing": null,
+    "formCheck": false,
+    "harder": "push-up"
+  },
+  {
+    "id": "seated-shoulder-press",
+    "name": "Seated shoulder press",
+    "aliases": [
+      "DB shoulder press"
+    ],
+    "pattern": "push-vertical",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders"
+    ],
+    "steps": [
+      "Sit tall with a dumbbell at each shoulder.",
+      "Press them overhead until your arms are straight.",
+      "Lower to your shoulders."
+    ],
+    "feel": "The fronts and sides of your shoulders.",
+    "drawing": null,
+    "formCheck": true
+  },
+  {
+    "id": "dumbbell-shoulder-press",
+    "name": "Standing dumbbell press",
+    "aliases": [],
+    "pattern": "push-vertical",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders"
+    ],
+    "steps": [
+      "Stand tall with a dumbbell at each shoulder.",
+      "Press them overhead without leaning back.",
+      "Lower to your shoulders."
+    ],
+    "feel": "Your shoulders, with your core keeping you upright.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "machine-shoulder-press",
+    "name": "Machine shoulder press",
+    "aliases": [],
+    "pattern": "push-vertical",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders"
+    ],
+    "steps": [
+      "Sit with the handles at shoulder height.",
+      "Press up until your arms are straight.",
+      "Lower slowly."
+    ],
+    "feel": "Your shoulders.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "lateral-raise",
+    "name": "Lateral raise",
+    "aliases": [
+      "Side raise",
+      "DB lateral raise"
+    ],
+    "pattern": "shoulders-isolation",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Stand with light dumbbells at your sides.",
+      "Raise them out to the sides to shoulder height, elbows soft.",
+      "Lower slowly."
+    ],
+    "feel": "The sides of your shoulders.",
+    "drawing": "0018",
+    "formCheck": true
+  },
+  {
+    "id": "rear-delt-raise",
+    "name": "Rear delt raise",
+    "aliases": [
+      "Reverse fly"
+    ],
+    "pattern": "shoulders-isolation",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hinge forward with light dumbbells hanging below your chest.",
+      "Raise them out to the sides, squeezing your shoulder blades.",
+      "Lower slowly."
+    ],
+    "feel": "The backs of your shoulders and upper back.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "band-pull-apart",
+    "name": "Band pull-apart",
+    "aliases": [],
+    "pattern": "shoulders-isolation",
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "bands"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hold a band in front of you at shoulder height.",
+      "Pull it apart until it touches your chest.",
+      "Let it back slowly."
+    ],
+    "feel": "The backs of your shoulders and between your shoulder blades.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "seated-cable-row",
+    "name": "Seated cable row",
+    "aliases": [
+      "Cable row"
+    ],
+    "pattern": "pull-horizontal",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Sit tall holding the handle, knees soft.",
+      "Pull it to your stomach, squeezing your shoulder blades.",
+      "Let your arms straighten slowly."
+    ],
+    "feel": "The middle of your back.",
+    "drawing": "0025",
+    "formCheck": false
+  },
+  {
+    "id": "one-arm-dumbbell-row",
+    "name": "One-arm dumbbell row",
+    "aliases": [
+      "DB row",
+      "Single-arm row"
+    ],
+    "pattern": "pull-horizontal",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [],
+    "steps": [
+      "Put one knee and hand on a bench, a dumbbell in the other hand.",
+      "Pull it up to your hip, elbow close to your side.",
+      "Lower it slowly."
+    ],
+    "feel": "The side of your back.",
+    "drawing": "0024",
+    "formCheck": false
+  },
+  {
+    "id": "bent-over-dumbbell-row",
+    "name": "Bent-over dumbbell row",
+    "aliases": [
+      "DB bent-over row"
+    ],
+    "pattern": "pull-horizontal",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Lower back"
+    ],
+    "steps": [
+      "Hinge forward with a flat back, dumbbells hanging.",
+      "Row them to your hips.",
+      "Lower slowly."
+    ],
+    "feel": "Your upper back.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "inverted-row",
+    "name": "Inverted row",
+    "aliases": [
+      "Body row"
+    ],
+    "pattern": "pull-horizontal",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "rack"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hang under a bar set at waist height, body straight.",
+      "Pull your chest to the bar.",
+      "Lower slowly."
+    ],
+    "feel": "Your upper back and arms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "band-row",
+    "name": "Band row",
+    "aliases": [],
+    "pattern": "pull-horizontal",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "bands"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Loop a band round something sturdy at chest height.",
+      "Pull the ends to your ribs, squeezing your shoulder blades.",
+      "Let them back slowly."
+    ],
+    "feel": "The middle of your back.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "prone-y-raise",
+    "name": "Lying Y raise",
+    "aliases": [],
+    "pattern": "pull-horizontal",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "shoulders"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Lie face down with your arms overhead in a Y.",
+      "Lift your arms a little off the floor, thumbs up.",
+      "Lower slowly."
+    ],
+    "feel": "Your upper back and the backs of your shoulders.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "close-grip-pulldown",
+    "name": "Close-grip pulldown",
+    "aliases": [
+      "V-bar pulldown",
+      "Lat pulldown"
+    ],
+    "pattern": "pull-vertical",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Sit with your thighs under the pads and hold the V-handle.",
+      "Pull it to your upper chest, elbows down.",
+      "Let it rise slowly."
+    ],
+    "feel": "The sides of your back.",
+    "drawing": "0096",
+    "formCheck": false
+  },
+  {
+    "id": "lat-pulldown",
+    "name": "Lat pulldown",
+    "aliases": [
+      "Wide-grip pulldown"
+    ],
+    "pattern": "pull-vertical",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hold the bar a little wider than your shoulders.",
+      "Pull it to your upper chest.",
+      "Let it rise slowly."
+    ],
+    "feel": "The sides of your back.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "assisted-pull-up",
+    "name": "Assisted pull-up",
+    "aliases": [],
+    "pattern": "pull-vertical",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Kneel on the pad and hold the handles overhead.",
+      "Pull your chin over the handles.",
+      "Lower slowly."
+    ],
+    "feel": "The sides of your back and your arms.",
+    "drawing": null,
+    "formCheck": false,
+    "harder": "pull-up"
+  },
+  {
+    "id": "pull-up",
+    "name": "Pull-up",
+    "aliases": [
+      "Chin-up"
+    ],
+    "pattern": "pull-vertical",
+    "primary": [
+      "back"
+    ],
+    "secondary": [
+      "arms"
+    ],
+    "equipment": [
+      "pullup-bar"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 3,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hang from the bar, hands a little wider than your shoulders.",
+      "Pull your chin over the bar.",
+      "Lower all the way."
+    ],
+    "feel": "The sides of your back and your arms.",
+    "drawing": null,
+    "formCheck": false,
+    "easier": "assisted-pull-up"
+  },
+  {
+    "id": "bicep-curl",
+    "name": "Bicep curl",
+    "aliases": [
+      "Dumbbell curl",
+      "DB curl"
+    ],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Stand with a dumbbell in each hand, arms long.",
+      "Curl them up, elbows by your sides.",
+      "Lower for two slow counts."
+    ],
+    "feel": "The fronts of your upper arms.",
+    "drawing": "0224",
+    "formCheck": true
+  },
+  {
+    "id": "hammer-curl",
+    "name": "Hammer curl",
+    "aliases": [],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hold the dumbbells with your palms facing in.",
+      "Curl them up, elbows still.",
+      "Lower slowly."
+    ],
+    "feel": "The fronts of your upper arms and forearms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "cable-curl",
+    "name": "Cable curl",
+    "aliases": [],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "cable"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hold the bar on a low pulley, arms long.",
+      "Curl it up, elbows by your sides.",
+      "Lower slowly."
+    ],
+    "feel": "The fronts of your upper arms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "band-curl",
+    "name": "Band curl",
+    "aliases": [],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bands"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Stand on the band and hold the ends.",
+      "Curl your hands to your shoulders.",
+      "Lower slowly."
+    ],
+    "feel": "The fronts of your upper arms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "triceps-rope-pushdown",
+    "name": "Triceps rope pushdown",
+    "aliases": [
+      "Rope pushdown",
+      "Triceps pushdown"
+    ],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "cable"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Hold the rope on a high pulley, elbows at your sides.",
+      "Push down until your arms are straight.",
+      "Let it back up slowly."
+    ],
+    "feel": "The backs of your upper arms.",
+    "drawing": "0206",
+    "formCheck": true
+  },
+  {
+    "id": "overhead-triceps-extension",
+    "name": "Overhead triceps extension",
+    "aliases": [],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Elbows",
+      "Shoulders"
+    ],
+    "steps": [
+      "Hold one dumbbell overhead with both hands.",
+      "Lower it behind your head, elbows pointing up.",
+      "Straighten your arms."
+    ],
+    "feel": "The backs of your upper arms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "triceps-kickback",
+    "name": "Triceps kickback",
+    "aliases": [],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "dumbbells",
+      "bench"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [],
+    "steps": [
+      "Put a knee and hand on a bench, upper arm by your side.",
+      "Straighten your arm behind you.",
+      "Bend it back slowly."
+    ],
+    "feel": "The back of your upper arm.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "bench-dip",
+    "name": "Bench dip",
+    "aliases": [],
+    "pattern": "arms",
+    "primary": [
+      "arms"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bench"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 2,
+    "unilateral": false,
+    "avoidFor": [
+      "Shoulders",
+      "Wrists"
+    ],
+    "steps": [
+      "Sit on the edge of a bench, hands beside your hips.",
+      "Slide off and bend your elbows to lower yourself.",
+      "Push back up."
+    ],
+    "feel": "The backs of your upper arms.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "forearm-plank",
+    "name": "Forearm plank",
+    "aliases": [
+      "Plank"
+    ],
+    "pattern": "core",
+    "primary": [
+      "core"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "duration",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Rest on your forearms and toes.",
+      "Hold your body in a straight line from head to heels.",
+      "Breathe steadily."
+    ],
+    "feel": "Your stomach working to keep you flat.",
+    "drawing": null,
+    "formCheck": true
+  },
+  {
+    "id": "side-plank",
+    "name": "Side plank",
+    "aliases": [],
+    "pattern": "core",
+    "primary": [
+      "core"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "duration",
+    "level": 1,
+    "unilateral": true,
+    "avoidFor": [],
+    "steps": [
+      "Lie on your side on one forearm, feet stacked.",
+      "Lift your hips into a straight line.",
+      "Hold, then switch sides."
+    ],
+    "feel": "The side of your waist.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "dead-bug",
+    "name": "Dead bug",
+    "aliases": [],
+    "pattern": "core",
+    "primary": [
+      "core"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Lie on your back, arms up and knees over your hips.",
+      "Lower the opposite arm and leg slowly, back flat.",
+      "Return and switch sides."
+    ],
+    "feel": "Deep in your stomach.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "bird-dog",
+    "name": "Bird dog",
+    "aliases": [],
+    "pattern": "core",
+    "primary": [
+      "core"
+    ],
+    "secondary": [
+      "back"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Kneel on all fours.",
+      "Reach one arm forward and the opposite leg back.",
+      "Hold, then switch."
+    ],
+    "feel": "Your stomach and lower back working together.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "crunch",
+    "name": "Crunch",
+    "aliases": [],
+    "pattern": "core",
+    "primary": [
+      "core"
+    ],
+    "secondary": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "loadType": "bodyweight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [
+      "Neck"
+    ],
+    "steps": [
+      "Lie on your back with your knees bent.",
+      "Curl your shoulders off the floor.",
+      "Lower slowly."
+    ],
+    "feel": "The front of your stomach.",
+    "drawing": null,
+    "formCheck": false
+  },
+  {
+    "id": "cable-crunch",
+    "name": "Cable crunch",
+    "aliases": [],
+    "pattern": "core",
+    "primary": [
+      "core"
+    ],
+    "secondary": [],
+    "equipment": [
+      "cable"
+    ],
+    "loadType": "weight-reps",
+    "level": 1,
+    "unilateral": false,
+    "avoidFor": [],
+    "steps": [
+      "Kneel facing a high pulley, rope at your head.",
+      "Curl down, bringing your elbows toward your knees.",
+      "Rise slowly."
+    ],
+    "feel": "The front of your stomach.",
+    "drawing": null,
+    "formCheck": false
+  }
+]

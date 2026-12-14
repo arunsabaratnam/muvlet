@@ -1,0 +1,2226 @@
+[
+  {
+    "id": "full-body-starter",
+    "name": "Full Body Starter",
+    "summary": "Every muscle twice a week, in two workouts that take turns.",
+    "fit": {
+      "days": [
+        2,
+        3
+      ],
+      "place": "gym",
+      "level": 1
+    },
+    "days": [
+      {
+        "id": "a",
+        "name": "Full body A",
+        "short": "A",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "dumbbell-box-squat",
+              "leg-press",
+              "dumbbell-squat",
+              "bodyweight-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "dumbbell-bench-press",
+              "machine-chest-press",
+              "incline-push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "seated-cable-row",
+              "one-arm-dumbbell-row",
+              "bent-over-dumbbell-row",
+              "band-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "dumbbell-deadlift",
+              "kettlebell-deadlift",
+              "back-extension",
+              "superman"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 4
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise",
+              "band-pull-apart"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "name": "Full body B",
+        "short": "B",
+        "slots": [
+          {
+            "id": "lunge",
+            "pattern": "lunge",
+            "choices": [
+              "dumbbell-lunge",
+              "dumbbell-reverse-lunge",
+              "dumbbell-step-up",
+              "leg-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 1
+          },
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "close-grip-pulldown",
+              "lat-pulldown",
+              "assisted-pull-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "incline",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-dumbbell-press",
+              "dumbbell-bench-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "bicep-curl",
+              "cable-curl",
+              "hammer-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          },
+          {
+            "id": "triceps",
+            "pattern": "arms",
+            "choices": [
+              "triceps-rope-pushdown",
+              "overhead-triceps-extension",
+              "triceps-kickback"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "machine-starter",
+    "name": "Machine Starter",
+    "summary": "Machines guide each move, so you can learn the gym calmly.",
+    "fit": {
+      "days": [
+        2,
+        3
+      ],
+      "place": "gym",
+      "level": 1
+    },
+    "days": [
+      {
+        "id": "a",
+        "name": "Machines A",
+        "short": "A",
+        "slots": [
+          {
+            "id": "legs",
+            "pattern": "squat",
+            "choices": [
+              "leg-press",
+              "dumbbell-box-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "machine-chest-press",
+              "dumbbell-bench-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "seated-cable-row",
+              "one-arm-dumbbell-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "curl",
+            "pattern": "hinge",
+            "choices": [
+              "seated-leg-curl",
+              "lying-leg-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "triceps",
+            "pattern": "arms",
+            "choices": [
+              "triceps-rope-pushdown",
+              "overhead-triceps-extension"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "name": "Machines B",
+        "short": "B",
+        "slots": [
+          {
+            "id": "legs",
+            "pattern": "squat",
+            "choices": [
+              "leg-press",
+              "dumbbell-box-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "close-grip-pulldown",
+              "lat-pulldown",
+              "assisted-pull-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "machine-chest-press",
+              "dumbbell-bench-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "hamstrings",
+            "pattern": "hinge",
+            "choices": [
+              "lying-leg-curl",
+              "seated-leg-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "shoulders",
+            "pattern": "push-vertical",
+            "choices": [
+              "machine-shoulder-press",
+              "seated-shoulder-press"
+            ],
+            "sets": 2,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 5
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "cable-curl",
+              "bicep-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "full-body-home",
+    "name": "Full Body at Home",
+    "summary": "Two dumbbell workouts that take turns. Works at a gym too.",
+    "fit": {
+      "days": [
+        2,
+        3
+      ],
+      "place": "home-dumbbells",
+      "level": 1
+    },
+    "days": [
+      {
+        "id": "a",
+        "name": "Home A",
+        "short": "A",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "dumbbell-box-squat",
+              "dumbbell-squat",
+              "bodyweight-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "dumbbell-bench-press",
+              "incline-push-up",
+              "knee-push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "one-arm-dumbbell-row",
+              "bent-over-dumbbell-row",
+              "band-row",
+              "prone-y-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "dumbbell-deadlift",
+              "superman"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 4
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise",
+              "band-pull-apart"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "name": "Home B",
+        "short": "B",
+        "slots": [
+          {
+            "id": "lunge",
+            "pattern": "lunge",
+            "choices": [
+              "dumbbell-reverse-lunge",
+              "dumbbell-step-up",
+              "bodyweight-reverse-lunge"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 1
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "bent-over-dumbbell-row",
+              "one-arm-dumbbell-row",
+              "band-row",
+              "prone-y-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-push-up",
+              "push-up",
+              "knee-push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "press",
+            "pattern": "push-vertical",
+            "choices": [
+              "seated-shoulder-press",
+              "dumbbell-shoulder-press"
+            ],
+            "sets": 2,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 5
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "bicep-curl",
+              "hammer-curl",
+              "band-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bodyweight-basics",
+    "name": "Bodyweight Basics",
+    "summary": "No weights needed. Kettlebells or bands are used if you have them.",
+    "fit": {
+      "days": [
+        2,
+        3
+      ],
+      "place": "home-none",
+      "level": 1
+    },
+    "days": [
+      {
+        "id": "a",
+        "name": "Bodyweight A",
+        "short": "A",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "kettlebell-goblet-squat",
+              "bodyweight-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 1
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-push-up",
+              "knee-push-up",
+              "push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "band-row",
+              "prone-y-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 3
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "kettlebell-deadlift",
+              "superman"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "core",
+            "pattern": "core",
+            "choices": [
+              "forearm-plank",
+              "dead-bug"
+            ],
+            "sets": 3,
+            "reps": [
+              20,
+              45
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "name": "Bodyweight B",
+        "short": "B",
+        "slots": [
+          {
+            "id": "lunge",
+            "pattern": "lunge",
+            "choices": [
+              "bodyweight-reverse-lunge"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 1
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "knee-push-up",
+              "incline-push-up",
+              "push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "band-row",
+              "prone-y-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 3
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "core",
+            "pattern": "core",
+            "choices": [
+              "dead-bug",
+              "bird-dog"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          },
+          {
+            "id": "calves",
+            "pattern": "calves",
+            "choices": [
+              "bodyweight-calf-raise"
+            ],
+            "sets": 2,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "push-pull-legs",
+    "name": "Push, Pull, Legs",
+    "summary": "Pushing moves, then pulling, then legs.",
+    "fit": {
+      "days": [
+        3
+      ],
+      "place": "gym",
+      "level": 2
+    },
+    "days": [
+      {
+        "id": "push",
+        "name": "Push",
+        "short": "Push",
+        "slots": [
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "dumbbell-bench-press",
+              "barbell-bench-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "incline",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-dumbbell-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 3
+          },
+          {
+            "id": "triceps",
+            "pattern": "arms",
+            "choices": [
+              "triceps-rope-pushdown",
+              "overhead-triceps-extension"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "press",
+            "pattern": "push-vertical",
+            "choices": [
+              "seated-shoulder-press",
+              "machine-shoulder-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "pull",
+        "name": "Pull",
+        "short": "Pull",
+        "slots": [
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "lat-pulldown",
+              "close-grip-pulldown",
+              "assisted-pull-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "seated-cable-row",
+              "one-arm-dumbbell-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row-2",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "one-arm-dumbbell-row",
+              "inverted-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "bicep-curl",
+              "cable-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "rear",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "rear-delt-raise",
+              "band-pull-apart"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "legs",
+        "name": "Legs",
+        "short": "Legs",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "barbell-back-squat",
+              "leg-press",
+              "dumbbell-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 150,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "barbell-romanian-deadlift",
+              "dumbbell-romanian-deadlift",
+              "dumbbell-deadlift"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "press",
+            "pattern": "squat",
+            "choices": [
+              "leg-press",
+              "dumbbell-box-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "curl",
+            "pattern": "hinge",
+            "choices": [
+              "seated-leg-curl",
+              "lying-leg-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "calves",
+            "pattern": "calves",
+            "choices": [
+              "standing-calf-raise-machine",
+              "dumbbell-calf-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upper-lower",
+    "name": "Upper and Lower",
+    "summary": "Upper body and lower body, each twice a week.",
+    "fit": {
+      "days": [
+        4
+      ],
+      "place": "gym",
+      "level": 2
+    },
+    "days": [
+      {
+        "id": "upper-a",
+        "name": "Upper A",
+        "short": "Upper",
+        "slots": [
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "dumbbell-bench-press",
+              "barbell-bench-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "seated-cable-row",
+              "one-arm-dumbbell-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "press",
+            "pattern": "push-vertical",
+            "choices": [
+              "seated-shoulder-press",
+              "machine-shoulder-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "lat-pulldown",
+              "close-grip-pulldown"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "bicep-curl",
+              "cable-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          },
+          {
+            "id": "triceps",
+            "pattern": "arms",
+            "choices": [
+              "triceps-rope-pushdown",
+              "overhead-triceps-extension"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      },
+      {
+        "id": "lower-a",
+        "name": "Lower A",
+        "short": "Lower",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "barbell-back-squat",
+              "leg-press",
+              "dumbbell-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 150,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "barbell-romanian-deadlift",
+              "dumbbell-romanian-deadlift"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "lunge",
+            "pattern": "lunge",
+            "choices": [
+              "dumbbell-reverse-lunge",
+              "dumbbell-step-up",
+              "leg-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "curl",
+            "pattern": "hinge",
+            "choices": [
+              "lying-leg-curl",
+              "seated-leg-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "calves",
+            "pattern": "calves",
+            "choices": [
+              "standing-calf-raise-machine",
+              "dumbbell-calf-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "upper-b",
+        "name": "Upper B",
+        "short": "Upper",
+        "slots": [
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "close-grip-pulldown",
+              "lat-pulldown",
+              "assisted-pull-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "incline",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-dumbbell-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "one-arm-dumbbell-row",
+              "seated-cable-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "rear",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "rear-delt-raise",
+              "band-pull-apart"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "hammer-curl",
+              "bicep-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      },
+      {
+        "id": "lower-b",
+        "name": "Lower B",
+        "short": "Lower",
+        "slots": [
+          {
+            "id": "legs",
+            "pattern": "squat",
+            "choices": [
+              "leg-press",
+              "dumbbell-box-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "dumbbell-deadlift",
+              "dumbbell-romanian-deadlift"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "dumbbell-hip-thrust",
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "extension",
+            "pattern": "squat",
+            "choices": [
+              "leg-extension",
+              "dumbbell-step-up"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "core",
+            "pattern": "core",
+            "choices": [
+              "cable-crunch",
+              "dead-bug"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upper-lower-home",
+    "name": "Upper and Lower at Home",
+    "summary": "Four dumbbell workouts: upper body and lower body, each twice a week.",
+    "fit": {
+      "days": [
+        4
+      ],
+      "place": "home-dumbbells",
+      "level": 1
+    },
+    "days": [
+      {
+        "id": "upper-a",
+        "name": "Upper A",
+        "short": "Upper",
+        "slots": [
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "dumbbell-bench-press",
+              "push-up",
+              "incline-push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "one-arm-dumbbell-row",
+              "bent-over-dumbbell-row",
+              "band-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "press",
+            "pattern": "push-vertical",
+            "choices": [
+              "seated-shoulder-press",
+              "dumbbell-shoulder-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "bicep-curl",
+              "hammer-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "lower-a",
+        "name": "Lower A",
+        "short": "Lower",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "dumbbell-squat",
+              "dumbbell-box-squat",
+              "bodyweight-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "dumbbell-romanian-deadlift",
+              "dumbbell-deadlift"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "lunge",
+            "pattern": "lunge",
+            "choices": [
+              "dumbbell-reverse-lunge",
+              "bodyweight-reverse-lunge"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              12,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "calves",
+            "pattern": "calves",
+            "choices": [
+              "dumbbell-calf-raise",
+              "bodyweight-calf-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "upper-b",
+        "name": "Upper B",
+        "short": "Upper",
+        "slots": [
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "bent-over-dumbbell-row",
+              "one-arm-dumbbell-row",
+              "band-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "push-up",
+              "dumbbell-bench-press",
+              "knee-push-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 2
+          },
+          {
+            "id": "rear",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "rear-delt-raise",
+              "band-pull-apart"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 3
+          },
+          {
+            "id": "press",
+            "pattern": "push-vertical",
+            "choices": [
+              "dumbbell-shoulder-press",
+              "seated-shoulder-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "triceps",
+            "pattern": "arms",
+            "choices": [
+              "overhead-triceps-extension",
+              "triceps-kickback",
+              "bench-dip"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "lower-b",
+        "name": "Lower B",
+        "short": "Lower",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "dumbbell-box-squat",
+              "dumbbell-squat",
+              "bodyweight-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "dumbbell-deadlift",
+              "superman"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "step",
+            "pattern": "lunge",
+            "choices": [
+              "dumbbell-step-up",
+              "dumbbell-reverse-lunge",
+              "bodyweight-reverse-lunge"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "dumbbell-hip-thrust",
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "core",
+            "pattern": "core",
+            "choices": [
+              "dead-bug",
+              "forearm-plank"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "five-day-builder",
+    "name": "Five Day Builder",
+    "summary": "Push, pull and legs, then upper and lower.",
+    "fit": {
+      "days": [
+        5
+      ],
+      "place": "gym",
+      "level": 2
+    },
+    "days": [
+      {
+        "id": "push",
+        "name": "Push",
+        "short": "Push",
+        "slots": [
+          {
+            "id": "chest",
+            "pattern": "push-horizontal",
+            "choices": [
+              "dumbbell-bench-press",
+              "barbell-bench-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "incline",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-dumbbell-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 3
+          },
+          {
+            "id": "triceps",
+            "pattern": "arms",
+            "choices": [
+              "triceps-rope-pushdown",
+              "overhead-triceps-extension"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "press",
+            "pattern": "push-vertical",
+            "choices": [
+              "seated-shoulder-press",
+              "machine-shoulder-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "pull",
+        "name": "Pull",
+        "short": "Pull",
+        "slots": [
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "lat-pulldown",
+              "close-grip-pulldown",
+              "assisted-pull-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "seated-cable-row",
+              "one-arm-dumbbell-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row-2",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "one-arm-dumbbell-row",
+              "inverted-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "bicep-curl",
+              "cable-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "rear",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "rear-delt-raise",
+              "band-pull-apart"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "legs",
+        "name": "Legs",
+        "short": "Legs",
+        "slots": [
+          {
+            "id": "squat",
+            "pattern": "squat",
+            "choices": [
+              "barbell-back-squat",
+              "leg-press",
+              "dumbbell-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 150,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "barbell-romanian-deadlift",
+              "dumbbell-romanian-deadlift",
+              "dumbbell-deadlift"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "press",
+            "pattern": "squat",
+            "choices": [
+              "leg-press",
+              "dumbbell-box-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 3
+          },
+          {
+            "id": "curl",
+            "pattern": "hinge",
+            "choices": [
+              "seated-leg-curl",
+              "lying-leg-curl"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 90,
+            "priority": 4
+          },
+          {
+            "id": "calves",
+            "pattern": "calves",
+            "choices": [
+              "standing-calf-raise-machine",
+              "dumbbell-calf-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      },
+      {
+        "id": "upper",
+        "name": "Upper",
+        "short": "Upper",
+        "slots": [
+          {
+            "id": "pulldown",
+            "pattern": "pull-vertical",
+            "choices": [
+              "close-grip-pulldown",
+              "lat-pulldown",
+              "assisted-pull-up"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "incline",
+            "pattern": "push-horizontal",
+            "choices": [
+              "incline-dumbbell-press",
+              "machine-chest-press"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "row",
+            "pattern": "pull-horizontal",
+            "choices": [
+              "one-arm-dumbbell-row",
+              "seated-cable-row"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "shoulders",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "lateral-raise"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "rear",
+            "pattern": "shoulders-isolation",
+            "choices": [
+              "rear-delt-raise",
+              "band-pull-apart"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          },
+          {
+            "id": "curl",
+            "pattern": "arms",
+            "choices": [
+              "hammer-curl",
+              "bicep-curl"
+            ],
+            "sets": 2,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 6
+          }
+        ]
+      },
+      {
+        "id": "lower",
+        "name": "Lower",
+        "short": "Lower",
+        "slots": [
+          {
+            "id": "legs",
+            "pattern": "squat",
+            "choices": [
+              "leg-press",
+              "dumbbell-box-squat"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 1
+          },
+          {
+            "id": "hinge",
+            "pattern": "hinge",
+            "choices": [
+              "dumbbell-deadlift",
+              "dumbbell-romanian-deadlift"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 120,
+            "priority": 2
+          },
+          {
+            "id": "glutes",
+            "pattern": "glutes",
+            "choices": [
+              "dumbbell-hip-thrust",
+              "glute-bridge"
+            ],
+            "sets": 3,
+            "reps": [
+              8,
+              12
+            ],
+            "restSeconds": 90,
+            "priority": 3
+          },
+          {
+            "id": "extension",
+            "pattern": "squat",
+            "choices": [
+              "leg-extension",
+              "dumbbell-step-up"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 4
+          },
+          {
+            "id": "core",
+            "pattern": "core",
+            "choices": [
+              "cable-crunch",
+              "dead-bug"
+            ],
+            "sets": 3,
+            "reps": [
+              10,
+              15
+            ],
+            "restSeconds": 60,
+            "priority": 5
+          }
+        ]
+      }
+    ]
+  }
+]
