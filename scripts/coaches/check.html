@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Muvlet coach motion checks</title>
+<pre id="log">Checking the coach state machines…</pre>
+<script type="module">
+  // Serve the repo root locally with the Canvas Advanced runtime in node_modules.
+  import Rive from '/node_modules/@rive-app/canvas-advanced/canvas_advanced.mjs';
+
+  const log = document.querySelector('#log');
+  const jobs = {rex: 'lift', axel: 'squat', sage: 'drink', luna: 'stretch'};
+  const goals = ['flex', 'jacks', 'love', 'clap'];
+  const greetings = ['wave', 'hello', 'giggle', 'nod'];
+
+  function check(ok, message) {
+    if (!ok) throw new Error(message);
+  }
+
+  function verify(rive, file, name, index) {
+    const art = file.defaultArtboard();
+    const state = new rive.StateMachineInstance(art.stateMachineByName('coach'), art);
+    const model = file.viewModelByIndex(0).defaultInstance();
+    state.bindViewModelInstance(model);
+    const changes = [];
+    function tick(fps = 60) {
+      state.advanceAndApply(1 / fps);
+      for (let i = 0; i < state.stateChangedCount(); i++) {
+        changes.push(state.stateChangedNameByIndex(i));
+      }
+    }
+    tick();
+    const moves = model.getProperties().map(p => p.name);
+    check(moves.length === 45 && state.inputCount() === 50, name + ' input contract');
+    for (const action of [...Object.values(jobs), ...goals, ...greetings, 'jump', 'victory']) {
+      check(moves.includes(action), name + ' missing ' + action);
+    }
+    // Start each move immediately after the previous one exits. This catches
+    // triggers consumed by the blend back to the neutral state.
+    for (const action of moves) {
+      changes.length = 0;
+      model.trigger(action).trigger();
+      const end = action === 'beat' ? 'none' : 'idle_neutral';
+      for (let i = 0; i < 500 && !changes.includes(end); i++) tick();
+      check(changes.includes(action) && changes.includes(end), name + ' failed ' + action);
+    }
+
+    // Mirror BuildStep in plan-steps.tsx, including the staggered celebration.
+    for (const fps of [30, 60, 120]) {
+      const frame = ms => Math.round(ms * fps / 1000);
+      const cues = new Map([
+        [frame(700), jobs[name]],
+        [frame(1600 + 800 * index), 'jump'],
+        [frame(4800 + 90 * index), 'victory'],
+      ]);
+      for (let i = 0; i < frame(6800); i++) {
+        const cue = cues.get(i);
+        changes.length = 0;
+        if (cue) model.trigger(cue).trigger();
+        tick(fps);
+        if (cue) check(changes.includes(cue), name + ' missed ' + cue + ' at ' + fps + ' fps');
+      }
+    }
+    state.delete();
+    model.delete();
+    art.delete();
+  }
+
+  try {
+    const rive = await Rive({locateFile: () => '/node_modules/@rive-app/canvas-advanced/rive.wasm'});
+    for (const [index, name] of Object.keys(jobs).entries()) {
+      const response = await fetch('/assets/coaches/' + name + '.riv');
+      check(response.ok, 'Could not read ' + name);
+      const file = await rive.load(new Uint8Array(await response.arrayBuffer()));
+      verify(rive, file, name, index);
+      file.delete();
+      log.textContent += '\n' + name + ' passed';
+    }
+    log.textContent += '\nAll checks passed';
+  } catch (error) {
+    log.textContent += '\nFailed — ' + error.message;
+    throw error;
+  }
+</script>
