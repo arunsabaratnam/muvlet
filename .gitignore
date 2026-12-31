@@ -47,3 +47,6 @@ scripts/foods/.cache/
 
 # Supabase: never commit a JWT signing key
 supabase/signing_keys.json
+
+# Downloaded Everkinetic drawings (npm run exercises:build)
+scripts/exercises/.cache/

@@ -1,0 +1,63 @@
+{
+  "setMinutes": 2.5,
+  "warmupMinutes": 5,
+  "defaultRestSeconds": 90,
+  "firstSessionMaxSets": 2,
+  "teen": {
+    "sets": 2,
+    "reps": [
+      10,
+      15
+    ]
+  },
+  "workoutTime": {
+    "Morning": "07:00",
+    "Lunch": "12:30",
+    "Evening": "18:00"
+  },
+  "weightStep": {
+    "kg": 2.5,
+    "lb": 5
+  },
+  "kit": {
+    "Dumbbells": [
+      "dumbbells"
+    ],
+    "Bands": [
+      "bands"
+    ],
+    "Kettlebells": [
+      "kettlebell"
+    ],
+    "Bench": [
+      "bench"
+    ],
+    "Pull-up bar": [
+      "pullup-bar"
+    ],
+    "Barbell": [
+      "barbell"
+    ],
+    "Squat rack": [
+      "rack"
+    ],
+    "Cable machine": [
+      "cable"
+    ],
+    "Leg press": [
+      "machine"
+    ],
+    "Smith machine": [
+      "machine"
+    ],
+    "Machines": [
+      "machine"
+    ],
+    "Cables": [
+      "cable"
+    ],
+    "Just my body": [
+      "bodyweight"
+    ]
+  }
+}

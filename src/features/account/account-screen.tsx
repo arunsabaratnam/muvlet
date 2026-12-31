@@ -24,6 +24,9 @@ export function AccountScreen() {
       <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={authText.link}>
         Privacy Policy
       </Text>
+      <Text accessibilityRole="link" onPress={() => router.push('/credits')} style={authText.link}>
+        Credits
+      </Text>
     </AuthFrame>
   );
 }
